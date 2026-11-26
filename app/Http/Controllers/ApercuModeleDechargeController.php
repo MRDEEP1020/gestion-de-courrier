@@ -14,10 +14,7 @@ use Illuminate\Support\Facades\Validator;
 
 class ApercuModeleDechargeController extends Controller
 {
-    // 2026-10-28 (« je veux qu'elle soit modifiable à partir de l'interface ») —
-    // aperçu PDF du modèle de décharge tel qu'il est saisi dans Paramètres
-    // système, AVANT enregistrement, sur un courrier d'exemple jamais
-    // enregistré en base. Même privilège que la page (administration.sla).
+    // Montre en PDF le modèle de décharge saisi avant enregistrement, sur un courrier d'exemple.
     public function __invoke(Request $request): Response
     {
         abort_unless($request->user()->hasPrivilege('administration.sla'), 403);

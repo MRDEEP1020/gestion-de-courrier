@@ -5,19 +5,12 @@ namespace App\Services;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
-// Module 9 — garde-fous de déploiement (2026-10-30, conformité de
-// l'archivage, voir DECISIONS.md) : deux pannes silencieuses rendues visibles
-// (Sécurité & Audit, bandeau administrateur).
-//   1. Le planificateur ne tourne pas : alertes SLA, relances, archivage,
-//      statistiques, contrôles d'intégrité et PDF/A s'arrêtent sans erreur
-//      (constaté du 20 au 30/10).
-//   2. La copie de secours est sur le même serveur que les originaux : une
-//      panne de ce serveur emporte les deux.
+// Rend visibles deux pannes silencieuses : le planificateur arrêté et la copie de secours sur le même serveur.
 class EtatSysteme
 {
     public const CLE_BATTEMENT = 'gec.planificateur.dernier_passage';
 
-    // Au-delà, le planificateur est considéré arrêté (il bat chaque minute).
+    // Considère le planificateur arrêté au-delà de ce délai.
     public const MINUTES_TOLEREES = 10;
 
     public static function dernierBattement(): ?Carbon
@@ -34,8 +27,7 @@ class EtatSysteme
         return $dernier !== null && $dernier->gt(now()->subMinutes(self::MINUTES_TOLEREES));
     }
 
-    // 'absente' (aucun disque de secours configuré), 'meme_serveur' (même
-    // adresse que le stockage principal) ou 'separee'.
+    // Indique si la copie de secours est absente, sur le même serveur ou séparée.
     public static function etatSauvegarde(): string
     {
         $principal = config('filesystems.disks.s3');
@@ -47,8 +39,7 @@ class EtatSysteme
 
         $hote = fn (?string $adresse) => strtolower((string) parse_url((string) $adresse, PHP_URL_HOST)).':'.(parse_url((string) $adresse, PHP_URL_PORT) ?? '');
 
-        // Sans adresse explicite, les deux disques visent le même service
-        // cloud : séparés seulement s'ils sont dans des régions différentes.
+        // Sans adresse explicite, les deux disques ne sont séparés que dans des régions différentes.
         $meme = filled($principal['endpoint'] ?? null) || filled($secours['endpoint'] ?? null)
             ? $hote($principal['endpoint'] ?? null) === $hote($secours['endpoint'] ?? null)
             : ($principal['region'] ?? null) === ($secours['region'] ?? null);

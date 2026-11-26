@@ -10,12 +10,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-// Vue "Calendrier" des échéances SLA (2026-10-05, demande utilisateur,
-// capture Outlook fournie comme référence visuelle) : pas un module du PRD,
-// un complément au Module 5 (suivi SLA). `date_limite` est une colonne DATE
-// (pas d'heure, voir migration 2026_09_23_140000) — les courriers sont donc
-// affichés en puces "toute la journée" sous l'en-tête de chaque colonne,
-// jamais dans une grille horaire (qui resterait en permanence vide).
+// Affichage des échéances des courriers dans un calendrier de la semaine.
 #[Title('Calendrier des échéances')]
 class CourrierCalendar extends Component
 {
@@ -28,17 +23,12 @@ class CourrierCalendar extends Component
 
     private const PUCES_PAR_JOUR_MAX = 4;
 
-    // Grille horaire : hauteur d'une ligne (1h) et hauteur de la carte d'un
-    // événement à heure fixe — doivent rester cohérentes avec les classes
-    // Tailwind h-16 (ligne) / h-12 (carte) de courrierCalendar.blade.php.
+    // Hauteurs en pixels d'une ligne d'heure et d'une carte, à garder alignées avec la vue.
     private const HAUTEUR_LIGNE_HEURE_PX = 64;
 
     private const HAUTEUR_CARTE_EVENEMENT_PX = 48;
 
-    // Propriétés primitives uniquement (Règle n°2) : jamais de modèle/collection
-    // en propriété publique. Le jour "ancre" pilote la semaine affichée ; le
-    // mois affiché du mini-calendrier est indépendant (on peut le feuilleter
-    // sans déplacer la semaine courante).
+    // Le jour d'ancrage détermine la semaine affichée.
     public string $ancreDate = '';
 
     public string $moisAffiche = '';
@@ -94,8 +84,7 @@ class CourrierCalendar extends Component
         }
     }
 
-    // Semaine de travail Lun→Ven contenant $ancreDate (même convention que la
-    // capture fournie par l'utilisateur).
+    // Renvoie les cinq jours ouvrés (lundi à vendredi) de la semaine qui contient la date d'ancrage.
     #[Computed]
     public function joursSemaine(): array
     {
@@ -139,8 +128,7 @@ class CourrierCalendar extends Component
         return self::MOIS_FR[$mois->month].' '.$mois->year;
     }
 
-    // Grille 6 semaines × 7 jours du mini-calendrier, Lun→Dim, jours hors-mois
-    // inclus (grisés côté vue).
+    // Construit la grille de 6 semaines du mini-calendrier avec les jours des mois voisins.
     #[Computed]
     public function joursMoisMini(): array
     {
@@ -165,9 +153,7 @@ class CourrierCalendar extends Component
             ->all();
     }
 
-    // Une seule requête bornée à la semaine affichée, périmètre identique au
-    // Dashboard (Courrier::scopeVisiblePar()) — pas de ::all(), eager loading
-    // du service (Règle n°3).
+    // Charge en une requête les courriers visibles par l'utilisateur dont l'échéance tombe cette semaine classés par jour.
     #[Computed]
     public function courriersParJour(): array
     {
@@ -188,11 +174,7 @@ class CourrierCalendar extends Component
         foreach ($jours as $jour) {
             $duJour = $parJour->get($jour['date'], collect());
 
-            // Module 5 (délai précis fixé par le responsable, voir
-            // WorkflowService::fixerDelai()) — un courrier avec chrono_fin_le
-            // a une VRAIE heure, positionné dans la grille horaire ; les
-            // autres (date_limite seule, sans heure) restent dans le bandeau
-            // "toute la journée" comme avant (2026-10-05, "ADD TIME TOO").
+            // Séparation des courriers qui ont une heure précise de ceux qui n'ont qu'une date.
             [$avecHeure, $sansHeure] = $duJour->partition(fn (Courrier $courrier) => $courrier->chrono_fin_le !== null);
 
             $resultat[$jour['date']] = [
@@ -216,12 +198,7 @@ class CourrierCalendar extends Component
                     'affecte_nom' => $courrier->affectationCourante?->collaborateur?->name,
                     'affecte_initiales' => $courrier->affectationCourante?->collaborateur?->initials(),
                     'heure' => (int) $courrier->chrono_fin_le->format('H'),
-                    // Décalage vertical dans la ligne de l'heure, PLAFONNÉ pour
-                    // que la carte (hauteur fixe) reste toujours entièrement
-                    // dans sa propre ligne — sans ce plafond, un événement en
-                    // fin d'heure (ex. 14:47) débordait visiblement sur la
-                    // ligne suivante (2026-10-05, "IT IS IN BETWEEN THE 14H
-                    // AND 15H TIMELINE WHY").
+                    // Décalage de la carte selon les minutes, sans le laisser déborder sur l'heure suivante.
                     'decalage_minute_px' => min(
                         (int) $courrier->chrono_fin_le->format('i') / 60 * self::HAUTEUR_LIGNE_HEURE_PX,
                         self::HAUTEUR_LIGNE_HEURE_PX - self::HAUTEUR_CARTE_EVENEMENT_PX

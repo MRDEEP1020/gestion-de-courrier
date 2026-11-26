@@ -9,8 +9,8 @@ class LocaleTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Bascule FR/EN demandée par l'utilisateur (2026-09-07) — voir
-    // App\Http\Middleware\SetLocale et DECISIONS.md.
+    // Bascule FR/EN demandée par l'utilisateur — voir
+    // App\Http\Middleware\SetLocale et.
 
     public function test_le_francais_est_la_langue_par_defaut_sans_choix_en_session(): void
     {

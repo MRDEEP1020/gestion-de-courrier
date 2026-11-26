@@ -1,18 +1,4 @@
-{{--
-    Panneau "correspondance" (maquette replica.html, 2026-10-02 — volet
-    e-mail Outlook à droite du document) — adapté au domaine GEC : un
-    courrier n'est pas un e-mail, donc ce panneau affiche l'OBJET,
-    L'EXPÉDITEUR/DESTINATAIRE et la pièce jointe réels du courrier, jamais
-    un corps de message (aucun champ équivalent n'existe dans le modèle —
-    "texte_ocr" est le texte du document scanné lui-même, pas un message
-    d'accompagnement, l'afficher ici aurait été trompeur).
-
-    Props PRIMITIFS uniquement (jamais de modèle Eloquent) : ce panneau sert
-    aussi bien un Courrier déjà persisté (showCourrier/editForm/courrierList)
-    qu'un CourrierBrouillon + CourrierForm pas encore enregistrés
-    (registrationForm, où objet/expéditeur vivent sur $form, pas encore sur
-    un Courrier) — voir le journal de développement.
---}}
+{{-- Affiche le panneau de correspondance à droite du document, adapté aux courriers. --}}
 @props([
     'objet' => null,
     'numeroReference' => null,
@@ -31,11 +17,7 @@
 @php
     $expediteurAffiche = $expediteurOrganisation ?: $expediteurNom;
 
-    // Format d/m/Y — même convention que partout ailleurs dans
-    // l'application pour `date_mouvement` (voir showCourrier.blade.php
-    // ligne 62/257), pas le format "Jeu 01/10/2026 10:52" de la maquette
-    // Outlook : `date_mouvement` est casté en DATE (pas datetime) sur
-    // Courrier, afficher une heure serait toujours "00:00".
+    // Affiche la date au format jour, mois, année, sans heure, car la date de mouvement n'en a pas.
     $dateAffichee = $date instanceof \Carbon\CarbonInterface ? $date->format('d/m/Y') : $date;
 
     $tailleAffichee = null;
@@ -57,7 +39,7 @@
         @endif
     </div>
 
-    {{-- Expéditeur / date / destinataire --}}
+    {{-- Expéditeur, date et destinataire --}}
     <div class="shrink-0 rounded-md bg-white p-3 shadow-[0_0_0_1px_#e6e6e6] dark:bg-zinc-900 dark:shadow-none dark:ring-1 dark:ring-zinc-700">
         <div class="flex items-start gap-3">
             <flux:avatar :name="$expediteurAffiche" size="sm" />
@@ -85,7 +67,7 @@
                         <p class="text-[11px] text-[#616161] dark:text-zinc-500">{{ $tailleAffichee }}</p>
                     @endif
                 </div>
-                {{-- Bouton « Télécharger » retiré le 2026-11-09 (aperçu sécurisé seulement). --}}
+                {{-- Retire le bouton « Télécharger », l'aperçu étant sécurisé. --}}
             </div>
         @endif
     </div>

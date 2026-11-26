@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-11-10 (« the notif for mail and app only the admin can see and modify
+// (« the notif for mail and app only the admin can see and modify
 // it but everybody can do it Rappels de courrier en retard ») — les
 // interrupteurs E-mail / Application demandent le privilège
 // general.choisir_canaux_notification (Administrateur par défaut) : les tests
@@ -81,7 +81,7 @@ class NotificationPreferencesTest extends TestCase
         $this->assertSame(6, $user->fresh()->frequenceRelanceSlaHeures());
     }
 
-    // 2026-11-11 (« set it them self like in the clock phone », puis « inside
+    // (« set it them self like in the clock phone », puis « inside
     // a modal ») — résumé sur la page, minuteur jours + heures dans une
     // modale, ouvert sur l'intervalle appliqué.
     public function test_le_minuteur_souvre_sur_lintervalle_applique(): void
@@ -94,7 +94,7 @@ class NotificationPreferencesTest extends TestCase
             ->assertSet('relanceHeures', 30)
             ->assertSee('roueIntervalle(1, 6,', false)
             ->assertSee('1 jour 6 heures')
-            ->assertSee('Personnalisé — administrateur : 2 jours')
+            ->assertSee('Personnalisé - administrateur : 2 jours')
             ->assertSee('Intervalle des rappels');
     }
 
@@ -157,7 +157,7 @@ class NotificationPreferencesTest extends TestCase
         ]])->save();
 
         $this->assertSame(['mail', 'database', 'broadcast'], $this->canauxCourrier($user->fresh()));
-        // Rythme enregistré en jours avant le 2026-11-11 : toujours valable.
+        // Rythme enregistré en jours avant le toujours valable.
         $this->assertSame(72, $user->fresh()->frequenceRelanceSlaHeures());
     }
 

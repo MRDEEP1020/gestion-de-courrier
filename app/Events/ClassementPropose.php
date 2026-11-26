@@ -8,8 +8,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-// Module 3 — le classement automatique a produit une proposition : la fiche
-// ouverte se met à jour (même canal privé que l'OCR, Règle n°1 / Règle n°2).
+// Prévient la fiche ouverte qu'une proposition de classement est arrivée.
 class ClassementPropose implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;

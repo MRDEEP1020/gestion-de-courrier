@@ -5,12 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// Modale "Gestion des permissions" de la maquette (2026-09-21) : chaque
-// permission y affiche une étiquette Lecture/Écriture/Administratif — non
-// déductible de façon fiable depuis la seule `cle` existante (convention de
-// nommage informelle, pas un contrat). Colonne réelle + rétro-remplissage
-// pour les 26 privilèges déjà seedés, PrivilegeSeeder mis à jour en parallèle
-// pour que tout futur `migrate:fresh --seed` reste correct sans repasser ici.
+// Ajoute le type de chaque privilège, lecture, écriture ou administratif, et le remplit pour les privilèges existants.
 return new class extends Migration
 {
     public function up(): void

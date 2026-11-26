@@ -8,8 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 5 — table append-only : jamais d'update ni de delete applicatif.
-        // Pas de colonne updated_at, pour rendre la mutation structurellement impossible côté modèle.
+        // Table en écriture seule, sans colonne de mise à jour, pour rendre toute modification impossible côté modèle.
         Schema::create('courrier_historiques', function (Blueprint $table) {
             $table->id();
             $table->foreignId('courrier_id')->constrained('courriers')->cascadeOnDelete();

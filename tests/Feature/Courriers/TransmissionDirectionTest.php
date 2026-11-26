@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-23 (voir DECISIONS.md "Transmission descendante par la Direction")
+// 
 // — un courrier peut être transféré à une Direction ; son responsable
 // l'accepte puis le transmet à l'un de ses départements, dont le chef
 // l'affecte à ses collaborateurs. Le chef de Direction garde la consultation
@@ -110,7 +110,7 @@ class TransmissionDirectionTest extends TestCase
         $workflow = app(WorkflowService::class);
         $workflow->transfererAuService($courrier, $this->direction->service, $this->agent);
         $workflow->accepterTransfert($courrier->fresh(), $this->chefDirection);
-        // 2026-10-29 — ordre remise → signature → affectation/transmission :
+        // ordre remise → signature → affectation/transmission :
         // décharge remise et signée avant de transmettre.
         $workflow->marquerOriginalRemis($courrier->fresh(), $this->agent);
         $workflow->signerReceptionOriginal($courrier->fresh(), $this->chefDirection);
@@ -198,8 +198,8 @@ class TransmissionDirectionTest extends TestCase
         $this->assertFalse(User::find($this->chefComptabilite->id)->can('view', $courrier));
     }
 
-    // Règle n°6 — une unité qui n'est pas rattachée à la Direction (postée à
-    // la main) est refusée, le courrier ne bouge pas.
+    // Une unité qui n'est pas rattachée à la Direction (postée à la main) est
+    // refusée, le courrier ne bouge pas.
     public function test_une_unite_hors_de_la_direction_est_refusee(): void
     {
         $courrier = $this->courrierAccepteParLaDirection();
@@ -214,9 +214,8 @@ class TransmissionDirectionTest extends TestCase
         $this->assertSame($this->direction->service_id, $courrier->refresh()->service_id);
     }
 
-    // Droits refusés (Règle n°7) : un chef de département ne peut pas
-    // transmettre un courrier encore au niveau de la Direction — il ne le
-    // voit même pas.
+    // Droits refusés : un chef de département ne peut pas transmettre un
+    // courrier encore au niveau de la Direction — il ne le voit même pas.
     public function test_un_chef_de_departement_ne_peut_pas_transmettre_le_courrier_de_la_direction(): void
     {
         $courrier = $this->courrierAccepteParLaDirection();

@@ -1,15 +1,4 @@
-{{-- Bascule Normal / Confidentiel sur la MÊME page (2026-10-07, demande
-     explicite de l'utilisateur : "it should on a same file not two
-     different files" — fusion de RegistrationFormConfidentiel dans
-     RegistrationForm, décision rouverte en connaissance de cause, voir
-     DECISIONS.md "fusion explicitement demandée"). Plus aucune navigation
-     ici : wire:click sur basculerModeConfidentiel() du composant déjà
-     monté, instantané par construction. La garantie "jamais scanné" ne
-     vient donc plus de la séparation en deux composants, mais du garde-fou
-     explicite dans RegistrationForm::enregistrerConfidentiel()/
-     numeriserAutomatique()/importerFichier() (voir leurs commentaires).
-     N'apparaît que pour qui a le privilège courriers.creer_confidentiel —
-     sinon le formulaire normal reste identique à aujourd'hui (Règle n°6). --}}
+{{-- Bascule entre le mode normal et le mode confidentiel sur la même page. --}}
 @props(['actuel'])
 
 @can('creerConfidentiel', App\Models\Courrier::class)

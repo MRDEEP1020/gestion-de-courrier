@@ -6,8 +6,7 @@ use Livewire\Component;
 
 class DashboardHome extends Component
 {
-    // Module 10 — données pré-calculées via RefreshDashboardStatsJob + cache Redis
-    // Ne JAMAIS recalculer les stats en direct ici
+    // Affiche le tableau de bord à partir de statistiques déjà calculées en arrière-plan, jamais recalculées ici.
 
     public function render()
     {

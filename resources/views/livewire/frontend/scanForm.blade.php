@@ -10,7 +10,7 @@
     @elseif ($dejaValide)
         <flux:callout variant="warning" class="mt-6" icon="exclamation-triangle">
             <flux:callout.heading>{{ __('Document déjà validé') }}</flux:callout.heading>
-            <flux:callout.text>{{ __('Ce courrier a déjà un document scanné et validé par l\'OCR — il ne peut pas être remplacé.') }}</flux:callout.text>
+            <flux:callout.text>{{ __('Ce courrier a déjà un document scanné et validé par l\'OCR - il ne peut pas être remplacé.') }}</flux:callout.text>
         </flux:callout>
     @else
         <form wire:submit="numeriser" class="mt-6 space-y-6">

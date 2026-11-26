@@ -10,13 +10,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-// Module 9 — page "Profils" : créer des profils et leur assigner des
-// privilèges. 2026-09-23, demande explicite de l'utilisateur ("make profile
-// page as userlist") : même présentation que "Utilisateurs & Accès" —
-// recherche, tableau, menu d'actions par ligne et la même modale "Gestion des
-// permissions" groupée par module — à la place de l'ancien sélecteur +
-// "deux boîtes" (voir DECISIONS.md "Page Profils alignée sur Utilisateurs &
-// Accès").
+// Page de gestion des profils et des privilèges qui leur sont attribués.
 #[Title('Profils')]
 class ProfilList extends Component
 {
@@ -24,8 +18,7 @@ class ProfilList extends Component
 
     public string $nouveauProfilNom = '';
 
-    // Profil dont la modale "Gestion des permissions" est ouverte (id brut,
-    // Règle n°2 ; revérifié à chaque action).
+    // Retient le profil dont la fenêtre de permissions est ouverte.
     public ?int $profilEnEditionId = null;
 
     public string $modulePermissionSelectionne = 'courriers';
@@ -37,7 +30,7 @@ class ProfilList extends Component
         $this->authorize('gerer', Privilege::class);
     }
 
-    // Liste courte (une poignée de profils) : pas de pagination nécessaire.
+    // Charge tous les profils d'un coup, il y en a peu.
     #[Computed]
     public function profils()
     {
@@ -65,7 +58,7 @@ class ProfilList extends Component
 
     public function creerProfil(): void
     {
-        // Privilège dédié profils.creer (2026-09-23), cumulé avec privileges.gerer.
+        // Exige le privilège de création de profil en plus de celui de gestion des privilèges.
         $this->authorize('creerProfil', Privilege::class);
 
         $data = $this->validate([
@@ -80,11 +73,11 @@ class ProfilList extends Component
         Flux::modal('profil-form')->close();
         Flux::toast(variant: 'success', text: __('Profil créé.'));
 
-        // Enchaîne directement sur ses permissions (un profil vide n'a aucun droit).
+        // Ouvre directement les permissions du nouveau profil, qui n'a aucun droit au départ.
         $this->ouvrirPermissions($profil->id);
     }
 
-    // ===== Modale "Gestion des permissions" — même principe que UserList =====
+    // ===== Fenêtre de gestion des permissions =====
 
     public function ouvrirPermissions(int $id): void
     {
@@ -170,8 +163,7 @@ class ProfilList extends Component
         unset($this->profilEnEdition, $this->profils);
     }
 
-    // "Tout sélectionner"/"Tout désélectionner" — scopés au module affiché,
-    // jamais tout le catalogue d'un coup (même principe que UserList).
+    // Coche ou décoche toutes les permissions du module affiché.
     public function toutSelectionnerModule(): void
     {
         $this->profilAutorise()->privileges()->syncWithoutDetaching($this->permissionsDuModule->pluck('id'));
@@ -186,8 +178,7 @@ class ProfilList extends Component
         unset($this->profilEnEdition, $this->profils);
     }
 
-    // Règle n°6 — droit revérifié à chaque action ; profilEnEditionId est
-    // une propriété publique, donc toujours relu depuis la base.
+    // Revérifie le droit de l'utilisateur à chaque action.
     private function profilAutorise(): Profil
     {
         $this->authorize('gerer', Privilege::class);

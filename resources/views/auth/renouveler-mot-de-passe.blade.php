@@ -1,8 +1,6 @@
-{{-- 2026-11-11 — renouvellement du mot de passe (RenouvelerMotDePasseController) :
-     formulaire classique, même présentation que la page de connexion. --}}
+{{-- Affiche le renouvellement du mot de passe, en formulaire classique présenté comme la page de connexion. --}}
 @php
     $titres = [
-        'initial' => [__('Choisissez votre mot de passe'), __('Pour protéger votre compte, remplacez le mot de passe qui vous a été donné par un mot de passe personnel, connu de vous uniquement.')],
         'expire' => [__('Votre mot de passe a expiré'), __('Pour continuer, choisissez un nouveau mot de passe.')],
         'bientot' => [__('Votre mot de passe expire bientôt'), trans_choice('Il expire dans :n jour. Renouvelez-le dès maintenant.|Il expire dans :n jours. Renouvelez-le dès maintenant.', $joursRestants ?? 0, ['n' => $joursRestants ?? 0])],
     ];
@@ -31,16 +29,16 @@
 
             <flux:input name="password_confirmation" :label="__('Confirmer le nouveau mot de passe')" type="password" required autocomplete="new-password" viewable />
 
-            <flux:button type="submit" variant="primary" class="w-full">{{ __('Enregistrer le nouveau mot de passe') }}</flux:button>
+            <x-bouton-envoi class="w-full" :chargement="__('Enregistrement…')">{{ __('Enregistrer le nouveau mot de passe') }}</x-bouton-envoi>
         </form>
 
-        {{-- Préavis : on peut remettre à plus tard ; sinon, seule la déconnexion reste possible. --}}
+        {{-- Permet de remettre le renouvellement à plus tard pendant le préavis, sinon il est obligatoire. --}}
         @if ($raison === 'bientot')
             <flux:button :href="route('dashboard')" variant="ghost" class="w-full">{{ __('Plus tard') }}</flux:button>
         @else
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <flux:button type="submit" variant="ghost" class="w-full">{{ __('Se déconnecter') }}</flux:button>
+                <x-bouton-envoi variant="ghost" class="w-full" :chargement="__('Déconnexion…')">{{ __('Se déconnecter') }}</x-bouton-envoi>
             </form>
         @endif
     </div>

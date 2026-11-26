@@ -4,14 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service et
-// acceptation") — le routage par la DGA disparaît : l'accueil transfère
-// directement au service concerné, qui ACCEPTE (décharge numérotée, preuve
-// exigée avant la remise de l'original papier) ou REFUSE avec un motif.
-// Une ligne par tentative de transfert : un courrier refusé puis réorienté
-// en a plusieurs. Complète courrier_historiques (Règle n°5 — le journal
-// immuable reste la trace officielle) : cette table porte l'état de chaque
-// transfert, le numéro de décharge et la remise de l'original.
+// Crée une ligne par tentative de transfert vers un service, avec son acceptation ou son refus, le numéro de décharge et la remise de l'original.
 return new class extends Migration
 {
     public function up(): void
@@ -30,7 +23,7 @@ return new class extends Migration
             $table->timestamp('original_remis_le')->nullable();
             $table->timestamps();
 
-            // Règle n°3 — file "à accepter" d'un service, dernier transfert d'un courrier.
+            // Sert la file « à accepter » d'un service, avec le dernier transfert d'un courrier.
             $table->index(['service_id', 'statut']);
             $table->index(['courrier_id', 'statut']);
         });

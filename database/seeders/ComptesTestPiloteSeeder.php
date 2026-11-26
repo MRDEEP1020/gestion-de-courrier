@@ -10,20 +10,12 @@ use Illuminate\Support\Facades\Hash;
 
 class ComptesTestPiloteSeeder extends Seeder
 {
-    // Comptes de démonstration pour tester le circuit courrier ENTRANT
-    // (2026-09-08, voir DECISIONS.md "Circuit courrier entrant : validation
-    // DGA/ADJ du service") à la main dans le navigateur, un compte par étape
-    // du circuit. Mot de passe identique pour tous (indiqué à l'écran après
-    // le run) — usage pilote/dev uniquement, jamais destiné à un
-    // environnement réellement en production (à retirer de DatabaseSeeder
-    // avant une vraie mise en ligne). updateOrCreate sur l'email : idempotent,
-    // rejouable sans dupliquer ni écraser un vrai compte existant.
+    // Crée des comptes de démonstration, un par étape du circuit entrant, avec le même mot de passe, uniquement pour le pilote ou le développement.
     private const MOT_DE_PASSE = 'password';
 
     public function run(): void
     {
-        // Garde-fou : jamais exécuté hors local/testing, même si ce seeder
-        // finissait un jour appelé par erreur dans un autre environnement.
+        // Refuse de s'exécuter hors des environnements local et de test.
         if (! app()->environment(['local', 'testing'])) {
             return;
         }
@@ -41,19 +33,17 @@ class ComptesTestPiloteSeeder extends Seeder
         $this->compte('Agent Test', 'agent@test.local', $agent->id);
         $this->compte('DG Test', 'dga@test.local', $dg->id);
 
-        // Circuit "sinistre confirmé" (saute la validation DGA) : responsable
-        // + collaborateur de DSIN.
+        // Circuit d'un sinistre confirmé : un responsable et un collaborateur de la DSIN.
         $responsableDsin = $this->compte('Responsable DSIN', 'responsable.dsin@test.local', $responsable->id);
         $dsin->update(['responsable_id' => $responsableDsin->id]);
         $this->compte('Collaborateur DSIN', 'collaborateur.dsin@test.local', $collaborateur->id, $dsin->id);
 
-        // Circuit "non-sinistre" (passe par la validation DGA, qui peut
-        // router vers n'importe quel service — DI choisi ici comme exemple).
+        // Circuit d'un courrier hors sinistre, que le service peut router vers n'importe quel autre.
         $responsableDi = $this->compte('Responsable DI', 'responsable.di@test.local', $responsable->id);
         $di->update(['responsable_id' => $responsableDi->id]);
         $this->compte('Collaborateur DI', 'collaborateur.di@test.local', $collaborateur->id, $di->id);
 
-        $this->command?->info('Comptes de test créés — mot de passe pour tous : '.self::MOT_DE_PASSE);
+        $this->command?->info('Comptes de test créés - mot de passe pour tous : '.self::MOT_DE_PASSE);
     }
 
     private function compte(string $nom, string $email, int $profilId, ?int $serviceId = null): User

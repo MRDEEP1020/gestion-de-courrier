@@ -5,11 +5,7 @@ namespace App\Policies;
 use App\Models\Service;
 use App\Models\User;
 
-// Configuration administrateur — listes de référence
-// (specifications-modules-GEC.md, "transversal") : la liste des
-// services/directions doit être gérable par l'Administrateur, sans
-// intervention développeur, au même titre que les règles de classement
-// (voir RegleClassementPolicy, même forme).
+// Permet à l'administrateur de gérer la liste des services sans intervention d'un développeur.
 class ServicePolicy
 {
     public function viewAny(User $user): bool
@@ -17,11 +13,7 @@ class ServicePolicy
         return $user->hasPrivilege('services.gerer');
     }
 
-    // 2026-09-22 — module "Organisation" : $parent accepté pour rester
-    // appelable comme $this->authorize('create', [Service::class, $parent])
-    // (même convention que DossierClassementPolicy::create()), mais
-    // 'services.gerer' reste un privilège GLOBAL — pas de restriction par
-    // branche de l'arbre (non demandé, ne pas fabriquer).
+    // Accepte un parent, comme pour les dossiers, le privilège restant global.
     public function create(User $user, ?Service $parent = null): bool
     {
         return $this->viewAny($user);

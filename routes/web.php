@@ -31,120 +31,104 @@ use App\Livewire\Backend\UserList;
 use App\Services\ApercuSecurise;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+// Pas de page d'accueil publique : la connexion (aux couleurs NSIA) ou le tableau de bord.
+Route::get('/', fn () => redirect()->route(\Illuminate\Support\Facades\Auth::check() ? 'dashboard' : 'login'))->name('home');
 
-// Bascule FR/EN demandée par l'utilisateur (2026-09-07) — voir
-// App\Http\Middleware\SetLocale et DECISIONS.md. Hors du groupe
-// auth/verified : un visiteur non connecté doit pouvoir changer de langue
-// aussi.
+// Lien des notifications de courrier (e-mail, push) : sans être connecté, ouvre un ACCÈS LIMITÉ à ce seul courrier
+// (lecture + accepter / refuser, remise et signature de l'original, transmission, affectation) ; signé, limité dans le temps.
+// POST : confirmation du changement de compte sur un navigateur où une autre personne est connectée.
+Route::match(['get', 'post'], 'acces/{user}/{courrier}', \App\Http\Controllers\LienConnexionController::class)
+    ->whereNumber('courrier')
+    ->middleware('throttle:30,1')
+    ->name('lien.connexion');
+
+// Quitte l'accès limité pour la connexion normale, qui ramène ensuite au courrier.
+Route::post('acces/quitter', function (\Illuminate\Http\Request $request) {
+    $courrier = \App\Services\AccesRestreint::courrierId();
+
+    \Illuminate\Support\Facades\Auth::guard('web')->logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    if ($courrier) {
+        $request->session()->put('url.intended', route('courriers.show', $courrier));
+    }
+
+    return redirect()->route('login');
+})->middleware('auth')->name('acces.quitter');
+
+// Permet de changer de langue sans être connecté.
 Route::get('langue/{locale}', LocaleController::class)->name('langue.changer');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    // Module 10 — tableau de bord (maquette GPT, 2026-09-16, voir
-    // DECISIONS.md "Tableau de bord") : remplace le placeholder statique du
-    // starter-kit par un vrai composant Livewire (statistiques/actions
-    // rapides filtrées par privilège).
+    // Affiche le tableau de bord.
     Route::livewire('dashboard', Dashboard::class)->name('dashboard');
 
-    // Module 7 — centre de notifications in-app (2026-10-05) : page complète
-    // derrière la cloche de l'en-tête (resources/views/components live wire
-    // notification-bell), qui ne montre qu'un aperçu des 8 dernières.
+    // Affiche la page complète des notifications, derrière la cloche de l'en-tête.
     Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
 
     Route::livewire('courriers/nouveau', RegistrationForm::class)->name('courriers.nouveau');
-    // Module 9 — aperçu sécurisé (2026-11-09, voir DECISIONS.md « Fichiers :
-    // chiffrement, aperçu sécurisé, aucun téléchargement ») : pages images
-    // filigranées d'un courrier, d'une pièce jointe ou d'un brouillon. AUCUNE
-    // route ne sert plus le fichier original (anciennes routes
-    // courriers.document, courriers.document.apercu, pieces-jointes.telecharger,
-    // brouillons.apercu et brouillons.telecharger supprimées).
+    // Sert les pages filigranées de l'aperçu sécurisé, aucune route ne servant plus le fichier original.
     Route::get('apercus/{type}/{id}', ApercuManifesteController::class)
         ->whereIn('type', ApercuSecurise::TYPES)->whereNumber('id')->name('apercus.manifeste');
     Route::get('apercus/{type}/{id}/{page}', ApercuPageController::class)
         ->whereIn('type', ApercuSecurise::TYPES)->whereNumber(['id', 'page'])->name('apercus.page');
-    // Photo de profil servie par l'application (bucket privé, voir
-    // UtilisateurPhotoController) — 2026-10-26.
+    // Sert la photo de profil depuis l'application, le stockage étant privé.
     Route::get('utilisateurs/{user}/photo', UtilisateurPhotoController::class)->name('utilisateurs.photo');
-    // Module 1 — "Cas particulier : courrier confidentiel" (specifications-modules-GEC.md).
-    // 2026-10-07 — sert désormais le MÊME composant que courriers.nouveau
-    // (voir DECISIONS.md "fusion explicitement demandée") : ce nom de
-    // route reste distinct (liens existants du tableau de bord/sidebar
-    // inchangés) mais RegistrationForm::mount() détecte
-    // request()->routeIs('courriers.confidentiel') pour initialiser
-    // $modeConfidentiel à true ET revérifier authorize('creerConfidentiel', ...)
-    // à cet instant précis — un accès direct sans le privilège reste donc
-    // un vrai 403, comme avant la fusion.
+    // Sert le courrier confidentiel avec le même composant que le nouveau courrier, en revérifiant le droit à l'ouverture.
     Route::livewire('courriers/confidentiel', RegistrationForm::class)->name('courriers.confidentiel');
-    // Module 1/2 — flux "scan d'abord" (voir DECISIONS.md "Flux scan-first").
+    // Importe d'abord le scan, puis crée le courrier.
     Route::livewire('courriers/numeriser', ScanPremier::class)->name('courriers.numeriser-nouveau');
-    // Module 4 — ancienne file d'attente "Transferts" (WorkflowQueue),
-    // supprimée le 2026-09-24 à la demande de l'utilisateur (doublon de
-    // "Tous les courriers") : l'adresse redirige vers la liste filtrée sur
-    // les courriers encore en circuit, pour ne casser aucun lien existant.
+    // Redirige l'ancienne file d'attente vers la liste des courriers encore en circuit.
     Route::redirect('courriers/a-traiter', '/courriers/rechercher?statut=actifs')->name('courriers.a-traiter');
-    // Module 3/8 — recherche multi-critères ; DOIT rester avant
-    // courriers/{courrierId} ci-dessous, sinon "rechercher" serait capturé
-    // comme un ID de courrier par la route générique.
+    // Place la recherche avant la route générique d'un courrier, pour qu'elle ne soit pas prise pour un identifiant.
     Route::livewire('courriers/rechercher', CourrierList::class)->name('courriers.rechercher');
-    // Vue calendrier des échéances SLA (2026-10-05) — DOIT rester avant la
-    // route générique courriers/{courrierId}, même raison que ci-dessus.
+    // Place le calendrier des échéances avant la route générique d'un courrier.
     Route::livewire('courriers/calendrier', CourrierCalendar::class)->name('courriers.calendrier');
-    // Module 1/4 — page dédiée réceptionniste (2026-09-15, "new page for
-    // receptionist") : ses courriers entrant, par sous-statut de transfert.
-    // Même raison que ci-dessus : DOIT rester avant la route générique.
+    // Affiche les courriers entrants de la réceptionniste, avant la route générique.
     Route::livewire('courriers/mes-courriers', MesCourriers::class)->name('courriers.mes-courriers');
-    // Module 10 étendu (2026-10-30) — « Dashboard statistiques ».
+    // Affiche les statistiques.
     Route::livewire('statistiques', Statistiques::class)->name('statistiques.index');
-    // Module 1/4/8 — "Courriers enregistrés" (maquette GPT, 2026-09-16,
-    // voir DECISIONS.md "Navigation (navbar + sidebar)") : mêmes 3 onglets
-    // que "Mes courriers" ci-dessus, mais à l'échelle de ce que
-    // l'utilisateur peut voir (périmètre CourrierList), pas limité à ses
-    // propres courriers. Même raison que ci-dessus : DOIT rester avant la
-    // route générique.
+    Route::livewire('rapports/{famille?}',\App\Livewire\Backend\Rapports::class)->name('rapports.index');
+    // PDF d'un rapport sur sa propre adresse, régénéré à chaque chargement (F5 = données à jour) : page « visionneuse » + fichier.
+    Route::get('rapports/{famille}/pdf', [\App\Http\Controllers\RapportPdfController::class, 'visionneuse'])->name('rapports.pdf');
+    Route::get('rapports/{famille}/pdf/fichier', [\App\Http\Controllers\RapportPdfController::class, 'fichier'])->name('rapports.pdf.fichier');
+    // Affiche les courriers enregistrés visibles par l'utilisateur, avant la route générique.
     Route::livewire('courriers/enregistres', CourriersEnregistres::class)->name('courriers.enregistres');
     Route::livewire('courriers/{courrierId}/modifier', EditForm::class)->name('courriers.modifier');
     Route::livewire('courriers/{courrierId}/numeriser', ScanForm::class)->name('courriers.numeriser');
     Route::get('courriers/{courrier}/bordereau', CourrierBordereauController::class)->name('courriers.bordereau');
     Route::get('courriers/{courrier}/accuse-reception', CourrierAccuseReceptionController::class)->name('courriers.accuse-reception');
-    // Décharge imprimable de la remise de l'original au service (2026-10-27).
+    // Imprime la décharge de la remise de l'original au service.
     Route::get('transferts/{transfert}/decharge', TransfertDechargeController::class)->name('transferts.decharge');
     Route::livewire('courriers/{courrierId}', ShowCourrier::class)->name('courriers.show');
 
-    // Module 3/9 — "Dossiers & Archives" (arborescence de classement +
-    // archivage automatique, 2026-09-21). Garde via mount() ->
-    // $this->authorize('viewAny', DossierClassement::class).
+    // Affiche les dossiers et archives, après vérification du droit d'accès.
     Route::livewire('dossiers-classement', DossierClassementList::class)->name('dossiers-classement.index');
 
-    // Module 3 — paramétrage des règles de classement (Administrateur, voir RegleClassementPolicy)
+    // Gère les règles de classement, réservées à l'administrateur.
     Route::livewire('admin/regles-classement', RegleList::class)->name('admin.regles');
-    // Module "Organisation" v2 (2026-09-22, spec technique complète fournie
-    // par l'utilisateur) — remplace la page plate "Services" : hiérarchie
-    // dynamique Company/Site/Department/Service/Sub-service, rattachement
-    // utilisateur, cascade de transfert de courrier, périmètre de permission.
+    // Gère l'organigramme, les rattachements, le transfert et le périmètre de permission.
     Route::livewire('admin/organisation', OrganisationIndex::class)->name('admin.organisation');
-    // Page séparée (2026-09-15) : assignation des privilèges PAR PROFIL.
+    // Gère les privilèges par profil.
     Route::livewire('admin/profils', ProfilList::class)->name('admin.profils');
-    // Page "Utilisateurs & Accès" reconstruite le 2026-09-21 depuis la
-    // maquette fournie par l'utilisateur — table + modales
-    // ajouter/modifier/gérer les permissions PAR UTILISATEUR. Le catalogue
-    // de privilèges (ex-/admin/privileges) est désormais fixe, plus de page
-    // dédiée (voir DECISIONS.md, "Système de privilèges").
+    // Gère les utilisateurs, avec le catalogue de privilèges désormais fixe.
     Route::livewire('admin/utilisateurs', UserList::class)->name('admin.utilisateurs');
-    // Module 1/5/7 — "Paramètres système" (2026-09-23, voir DECISIONS.md
-    // "Paramètres système configurables") : remplace l'entrée sidebar
-    // "SLA & Alertes" (jusque-là "Bientôt disponible") par une vraie page ;
-    // numéro de référence + SLA, éditables sans redéploiement.
+    // Règle les paramètres système, comme le numéro de référence et les délais.
     Route::livewire('admin/parametres', ParametreSysteme::class)->name('admin.parametres');
-    // Aperçu PDF du modèle de décharge saisi, avant enregistrement (2026-10-28).
+    // Montre en PDF le modèle de décharge saisi avant enregistrement.
     Route::post('admin/parametres/decharge/apercu', ApercuModeleDechargeController::class)->name('admin.parametres.decharge.apercu');
-    // Module 1/2 — configuration du dossier surveillé (2026-09-24, voir
-    // DECISIONS.md "Dossier surveillé : configuration dans l'administration").
+    // Configure le dossier surveillé.
     Route::livewire('admin/dossier-surveille', DossierSurveille::class)->name('admin.dossier-surveille');
-    // Module 9 — Sécurité & Audit (2026-10-30, voir DECISIONS.md "Archivage :
-    // conformité") : journal des consultations, intégrité, conservation.
+    // Affiche la sécurité et l'audit : consultations, intégrité et conservation.
     Route::livewire('admin/securite-audit', SecuriteAudit::class)->name('admin.securite-audit');
-    // 2026-10-23 — page "Délégation DGA" retirée avec le routage DGA (voir
-    // DECISIONS.md "Transfert direct au service et acceptation").
+    // Abonnement de l'appareil courant aux notifications push (PWA).
+    Route::post('push/abonnement', [\App\Http\Controllers\AbonnementPushController::class, 'store'])->name('push.abonner');
+    Route::delete('push/abonnement', [\App\Http\Controllers\AbonnementPushController::class, 'destroy'])->name('push.desabonner');
+    Route::post('push/verifier', [\App\Http\Controllers\AbonnementPushController::class, 'verifier'])->name('push.verifier');
+    // Liste les exceptions et erreurs HTTP de la plateforme.
+    Route::livewire('admin/erreurs', \App\Livewire\Backend\MoniteurErreurs::class)->name('admin.erreurs');
+    // Retire la page de délégation DGA avec l'ancien routage.
 });
 
 require __DIR__.'/settings.php';

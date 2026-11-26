@@ -6,12 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // Module 1 — demande explicite de l'utilisateur (2026-09-07) : le RC
-    // (Registre du Commerce) et le NIU (Numéro d'Identifiant Unique
-    // fiscal), identifiants légaux quasi systématiques en pied/en-tête d'un
-    // courrier commercial camerounais, distincts des simples coordonnées de
-    // contact (expediteur_coordonnees) — colonnes dédiées plutôt que
-    // mélangées dans un champ texte libre.
+    // Ajoute les numéros du registre du commerce et d'identifiant fiscal de l'expéditeur, dans des colonnes dédiées.
     public function up(): void
     {
         Schema::table('courriers', function (Blueprint $table) {

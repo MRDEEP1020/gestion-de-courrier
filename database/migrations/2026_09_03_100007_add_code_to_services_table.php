@@ -8,8 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 1 — segment "service" du numéro de référence (ex. GEC-2026-DIR-000123,
-        // voir specifications-modules-GEC.md). Code court, unique, saisi par un administrateur.
+        // Ajoute le code court et unique du service, utilisé dans le numéro de référence.
         Schema::table('services', function (Blueprint $table) {
             $table->string('code', 10)->unique()->after('nom');
         });

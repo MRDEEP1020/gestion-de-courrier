@@ -1,7 +1,4 @@
-{{-- 2026-10-26 — libellés en français (traduits via en.json) ; le mode sombre
-     est rendu lisible par le bloc « Mode sombre de l'application » de app.css.
-     2026-10-27 — le choix est enregistré sur le compte (Appearance::$apparence)
-     et appliqué aussitôt dans la page via l'évènement « apparence-changee ». --}}
+{{-- Affiche les libellés en français, le mode sombre étant géré par le style de l'application. --}}
 <section class="w-full">
     @include('partials.settings-heading')
 

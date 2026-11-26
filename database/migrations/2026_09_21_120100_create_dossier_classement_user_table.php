@@ -4,11 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 3/9 — partage d'un dossier par utilisateur précis ("le créateur du
-// dossier définit qui y a accès", specifications-modules-GEC.md). Ce n'est
-// PAS un privilège (voir PrivilegeSeeder.php, commentaire au-dessus de
-// dossiers_classement.creer) — un enregistrement par octroi, même forme
-// que destinataires_transfert (clé composite, pas de timestamps).
+// Partage un dossier avec un utilisateur précis, sans passer par un privilège.
 return new class extends Migration
 {
     public function up(): void

@@ -8,10 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 3 — règles de classement "simples" (PRD phase 1, pas de ML),
-        // paramétrables par un Administrateur sans intervention développeur.
-        // "Si l'un des mots-clés apparaît dans les champs surveillés, proposer
-        // ce type / ce service et ajouter ces tags."
+        // Crée les règles de classement simples, réglables par un administrateur : un mot-clé trouvé propose un type, un service et des étiquettes.
         Schema::create('regles_classement', function (Blueprint $table) {
             $table->id();
             $table->string('nom');

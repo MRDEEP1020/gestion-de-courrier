@@ -7,13 +7,7 @@ use Illuminate\Database\Seeder;
 
 class ServiceSeeder extends Seeder
 {
-    // Liste réelle des services confirmée par le client (sigles lus sur le
-    // tampon papier existant) — voir specifications-modules-GEC.md, annexe,
-    // et DECISIONS.md. Intitulés complets à confirmer pour SANTE/RH/RAG (RAG
-    // en particulier : sigle non expliqué par le client, laissé tel quel
-    // plutôt que d'inventer une signification). `responsable_id` reste vide
-    // ici : à assigner une fois le service pilote choisi (voir DECISIONS.md
-    // "Déploiement — pilote sur un service").
+    // Crée la liste des services confirmée par le client, dont les intitulés complets restent à confirmer.
     private const SERVICES = [
         'SDG' => 'Secrétariat du Directeur Général',
         'DAF' => 'Direction des Affaires Financières et de la Comptabilité',
@@ -34,9 +28,7 @@ class ServiceSeeder extends Seeder
     public function run(): void
     {
         foreach (self::SERVICES as $code => $nom) {
-            // firstOrCreate sur le code : idempotent, ne duplique jamais un
-            // service déjà présent (ex. un service de pilote déjà créé/renommé
-            // à la main), cohérent avec ProfilSeeder.
+            // Ne duplique jamais un service déjà présent, grâce au code.
             Service::firstOrCreate(['code' => $code], ['nom' => $nom]);
         }
     }

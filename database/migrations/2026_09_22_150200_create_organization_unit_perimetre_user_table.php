@@ -4,12 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module "Organisation" v2 (2026-09-22, spec §19 "Périmètre d'accès") — DIFFÉRENT
-// de organization_unit_user (rattachement de travail, spec §5) : un utilisateur
-// peut TRAVAILLER dans "Sinistre Santé" mais avoir un périmètre de VISIBILITÉ
-// (pour les courriers) élargi à toute "Agence Douala" — deux relations
-// distinctes. Copie exacte du patron dossier_classement_user (composite PK,
-// pas de colonnes ni timestamps — un simple octroi, pas un rôle).
+// Donne à un utilisateur un périmètre de visibilité des courriers, distinct de son lieu de travail.
 return new class extends Migration
 {
     public function up(): void

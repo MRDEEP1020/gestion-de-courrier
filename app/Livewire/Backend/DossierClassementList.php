@@ -21,17 +21,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-// Module 3/9 — "Dossiers & Archives" (2026-09-21, reconstruit depuis une
-// maquette fournie par l'utilisateur). Voir DECISIONS.md "Module 3 —
-// dossiers de classement" : privilèges déjà seedés (2026-09-16), ceci est
-// le modèle/migration/Policy/UI qui restaient à construire. Décisions
-// confirmées avec l'utilisateur avant ce chantier : "Dossier surveillé" du
-// menu = simple lien vers la fonctionnalité de scan existante (pas un
-// nouveau concept) ; "Archives" = vrai mécanisme automatique (voir
-// WorkflowService::archiverAutomatiquement() / ArchiverCourriersTraitesJob) ;
-// partage = octroi par utilisateur (deux boîtes, même pattern que
-// "Destinataires de transfert" de UserList) ; l'arborescence démarre VIDE
-// (aucun dossier fabriqué).
+// Page « Dossiers & Archives » : arborescence des dossiers de classement, avec partage, déplacement et ajout de courriers.
 #[Title('Dossiers & Archives')]
 class DossierClassementList extends Component
 {
@@ -41,17 +31,15 @@ class DossierClassementList extends Component
     #[Url]
     public ?int $dossierId = null;
 
-    // '' = dossier réel ($dossierId) ou racine ("Tous les dossiers") ;
-    // 'generaux' = non classés ; 'archives' = statut archive.
+    // Vide pour un dossier réel ou la racine, « generaux » pour les non classés, « archives » pour les archivés.
     #[Url]
     public string $noeud = '';
 
-    // Raccourci sidebar "Créer un dossier" (?creer=1) — ouvre directement
-    // la modale de création à la racine, pas de page séparée.
+    // Ouvre directement la fenêtre de création à la racine depuis le raccourci du menu.
     #[Url]
     public bool $creer = false;
 
-    // ===== Modale "Créer un dossier" =====
+    // ===== Fenêtre « Créer un dossier » =====
     public ?int $dossierParentPourCreationId = null;
 
     public string $nomDossier = '';
@@ -62,20 +50,19 @@ class DossierClassementList extends Component
 
     public string $referenceLocalisationDossier = '';
 
-    // ===== Modale "Renommer" =====
+    // ===== Fenêtre « Renommer » =====
     public ?int $dossierEnRenommageId = null;
 
     public string $nomRenommage = '';
 
     public string $descriptionRenommage = '';
 
-    // ===== Modale "Déplacer" =====
+    // ===== Fenêtre « Déplacer » =====
     public ?int $dossierADeplacerId = null;
 
     public ?int $nouveauParentId = null;
 
-    // ===== Modale "Partager" (deux boîtes, même pattern que
-    // UserList::$rechercheDestinataires*/$selectionDestinataires*) =====
+    // ===== Fenêtre « Partager » =====
     public ?int $dossierAPartagerId = null;
 
     public string $recherchePartageDisponibles = '';
@@ -86,11 +73,10 @@ class DossierClassementList extends Component
 
     public array $selectionPartageAssignes = [];
 
-    // ===== Modale "Supprimer" =====
+    // ===== Fenêtre « Supprimer » =====
     public ?int $dossierASupprimerId = null;
 
-    // ===== Modale "Ajouter des courriers" (2026-09-22, demande explicite de
-    // l'utilisateur, "les trois" points d'entrée pour classer un courrier) =====
+    // ===== Fenêtre « Ajouter des courriers » =====
     public string $rechercheCourriersAAjouter = '';
 
     public array $courriersAAjouter = [];
@@ -99,7 +85,7 @@ class DossierClassementList extends Component
     {
         $this->authorize('viewAny', DossierClassement::class);
 
-        // ?noeud=archives (lien de la sidebar) — ignoré sans le privilège.
+        // Ignore le lien vers les archives si l'utilisateur n'a pas le privilège.
         if (! $this->peutVoirNoeud($this->noeud)) {
             $this->noeud = '';
         }
@@ -109,9 +95,7 @@ class DossierClassementList extends Component
         }
     }
 
-    // Nœud virtuel "Archives" gouverné par dossiers_classement.archives
-    // (2026-09-23, menus pilotés par privilège) — vérifié côté serveur, pas
-    // seulement masqué dans la vue (Règle n°6).
+    // Vérifie côté serveur le droit de voir les archives, en plus de masquer le lien.
     private function peutVoirNoeud(string $noeud): bool
     {
         return $noeud !== 'archives' || Auth::user()->hasPrivilege('dossiers_classement.archives');
@@ -119,9 +103,7 @@ class DossierClassementList extends Component
 
     // ===== Arborescence =====
 
-    // Un seul dossier par utilisateur non-gerer_tout : créateur, responsable,
-    // ou partagé explicitement (dossier_classement_user) — jamais un
-    // privilège de périmètre générique (voir DossierClassementPolicy::view()).
+    // Limite un utilisateur sans accès total aux dossiers qu'il a créés, dont il est responsable ou qu'on lui a partagés.
     #[Computed]
     public function tousLesDossiersAccessibles(): Collection
     {
@@ -137,8 +119,7 @@ class DossierClassementList extends Component
             ->get();
     }
 
-    // Une seule requête, regroupée en PHP — jamais de requête récursive par
-    // nœud affiché (voir DossierClassement::compterDocumentsDescendants()).
+    // Compte les documents en une seule requête plutôt qu'une par dossier affiché.
     #[Computed]
     public function arbre(): array
     {
@@ -172,7 +153,7 @@ class DossierClassementList extends Component
         $this->resetPage();
     }
 
-    // ===== Panneau "Détails du dossier" =====
+    // ===== Panneau « Détails du dossier » =====
 
     #[Computed]
     public function dossierSelectionne(): ?DossierClassement
@@ -183,34 +164,40 @@ class DossierClassementList extends Component
 
         $dossier = DossierClassement::with(['responsable', 'creePar'])->find($this->dossierId);
 
-        // Règle n°6 — jamais confiance en un ID venu du client (même porté
-        // par #[Url]) sans revérifier le droit d'accès côté serveur.
+        // Revérifie le droit d'accès, car l'identifiant peut venir du navigateur.
         return ($dossier !== null && Auth::user()->can('view', $dossier)) ? $dossier : null;
     }
 
-    // ===== Contenu du dossier (table centrale) =====
+    // ===== Contenu du dossier =====
 
     private function portee(): Builder
     {
         return Courrier::query()->visiblePar(Auth::user());
     }
 
+    // Compte tous les courriers du périmètre, classés ou non, pour que le chiffre corresponde aux lignes affichées.
+    #[Computed]
+    public function totalTousLesCourriers(): int
+    {
+        return $this->portee()->count();
+    }
+
     #[Computed]
     public function courriersDuNoeud()
     {
         if ($this->dossierId !== null && $this->dossierSelectionne === null) {
-            // Sélection invalide/non autorisée — retombe sur la racine.
+            // Retombe sur la racine si la sélection est invalide ou non autorisée.
             $this->dossierId = null;
         }
 
         return $this->portee()
-            // Si 'generaux', montre uniquement les courriers non-classés
+            // Les courriers non classés.
             ->when($this->noeud === 'generaux', fn ($q) => $q->whereNull('dossier_classement_id'))
-            // Si 'archives', montre uniquement les archives
+            // Les archives.
             ->when($this->noeud === 'archives', fn ($q) => $q->where('statut', 'archive'))
-            // Si un dossier spécifique est ouvert, filtre par ce dossier
+            // Le contenu du dossier ouvert pour un dossier précis.
             ->when($this->noeud === '' && $this->dossierId !== null, fn ($q) => $q->where('dossier_classement_id', $this->dossierId))
-            // S'IL N'Y A PAS DE SÉLECTION (noeud vide, dossier null), TOUS les courriers s'affichent par défaut
+            // Tous les courriers du périmètre quand rien n'est sélectionné.
             ->with('service')
             ->latest('date_mouvement')
             ->paginate(10);
@@ -225,7 +212,7 @@ class DossierClassementList extends Component
         return Service::query()
             ->where('actif', true)
             ->when($user->service_id, function ($query, $serviceId) {
-                // Filters to only show the authenticated user's service
+                // Limite la liste au service de l'utilisateur connecté.
                 return $query->where('id', $serviceId);
             })
             ->orderBy('nom')
@@ -287,7 +274,7 @@ class DossierClassementList extends Component
         Flux::toast(variant: 'success', text: __('Dossier créé.'));
     }
 
-    // ===== Renommer =====
+    // ===== Renommer un dossier =====
 
     public function ouvrirRenommage(int $id): void
     {
@@ -328,10 +315,10 @@ class DossierClassementList extends Component
 
         Flux::modal('dossier-renommage')->close();
         unset($this->tousLesDossiersAccessibles, $this->arbre, $this->dossierSelectionne);
-        Flux::toast(text: __('Dossier renommé.'));
+        Flux::toast(variant: 'success', text: __('Dossier renommé.'));
     }
 
-    // ===== Déplacer =====
+    // ===== Déplacer un dossier =====
 
     public function ouvrirDeplacement(int $id): void
     {
@@ -369,19 +356,12 @@ class DossierClassementList extends Component
 
         Flux::modal('dossier-deplacement')->close();
         unset($this->tousLesDossiersAccessibles, $this->arbre, $this->dossierSelectionne);
-        Flux::toast(text: __('Dossier déplacé.'));
+        Flux::toast(variant: 'success', text: __('Dossier déplacé.'));
     }
 
-    // ===== Partager (deux boîtes — même forme que UserList::destinataires*) =====
+    // ===== Partager un dossier =====
 
-    // PENTEST (2026-09-24) — $dossierAPartagerId est une propriété publique
-    // SANS #[Locked] : Livewire accepte de la modifier directement depuis
-    // une requête cliente forgée. La modale "Partager" (partageDisponibles/
-    // partageAssignes ci-dessous) est rendue SANS condition dans la vue —
-    // sans revérifier 'partager' ICI, comme dossierSelectionne() le fait
-    // déjà juste au-dessus pour 'view', ce panneau pouvait faire fuir noms
-    // et emails des bénéficiaires d'un dossier hors du périmètre de
-    // l'utilisateur au prochain rendu, sans jamais passer par ouvrirPartage().
+    // Verification du droit de partager, car l'identifiant du dossier peut être modifié par le navigateur.
     #[Computed]
     public function dossierAPartager(): ?DossierClassement
     {
@@ -394,20 +374,7 @@ class DossierClassementList extends Component
         return ($dossier !== null && Auth::user()->can('partager', $dossier)) ? $dossier : null;
     }
 
-    // PENTEST (2026-09-24) — trouvé en corrigeant dossierAPartager()
-    // ci-dessus : sans dossier sélectionné/autorisé (dossierAPartagerId
-    // null par défaut à CHAQUE chargement de page, avant même d'ouvrir la
-    // modale "Partager"), le ->when($dossier, ...) ci-dessous ne
-    // s'appliquait tout simplement pas — cette méthode listait alors TOUS
-    // les utilisateurs de l'organisation (id/nom/email) sans aucun filtre.
-    // La modale étant rendue sans condition dans la vue (voir
-    // dossierAPartager()), ça faisait fuir le nom et l'email de CHAQUE
-    // utilisateur dans le HTML de CHAQUE chargement de "Dossiers &
-    // Archives", pour quiconque a juste dossiers_classement.voir (accordé
-    // largement : Agent/DGA/Responsable de service/Collaborateur), même
-    // sans le moindre droit de partage. partageAssignes() ci-dessous avait
-    // déjà le bon garde-fou (retourne collect() vide sans dossier) ; celui-
-    // ci ne l'avait pas.
+    // Ne liste aucun utilisateur tant qu'aucun dossier n'est sélectionné, pour ne pas exposer leurs noms et emails.
     #[Computed]
     public function partageDisponibles()
     {
@@ -463,9 +430,7 @@ class DossierClassementList extends Component
         Flux::modal('dossier-partage')->show();
     }
 
-    // dossierAPartager() revérifie déjà 'partager' (voir son commentaire
-    // pentest ci-dessus) — un retour null ici signifie donc "non trouvé OU
-    // non autorisé", jamais fait confiance implicitement.
+    // Renvoie null si le dossier est introuvable ou non autorisé.
     public function ajouterPartage(int $userId): void
     {
         $dossier = $this->dossierAPartager;
@@ -483,8 +448,7 @@ class DossierClassementList extends Component
             'commentaire' => User::find($userId)?->name,
         ]);
 
-        // 2026-10-09 (audit "list me all") — l'utilisateur avec qui le
-        // dossier est partagé ne l'apprenait jusqu'ici jamais.
+        // Prevenir l'utilisateur avec qui le dossier est partagé.
         User::find($userId)?->notify(new DossierPartageNotification($dossier, 'partage', envoyePar: Auth::user()));
 
         unset($this->dossierAPartager);
@@ -542,19 +506,11 @@ class DossierClassementList extends Component
 
     // ===== Ajouter des courriers existants au dossier ouvert =====
 
-    // Vide si la recherche est vide — évite de charger toute la base dans un
-    // picker (même principe que les listes "deux boîtes" de la modale
-    // Partager, mais ici la source potentielle — TOUS les courriers visibles
-    // — est trop grande pour être affichée sans filtre). Périmètre identique
-    // à courriersDuNoeud (Courrier::scopeVisiblePar()), exclut ceux déjà
-    // présents dans CE dossier.
-    // Paginée sous un nom distinct de la table centrale ("page") — les deux
-    // peuvent être affichées en même temps (modale par-dessus la table),
-    // jamais fait partager le même état de pagination.
+    // Ne propose aucun courrier tant que la recherche est vide, avec sa propre pagination pour ne pas gêner le tableau central.
     #[Computed]
     public function courriersDisponiblesPourAjout()
     {
-        // Don't execute if no valid folder is selected to receive the courriers
+        // Ne cherche rien si aucun dossier valide n'est sélectionné.
         if ($this->dossierSelectionne === null) {
             return $this->portee()->whereRaw('1 = 0')->paginate(10, ['*'], 'courriersAAjouterPage');
         }
@@ -562,7 +518,7 @@ class DossierClassementList extends Component
         $query = $this->portee()
             ->where(fn ($q) => $q->whereNull('dossier_classement_id')->orWhere('dossier_classement_id', '!=', $this->dossierId));
 
-        // Apply filters only if the user has typed something
+        // Applique les filtres seulement si l'utilisateur a saisi quelque chose.
         if (trim($this->rechercheCourriersAAjouter) !== '') {
             $recherche = $this->rechercheCourriersAAjouter;
             $query->where(fn ($q) => $q
@@ -571,7 +527,7 @@ class DossierClassementList extends Component
                 ->orWhere('expediteur_nom', 'like', "%{$recherche}%"));
         }
 
-        // Always returns a Paginator instance, preventing the "links does not exist" error
+        // Renvoie toujours un paginateur pour éviter une erreur d'affichage des liens.
         return $query->orderByDesc('date_mouvement')
             ->paginate(10, ['*'], 'courriersAAjouterPage');
     }
@@ -579,8 +535,7 @@ class DossierClassementList extends Component
 
     public function ouvrirAjoutCourriers(): void
     {
-        // courriers.classer (2026-09-23) — chaque ajout reste revérifié
-        // courrier par courrier via can('classer') dans ajouterCourriersSelection().
+        // Revérifie le droit de classer pour chaque courrier ajouté.
         abort_unless(Auth::user()->hasPrivilege('courriers.classer'), 403);
 
         if ($this->dossierSelectionne === null) {
@@ -592,8 +547,7 @@ class DossierClassementList extends Component
         Flux::modal('dossier-ajout-courriers')->show();
     }
 
-    // Vidé à chaque changement de recherche pour ne jamais rester bloqué sur
-    // une page devenue vide après un filtrage plus restrictif.
+    // Revient à la première page à chaque recherche.
     public function updated($nom): void
     {
         if ($nom === 'rechercheCourriersAAjouter') {
@@ -631,10 +585,7 @@ class DossierClassementList extends Component
         );
     }
 
-    // Action par ligne dans la table centrale — retire un courrier du
-    // dossier actuellement ouvert. Revérifie classer() sur le courrier ET
-    // view() sur son dossier actuel (Règle n°6, jamais fait confiance à
-    // l'ID de ligne posté depuis le client).
+    // Retire un courrier du dossier ouvert, en revérifiant les droits sur le courrier et sur son dossier.
     public function retirerCourrierDuDossier(int $courrierId, DossierClassementService $service): void
     {
         $courrier = Courrier::findOrFail($courrierId);
@@ -652,10 +603,10 @@ class DossierClassementList extends Component
 
         unset($this->courriersDuNoeud, $this->tousLesDossiersAccessibles, $this->dossierSelectionne);
 
-        Flux::toast(text: __('Courrier retiré du dossier.'));
+        Flux::toast(variant: 'success', text: __('Courrier retiré du dossier.'));
     }
 
-    // ===== Supprimer (bloqué si non vide) =====
+    // ===== Supprimer (refusé si le dossier n'est pas vide) =====
 
     public function ouvrirSuppression(int $id): void
     {
@@ -672,12 +623,12 @@ class DossierClassementList extends Component
         $this->authorize('delete', $dossier);
 
         if ($dossier->enfants()->exists() || $dossier->courriers()->exists()) {
-            Flux::toast(variant: 'danger', text: __('Ce dossier contient des sous-dossiers ou des courriers — déplacez-les avant de le supprimer.'));
+            Flux::toast(variant: 'danger', text: __('Ce dossier contient des sous-dossiers ou des courriers - déplacez-les avant de le supprimer.'));
 
             return;
         }
 
-        $dossier->delete(); // soft delete — Règle n°5
+        $dossier->delete(); // Suppression logique.
 
         Flux::modal('dossier-suppression')->close();
 
@@ -686,7 +637,7 @@ class DossierClassementList extends Component
         }
 
         unset($this->tousLesDossiersAccessibles, $this->arbre);
-        Flux::toast(text: __('Dossier supprimé.'));
+        Flux::toast(variant: 'success', text: __('Dossier supprimé.'));
     }
 
     public function render()

@@ -15,16 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
-// Module 9 — durées de conservation des archives (2026-10-30, conformité de
-// l'archivage, voir DECISIONS.md « Archivage : conformité ») : échéance =
-// date d'archivage + durée du type de document (sinon durée par défaut de
-// Paramètres système) + prolongations. JAMAIS de destruction automatique :
-// un administrateur (archives.gerer_conservation) prolonge, place sous gel
-// juridique ou détruit, toujours avec un motif tracé dans l'historique
-// (Règle n°5). La destruction garde la fiche (suppression douce) et son
-// historique comme procès-verbal, et supprime les fichiers — c'est l'unique
-// suppression d'archive prévue, réservée à un rôle administrateur (CONVENTIONS.md
-// Règle n°5).
+// Gère la durée de conservation des archives : prolongation, gel juridique et destruction par un administrateur, toujours avec un motif.
 class ConservationService
 {
     public function anneesPour(?string $typeDocument): int
@@ -44,8 +35,7 @@ class ConservationService
             ->addYears($this->anneesPour($courrier->type_document) + (int) $courrier->prolongation_annees);
     }
 
-    // Recalcule l'échéance (sans relancer les règles de date limite SLA du
-    // modèle : seule la colonne de conservation change).
+    // Recalcule l'échéance sans relancer les règles de date limite.
     public function appliquer(Courrier $courrier): void
     {
         $courrier->forceFill(['conserver_jusqua' => $this->echeance($courrier)?->toDateString()])->saveQuietly();
@@ -61,7 +51,7 @@ class ConservationService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'conservation_prolongee',
-                'commentaire' => "Conservation prolongée de {$annees} an(s), jusqu'au {$courrier->conserver_jusqua?->format('d/m/Y')} — {$motif}",
+                'commentaire' => "Conservation prolongée de {$annees} an(s), jusqu'au {$courrier->conserver_jusqua?->format('d/m/Y')} - {$motif}",
             ]);
         });
     }
@@ -107,7 +97,7 @@ class ConservationService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'destruction',
-                'commentaire' => sprintf('Archive détruite à l\'échéance de conservation (%s) — %d fichier(s) supprimé(s) — %s',
+                'commentaire' => sprintf('Archive détruite à l\'échéance de conservation (%s) - %d fichier(s) supprimé(s) - %s',
                     $courrier->conserver_jusqua->format('d/m/Y'), count($fichiers), $motif),
             ]);
 
@@ -120,8 +110,7 @@ class ConservationService
             $courrier->delete();
         });
 
-        // Fichiers supprimés après l'enregistrement de la destruction : un
-        // échec de stockage est journalisé, la décision reste tracée.
+        // Supprime les fichiers après avoir enregistré la décision, un échec de stockage étant journalisé.
         foreach ($fichiers as $chemin) {
             foreach (['s3', 's3_backup'] as $disque) {
                 if ($disque === 's3_backup' && blank(config('filesystems.disks.s3_backup.bucket'))) {

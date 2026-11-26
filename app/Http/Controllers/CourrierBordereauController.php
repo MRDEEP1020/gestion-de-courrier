@@ -10,8 +10,7 @@ use Illuminate\Support\Facades\Gate;
 
 class CourrierBordereauController extends Controller
 {
-    // Module 1 — bordereau d'enregistrement / accusé de réception imprimable (PDF).
-    // Consultation + courriers.imprimer_bordereau (2026-09-23).
+    // Génère en PDF le bordereau d'enregistrement du courrier, pour qui a le privilège de l'imprimer.
     public function __invoke(Courrier $courrier): Response
     {
         Gate::authorize('imprimerBordereau', $courrier);
@@ -21,7 +20,7 @@ class CourrierBordereauController extends Controller
         $pdf = Pdf::loadView('pdf.bordereau', ['courrier' => $courrier])
             ->setPaper('a4');
 
-        // 2026-10-30 — journal des consultations (conformité de l'archivage).
+        // Inscrit la consultation dans le journal.
         CourrierConsultation::enregistrer($courrier->id, 'impression');
 
         return $pdf->stream("bordereau-{$courrier->numero_reference}.pdf");

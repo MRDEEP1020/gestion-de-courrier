@@ -4,13 +4,7 @@ use App\Models\OrganizationUnit;
 use App\Services\ServiceReelSynchroniseur;
 use Illuminate\Database\Migrations\Migration;
 
-// 2026-10-26 (voir DECISIONS.md "Titres des chefs et Direction Générale") —
-// données uniquement : chaque Site existant (la racine de l'organigramme,
-// ex. « Direction Générale ») reçoit son service réel, pour pouvoir recevoir
-// un courrier transféré. Même règle que la création depuis la page
-// Organisation (ServiceReelSynchroniseur) et que la migration des Directions
-// (2026_10_23_120000) : nom, code unique, responsable du nœud. Idempotent :
-// un Site déjà relié n'est pas touché.
+// Donne à chaque site son service réel, pour qu'il puisse recevoir un courrier transféré, sans toucher à ceux déjà reliés.
 return new class extends Migration
 {
     public function up(): void
@@ -24,7 +18,6 @@ return new class extends Migration
             ->each(fn (OrganizationUnit $site) => $synchroniseur->synchroniser($site));
     }
 
-    // Volontairement sans effet : un service créé ici peut déjà porter des
-    // courriers et leur historique (Règle n°5 — jamais de suppression).
+    // Ne fait rien à l'annulation, car un service créé ici peut déjà porter des courriers.
     public function down(): void {}
 };

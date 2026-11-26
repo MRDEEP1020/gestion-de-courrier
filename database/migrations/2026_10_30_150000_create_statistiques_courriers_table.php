@@ -4,13 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 10 étendu — « Dashboard statistiques » façon Power BI (2026-10-30,
-// voir DECISIONS.md). Table de FAITS dénormalisée, une ligne par courrier,
-// entièrement reconstruite par RefreshStatistiquesJob (Règle n°1 : jointures
-// historique/affectations, calcul des délais et de l'étape faits dans le
-// job, jamais à l'affichage). La page n'y fait que des totaux indexés, bornés
-// au périmètre de l'utilisateur (Règle n°6). Aucune donnée source : la vider
-// ne perd rien, le job la reconstruit.
+// Crée la table de faits des statistiques, une ligne par courrier, reconstruite entièrement par une tâche en arrière-plan.
 return new class extends Migration
 {
     public function up(): void
@@ -18,7 +12,7 @@ return new class extends Migration
         Schema::create('statistiques_courriers', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('courrier_id')->unique();
-            // 0 = sans service (pli confidentiel remis directement).
+            // Vaut 0 pour un pli confidentiel remis directement, sans service.
             $table->unsignedBigInteger('service_id')->default(0)->index();
             $table->unsignedTinyInteger('confidentialite')->default(1);
             $table->boolean('confidentiel_direct')->default(false);
@@ -29,15 +23,15 @@ return new class extends Migration
             $table->string('expediteur', 160)->default('');
             $table->date('date_reception')->index();
             $table->char('mois_reception', 7)->index();
-            // Clôture = passage au statut « traité » (4 actions, voir le job).
+            // Marque la clôture, c'est-à-dire le passage au statut « traité ».
             $table->date('date_cloture')->nullable();
             $table->char('mois_cloture', 7)->nullable()->index();
             $table->unsignedInteger('jours_traitement')->nullable();
             $table->boolean('evaluable')->default(false);
             $table->boolean('dans_les_delais')->default(false);
-            // Sortie du stock en cours : clôture OU rejet.
+            // Marque la sortie du stock en cours, par clôture ou rejet.
             $table->date('date_sortie')->nullable();
-            // Instantané au moment du calcul.
+            // Garde un instantané au moment du calcul.
             $table->boolean('en_cours')->default(false)->index();
             $table->string('etape', 40)->default('');
             $table->boolean('en_retard')->default(false);

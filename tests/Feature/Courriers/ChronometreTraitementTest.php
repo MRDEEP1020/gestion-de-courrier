@@ -13,10 +13,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 5 — chronomètre de traitement (2026-09-24, demande explicite de
-// l'utilisateur : le responsable fixe le délai avant/à l'affectation, et le
-// SLA s'affiche en chronomètre dans les détails de la fiche). Voir
-// DECISIONS.md "Chronomètre de traitement".
+// Module 5 — chronomètre de traitement (demande explicite de l'utilisateur : le
+// responsable fixe le délai avant/à l'affectation, et le SLA s'affiche en
+// chronomètre dans les détails de la fiche).
 class ChronometreTraitementTest extends TestCase
 {
     use RefreshDatabase;
@@ -52,6 +51,8 @@ class ChronometreTraitementTest extends TestCase
 
     public function test_le_responsable_fixe_le_delai_en_affectant_et_le_chronometre_demarre(): void
     {
+        // Heure figée : la comparaison à la seconde près ne dépend plus du moment où le test s'exécute.
+        $this->freezeTime();
         $this->travelTo(now()->setTime(9, 30));
         $courrier = $this->courrier();
         $this->actingAs($this->responsable);
@@ -77,6 +78,7 @@ class ChronometreTraitementTest extends TestCase
 
     public function test_modifier_le_delai_exige_un_motif_et_le_trace(): void
     {
+        $this->freezeTime();
         $courrier = $this->courrier(['statut' => 'en_traitement', 'chrono_debut_le' => now()->subDay(), 'chrono_fin_le' => now()->addDay()]);
         Affectation::create(['courrier_id' => $courrier->id, 'user_id' => $this->collaborateur->id, 'affecte_par_id' => $this->responsable->id]);
         $this->actingAs($this->responsable);

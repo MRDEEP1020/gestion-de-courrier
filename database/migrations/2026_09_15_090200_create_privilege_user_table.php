@@ -4,11 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Assignation d'un privilège à UN utilisateur précis, en plus de ceux de
-// son profil (ex. donner un droit à un agent particulier sans le sortir
-// de son profil) — voir DECISIONS.md "Système de privilèges". Additif
-// uniquement : pas de table de "retrait" explicite dans cette première
-// version.
+// Assigne un privilège à un utilisateur précis, en plus de ceux de son profil, sans retrait possible.
 return new class extends Migration
 {
     public function up(): void

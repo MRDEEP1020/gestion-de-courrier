@@ -6,39 +6,30 @@ use App\Concerns\NotificationTempsReel;
 use App\Models\Courrier;
 use App\Models\CourrierHistorique;
 use App\Models\User;
+use App\Notifications\Messages\MessageGec;
+use App\Services\LienConnexion;
 use App\Services\NotificationPreferenceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-// Module 7 étendu (2026-10-09, voir le journal de développement "notification systémique" /
-// audit "list me all") — UNE seule classe pour les 16 événements du circuit
-// générique qui concernent quelqu'un d'autre que l'acteur (affectation,
-// transfert, validation DGA, réaffectation, soumission/validation/renvoi,
-// Signature DG/Trésorerie, mise en attente/reprise, rejet, décharge) plutôt
-// que 16 classes quasi identiques — même `$action` que
-// CourrierHistorique::create(['action' => ...]), icône/couleur réutilisées
-// depuis CourrierHistorique::iconePourAction()/couleurPourAction() (une
-// seule source de vérité). ShouldQueue (Règle n°1) : dispatchée depuis des
-// méthodes SYNCHRONES de WorkflowService (appelées par des composants
-// Livewire), jamais d'envoi de mail dans le cycle requête/réponse.
+// Notifie les événements du circuit qui concernent quelqu'un d'autre que l'acteur, avec une seule classe pour tous.
 class CourrierNotification extends Notification implements ShouldQueue
 {
     use NotificationTempsReel, Queueable;
 
-    // Libellés dirigés vers le DESTINATAIRE ("vous"), distincts du style
-    // journal (3e personne) de CourrierHistorique::AFFICHAGE — un seul
-    // endroit par action, partagé entre toDatabase()/toMail().
+    // Abandonne sans échec si le courrier, le dossier ou la personne n'existe plus.
+    public bool $deleteWhenMissingModels = true;
+
+    // Donne les libellés adressés au destinataire, par action.
     private const LIBELLES = [
         'affectation' => 'Un courrier vous a été affecté : :ref',
-        // 2026-10-23 (voir DECISIONS.md "Transfert direct au service et
-        // acceptation") — plus de DGA : le service reçoit le transfert, l'agent
-        // est prévenu de l'acceptation ou du refus.
-        'transfert' => 'Un courrier a été transféré à votre service — à accepter : :ref',
-        'transfert_accepte' => 'Votre courrier a été accepté par le service — remettez l\'original papier : :ref',
-        'transfert_refuse' => 'Votre courrier a été refusé par le service — à réorienter : :ref',
-        'transmission' => 'Un courrier a été transmis à votre service — à affecter : :ref',
+        // Prévient l'agent de l'acceptation ou du refus du transfert par le service.
+        'transfert' => 'Un courrier a été transféré à votre service - à accepter : :ref',
+        'transfert_accepte' => 'Votre courrier a été accepté par le service - remettez l\'original papier : :ref',
+        'transfert_refuse' => 'Votre courrier a été refusé par le service - à réorienter : :ref',
+        'transmission' => 'Un courrier a été transmis à votre service - à affecter : :ref',
         'reaffectation_nouveau' => 'Un courrier vous a été réaffecté : :ref',
         'reaffectation_ancien' => 'Le courrier :ref ne vous est plus affecté',
         'soumis_validation' => 'Une réponse attend votre validation : :ref',
@@ -48,30 +39,104 @@ class CourrierNotification extends Notification implements ShouldQueue
         'signe_dg_cloture' => 'La DG a signé et clôturé le courrier : :ref',
         'signe_dg_tresorerie' => 'Un courrier de décaissement attend la trésorerie : :ref',
         'traite_tresorerie' => 'La trésorerie a traité le courrier : :ref',
+        // Notifie le fil de commentaires de la fiche.
+        'commentaire' => 'Nouveau commentaire sur le courrier :ref',
+        // Notifie le service de suivi, le détail étant dans le commentaire.
+        'suivi' => 'Suivi du courrier :ref : :etape',
         'mise_en_attente' => 'Le courrier :ref est mis en attente d\'information',
         'reprise' => 'Le traitement du courrier :ref a repris',
-        // 2026-10-30 — relance manuelle (WorkflowService::relancer()).
+        // Notifie la relance manuelle.
         'relance' => 'Relance : le courrier :ref attend votre traitement',
         'rejet' => 'Le courrier :ref a été rejeté',
         'decharge_emise' => 'Un original vous a été confié (décharge) : :ref',
         'decharge_rendue' => 'L\'original du courrier :ref a été rendu',
     ];
 
+    // Donne le titre court de la notification système (push) ; la phrase complète reste dans la cloche et l'e-mail.
+    private const TITRES_PUSH = [
+        'affectation' => 'Courrier affecté',
+        'transfert' => 'Courrier à accepter',
+        'transfert_accepte' => 'Transfert accepté',
+        'transfert_refuse' => 'Transfert refusé',
+        'transmission' => 'Courrier à affecter',
+        'reaffectation_nouveau' => 'Courrier réaffecté',
+        'reaffectation_ancien' => 'Courrier retiré',
+        'soumis_validation' => 'Réponse à valider',
+        'validation_acceptee' => 'Réponse validée',
+        'validation_refusee' => 'Réponse à corriger',
+        'envoye_signature_dg' => 'Signature attendue',
+        'signe_dg_cloture' => 'Signé et clôturé',
+        'signe_dg_tresorerie' => 'Décaissement à traiter',
+        'traite_tresorerie' => 'Traité par la trésorerie',
+        'commentaire' => 'Nouveau commentaire',
+        'suivi' => 'Suivi du courrier',
+        'mise_en_attente' => 'Courrier en attente',
+        'reprise' => 'Traitement repris',
+        'relance' => 'Relance',
+        'rejet' => 'Courrier rejeté',
+        'decharge_emise' => 'Original confié',
+        'decharge_rendue' => 'Original rendu',
+    ];
+
+    // Onglet de la fiche à ouvrir selon l'événement. Sans entrée : « Général », où sont les boutons d'action
+    // (accepter, affecter, valider, signer…) et les messages qui disent quoi faire.
+    private const ONGLETS = [
+        'transfert_accepte' => 'circuit',   // remettre l'original papier et imprimer la décharge
+        'commentaire' => 'commentaires',
+        'suivi' => 'historique',
+        'mise_en_attente' => 'historique',  // motif de la mise en attente
+        'rejet' => 'historique',            // motif du rejet
+        'signe_dg_cloture' => 'historique',
+        'traite_tresorerie' => 'historique',
+        'decharge_rendue' => 'historique',
+    ];
+
+    // Texte du bouton de l'e-mail : ce que la personne va faire en cliquant.
+    private const BOUTONS = [
+        'affectation' => 'Traiter le courrier',
+        'transfert' => 'Accepter ou refuser le courrier',
+        'transfert_accepte' => 'Voir la décharge',
+        'transfert_refuse' => 'Réorienter le courrier',
+        'transmission' => 'Affecter le courrier',
+        'reaffectation_nouveau' => 'Traiter le courrier',
+        'reaffectation_ancien' => 'Voir mes courriers',
+        'soumis_validation' => 'Valider la réponse',
+        'validation_refusee' => 'Corriger la réponse',
+        'envoye_signature_dg' => 'Signer le courrier',
+        'signe_dg_tresorerie' => 'Traiter le décaissement',
+        'commentaire' => 'Lire le commentaire',
+        'suivi' => 'Voir le suivi',
+        'mise_en_attente' => 'Voir le motif',
+        'relance' => 'Traiter le courrier',
+        'rejet' => 'Voir le motif',
+    ];
+
+    // Teinte de l'étiquette de l'e-mail (sans entrée : bleu marine, information).
+    private const TONS = [
+        'transfert_accepte' => 'succes',
+        'validation_acceptee' => 'succes',
+        'signe_dg_cloture' => 'succes',
+        'traite_tresorerie' => 'succes',
+        'reprise' => 'succes',
+        'decharge_rendue' => 'succes',
+        'reaffectation_ancien' => 'attention',
+        'validation_refusee' => 'attention',
+        'mise_en_attente' => 'attention',
+        'transfert_refuse' => 'danger',
+        'relance' => 'danger',
+        'rejet' => 'danger',
+    ];
+
+    // Événements qui demandent une action : l'e-mail rappelle alors la date limite du courrier.
+    private const A_TRAITER = ['affectation', 'transfert', 'transmission', 'reaffectation_nouveau', 'soumis_validation',
+        'validation_refusee', 'envoye_signature_dg', 'signe_dg_tresorerie', 'relance', 'transfert_refuse'];
+
     public function __construct(
         public Courrier $courrier,
-        // Jamais directement une des 17 actions WorkflowService telles
-        // quelles pour la réaffectation : 'reaffectation_nouveau'/
-        // '_ancien' distinguent le libellé (voir LIBELLES ci-dessus) tout
-        // en partageant l'icône/couleur de l'action réelle 'reaffectation'
-        // (voir action() ci-dessous).
+        // Distingue le libellé de la réaffectation pour le nouveau et l'ancien responsable.
         public string $action,
         public ?string $commentaire = null,
-        // 2026-10-12, demande explicite de l'utilisateur ("make each
-        // notification show who send it") — l'auteur réel de l'action
-        // (Auth::user() au moment de l'appel dans WorkflowService), pas le
-        // destinataire. Nullable + en dernier paramètre : un job déjà en
-        // file d'attente au moment de ce déploiement (ancienne signature
-        // sans ce paramètre) continue de se désérialiser sans erreur.
+        // Indique l'auteur réel de l'action, facultatif pour les anciennes notifications en file.
         public ?User $envoyePar = null,
     ) {}
 
@@ -80,8 +145,7 @@ class CourrierNotification extends Notification implements ShouldQueue
         return app(NotificationPreferenceService::class)->canaux($notifiable, 'courriers');
     }
 
-    // Action réelle pour l'icône/couleur (CourrierHistorique::AFFICHAGE) —
-    // les 2 variantes de réaffectation partagent celle de 'reaffectation'.
+    // Donne l'action réelle pour l'icône et la couleur.
     private function actionPourAffichage(): string
     {
         return str_starts_with($this->action, 'reaffectation_') ? 'reaffectation' : $this->action;
@@ -91,7 +155,7 @@ class CourrierNotification extends Notification implements ShouldQueue
     {
         $gabarit = self::LIBELLES[$this->action] ?? ':ref a été mis à jour';
 
-        return strtr($gabarit, [':ref' => $this->courrier->numero_reference]);
+        return strtr($gabarit, [':ref' => $this->courrier->numero_reference, ':etape' => (string) $this->commentaire]);
     }
 
     public function toDatabase(object $notifiable): array
@@ -100,42 +164,98 @@ class CourrierNotification extends Notification implements ShouldQueue
 
         return [
             'libelle' => $this->libelle(),
-            // Règle n°6 — jamais l'objet d'un courrier confidentiel dans
-            // une donnée affichée sans revérification de droits ligne par
-            // ligne (même garde que CourrierEnRetardNotification::toDatabase()).
+            // Ne met jamais l'objet d'un courrier confidentiel dans la donnée affichée.
             'sous_libelle' => $courrier->confidentialite <= 1 ? $courrier->objet : null,
-            'lien' => route('courriers.show', $courrier->id),
+            'lien' => $this->lienCible($notifiable),
             'icone' => CourrierHistorique::iconePourAction($this->actionPourAffichage()),
             'couleur' => CourrierHistorique::couleurPourAction($this->actionPourAffichage()),
             'courrier_id' => $courrier->id,
             'numero_reference' => $courrier->numero_reference,
             'envoye_par' => $this->envoyePar?->name,
-            // 2026-10-30 (« where does the message go », capture d'une relance)
-            // — message de relance, motif de rejet/renvoi/attente… : jusque-là
-            // seulement dans l'e-mail et l'historique, absent de l'application.
-            // Même portée que l'e-mail (envoyé à la personne visée par l'auteur).
+            // Ajoute le message de l'auteur, comme dans l'e-mail.
             'commentaire' => $this->commentaire,
+        ];
+    }
+
+    // Contenu de la notification système : titre court, référence et objet, auteur, puis commentaire.
+    // Pour un courrier confidentiel, ni l'objet ni le commentaire ne s'affichent à l'écran.
+    protected function contenuPush(): array
+    {
+        $courrier = $this->courrier;
+        $visible = $courrier->confidentialite <= 1;
+        $titre = __(self::TITRES_PUSH[$this->action] ?? 'Courrier mis à jour');
+
+        // Le suivi porte son étape dans le commentaire : elle complète le titre.
+        if ($this->action === 'suivi' && filled($this->commentaire)) {
+            $titre .= ' : '.$this->commentaire;
+        }
+
+        return [
+            'titre' => $titre,
+            'lignes' => [
+                trim($courrier->numero_reference.' · '.($visible ? (string) $courrier->objet : __('Courrier confidentiel')), ' ·'),
+                $this->envoyePar ? __('Par :nom', ['nom' => $this->envoyePar->name]) : null,
+                $visible && filled($this->commentaire) && $this->action !== 'suivi'
+                    ? '« '.\Illuminate\Support\Str::limit($this->commentaire, 90).' »'
+                    : null,
+            ],
+            'urgent' => $this->action === 'relance',
         ];
     }
 
     public function toMail(object $notifiable): MailMessage
     {
         $courrier = $this->courrier;
+        // Applique la même protection que pour la donnée stockée : jamais l'objet ni l'expéditeur d'un courrier confidentiel.
+        $visible = $courrier->confidentialite <= 1;
+        $expediteur = trim(($courrier->expediteur_nom ?? '').($courrier->expediteur_organisation ? ' ('.$courrier->expediteur_organisation.')' : ''));
 
-        $message = (new MailMessage)
+        $message = (new MessageGec)
             ->subject(__('[GEC] :libelle', ['libelle' => $this->libelle()]))
+            ->etiquette(__(self::TITRES_PUSH[$this->action] ?? 'Courrier mis à jour'), self::TONS[$this->action] ?? 'info')
+            ->apercu($this->libelle().($visible && filled($courrier->objet) ? ' — '.$courrier->objet : ''))
             ->greeting(__('Bonjour :nom,', ['nom' => $notifiable->name]))
-            ->line($this->libelle());
+            ->line($this->libelle().'.')
+            ->details([
+                __('Référence') => $courrier->numero_reference,
+                __('Objet') => $visible ? $courrier->objet : __('Courrier confidentiel'),
+                __('Expéditeur') => $visible && $courrier->sens === 'entrant' ? $expediteur : null,
+                __('Date limite') => in_array($this->action, self::A_TRAITER, true) ? $courrier->date_limite?->format('d/m/Y') : null,
+                __('Envoyé par') => $this->envoyePar?->name,
+                ($this->action === 'suivi' ? __('Étape') : __('Commentaire')) => $this->commentaire,
+            ])
+            ->action(__(self::BOUTONS[$this->action] ?? 'Ouvrir le courrier'), $this->lienExterne($notifiable));
 
-        if ($this->commentaire) {
-            $message->line(__('Commentaire : :commentaire', ['commentaire' => $this->commentaire]));
+        // Lien personnel signé (accès limité à ce seul courrier) : sa durée, et qu'il ne faut pas le transférer.
+        if ($this->action !== 'reaffectation_ancien' && $notifiable instanceof User) {
+            $message->note(__('Lien personnel, valable :h heures : merci de ne pas transférer cet e-mail.', ['h' => LienConnexion::DUREE_HEURES]));
         }
 
-        // Règle n°6 — même garde que toDatabase() ci-dessus.
-        if ($courrier->confidentialite <= 1) {
-            $message->line(__('Objet : :objet', ['objet' => $courrier->objet]));
+        return $message;
+    }
+
+    // Lien du bouton de l'e-mail et du clic sur le push : sans être connecté, un accès limité à ce seul courrier,
+    // sur l'onglet utile ; quand le courrier ne lui est plus affecté, un lien simple vers sa liste (connexion habituelle).
+    protected function lienExterne(object $notifiable): string
+    {
+        return $this->action === 'reaffectation_ancien'
+            ? $this->lienCible($notifiable)
+            : $this->lienCourrier($notifiable, $this->courrier, self::ONGLETS[$this->action] ?? null);
+    }
+
+    // Page où la personne doit aller (e-mail, push et cloche) : la fiche, sur l'onglet utile à l'événement.
+    private function lienCible(object $notifiable): string
+    {
+        // Le courrier ne lui est plus affecté : elle n'y a peut-être plus accès, on ouvre sa liste.
+        if ($this->action === 'reaffectation_ancien') {
+            return $notifiable instanceof User && $notifiable->can('voirMesCourriers', Courrier::class)
+                ? route('courriers.mes-courriers')
+                : route('dashboard');
         }
 
-        return $message->action(__('Ouvrir le courrier'), route('courriers.show', $courrier->id));
+        return route('courriers.show', array_filter([
+            'courrierId' => $this->courrier->id,
+            'onglet' => self::ONGLETS[$this->action] ?? null,
+        ]));
     }
 }

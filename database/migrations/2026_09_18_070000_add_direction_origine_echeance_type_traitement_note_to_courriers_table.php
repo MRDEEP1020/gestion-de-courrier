@@ -9,13 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('courriers', function (Blueprint $table) {
-            // Maquette "Modifier le courrier" (2026-09-18, demande explicite
-            // de l'utilisateur) — champs réellement nouveaux, distincts des
-            // champs existants déjà relabellés dans cette même maquette
-            // (Type = sens, Catégorie = type_document, Service émetteur =
-            // service_id — voir editForm.blade.php). Tous nullable : champ
-            // net nouveau sur des courriers déjà existants, jamais rendu
-            // required tant qu'aucune donnée réelle n'existe pour eux.
+            // Ajoute les champs de la fiche à modifier, tous facultatifs.
             $table->foreignId('direction_origine_id')->nullable()
                 ->after('service_id')->constrained('services')->nullOnDelete();
             $table->date('echeance')->nullable()->after('date_mouvement');

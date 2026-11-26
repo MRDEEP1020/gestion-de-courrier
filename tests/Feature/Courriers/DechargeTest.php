@@ -136,9 +136,9 @@ class DechargeTest extends TestCase
         $workflow->marquerDechargeRendue($decharge, $responsable);
     }
 
-    // Règle n°5 — jamais de suppression, même via le modèle directement
-    // accessible : aucune méthode delete() n'est exposée par ce test lui-même
-    // (documente l'intention plutôt qu'une contrainte technique en base).
+    // Jamais de suppression, même via le modèle directement accessible : aucune
+    // méthode delete() n'est exposée par ce test lui-même (documente
+    // l'intention plutôt qu'une contrainte technique en base).
     public function test_une_decharge_rendue_reste_dans_lhistorique(): void
     {
         $responsable = $this->responsableDuService();
@@ -222,8 +222,8 @@ class DechargeTest extends TestCase
         $this->assertNotNull($courrier->fresh()->decharges()->first()->rendu_le);
     }
 
-    // Règle n°6 — l'action est bloquée côté serveur pour qui n'a pas le
-    // privilège, même en appelant directement la méthode Livewire.
+    // L'action est bloquée côté serveur pour qui n'a pas le privilège, même en
+    // appelant directement la méthode Livewire.
     public function test_impossible_demettre_une_decharge_sans_le_privilege_meme_via_livewire(): void
     {
         // voir_tout pour passer le garde-fou view() de mount() sans lui

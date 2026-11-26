@@ -16,36 +16,23 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use RuntimeException;
 
-// Module 1/4 — page dédiée pour la réceptionniste (demande explicite de
-// l'utilisateur, 2026-09-15 : "new page for receptionist") : ses courriers
-// ENTRANT enregistrés, par étape du transfert. 2026-10-23 (voir DECISIONS.md
-// "Transfert direct au service et acceptation") — plus de DGA : elle les
-// transfère directement à un service (un ou plusieurs à la fois), le service
-// les accepte ou les refuse, puis elle marque l'original papier comme remis.
-// Distincte de `CourrierList` (recherche générale multi-critères).
+// Page de la réceptionniste qui liste ses courriers entrants enregistrés, étape par étape, jusqu'à la remise de l'original.
 #[Title('Mes courriers')]
 class MesCourriers extends Component
 {
     use ChoixServiceCascade;
     use WithPagination;
 
-    // 'acceptes' : courriers dont le DERNIER transfert a été accepté, quel
-    // que soit leur statut actuel — l'original papier reste à remettre même
-    // si le service a déjà affecté le courrier entre-temps.
+    // Onglet des courriers dont le dernier transfert est accepté, même s'ils sont déjà affectés.
     public const ONGLETS = ['en_attente_de_transfert', 'en_cours_de_transfert', 'acceptes'];
 
     #[Url]
     public string $onglet = 'en_attente_de_transfert';
 
-    // Sélection en masse — transfert (onglet "À transférer") ou remise des
-    // originaux (onglet "Acceptés"). Ids bruts uniquement (Règle n°2),
-    // chacun revérifié individuellement au moment d'agir (Règle n°6).
+    // Garde les identifiants cochés pour agir sur plusieurs courriers à la fois.
     public array $selection = [];
 
-    // 2026-10-30 (« they have to also see the search and filter inside Mes
-    // courriers ») — l'agent n'a plus « Tous les courriers » au menu :
-    // recherche et filtres ici, appliqués dans l'onglet courant. Chaînes
-    // seulement (« vide » = pas de filtre, Règle 19 des pièges Livewire).
+    // Recherche et filtres de l'onglet courant, vides quand il n'y a pas de filtre.
     #[Url]
     public string $recherche = '';
 
@@ -71,7 +58,7 @@ class MesCourriers extends Component
 
     public function mount(): void
     {
-        // Privilège de lecture dédié courriers.voir_mes_courriers (2026-09-23).
+        // Réserve la page au privilège de lecture de Mes courriers.
         $this->authorize('voirMesCourriers', Courrier::class);
 
         if (! in_array($this->onglet, self::ONGLETS, true)) {
@@ -91,9 +78,7 @@ class MesCourriers extends Component
         $this->resetPage();
     }
 
-    // Un filtre modifié : retour à la première page, et la sélection en
-    // masse est vidée (elle pourrait contenir des courriers qui ne sont plus
-    // affichés).
+    // Revient à la première page et vide la sélection quand un filtre change.
     public function updated(string $nom): void
     {
         if (in_array($nom, self::FILTRES, true)) {
@@ -109,17 +94,13 @@ class MesCourriers extends Component
         $this->resetPage();
     }
 
-    // Courriers ENTRANT créés par l'utilisateur courant — base commune de la
-    // liste et du filtre Service. Requête partagée avec les cartes du
-    // tableau de bord (2026-11-10, Courrier::scopeEnregistresPar()) : mêmes
-    // chiffres des deux côtés.
+    // Retourne les courriers entrants créés par l'utilisateur, base de la liste et des cartes du tableau de bord.
     private function mesCourriers()
     {
         return Courrier::query()->enregistresPar(Auth::user());
     }
 
-    // Toujours paginé (Règle n°3). Recherche et filtres (2026-10-30) : mêmes
-    // règles que « Tous les courriers » (CourrierList::resultats()).
+    // Pagine la liste et applique la recherche et les filtres comme dans « Tous les courriers ».
     #[Computed]
     public function courriers()
     {
@@ -149,8 +130,7 @@ class MesCourriers extends Component
             ->paginate(10);
     }
 
-    // Filtre Service : seulement les services vers lesquels l'agent a
-    // réellement envoyé des courriers (pas tous les services de l'entreprise).
+    // Ne propose que les services auxquels l'agent a réellement envoyé des courriers.
     #[Computed]
     public function servicesDeMesCourriers()
     {
@@ -165,11 +145,7 @@ class MesCourriers extends Component
         return collect(self::FILTRES)->contains(fn ($nom) => $this->{$nom} !== '');
     }
 
-    // Transfert groupé vers UN service (cascade Organisation, revérifiée
-    // côté serveur). Chaque courrier est revérifié individuellement
-    // (CourrierPolicy::transferer() + statut) : un id qui ne correspond plus
-    // (déjà transféré entre-temps, pas le sien) est ignoré plutôt que de
-    // faire échouer tout le lot.
+    // Transfère les courriers cochés vers un service, en ignorant ceux qui ne sont plus transférables.
     public function transfererSelection(WorkflowService $workflow): void
     {
         $service = $this->serviceChoisiOuEchec();
@@ -202,13 +178,12 @@ class MesCourriers extends Component
         Flux::toast(
             variant: $transferes > 0 ? 'success' : 'warning',
             text: $transferes > 0
-                ? __(':n courrier(s) transféré(s) au service :nom — en attente de son acceptation.', ['n' => $transferes, 'nom' => $service->nom])
+                ? __(':n courrier(s) transféré(s) au service :nom - en attente de son acceptation.', ['n' => $transferes, 'nom' => $service->nom])
                 : __('Aucun courrier sélectionné n\'a pu être transféré.'),
         );
     }
 
-    // Plusieurs originaux remis en un seul passage au service. Même
-    // revérification individuelle (CourrierPolicy::marquerOriginalRemis()).
+    // Marque plusieurs originaux comme remis au service en une fois, en vérifiant chaque courrier.
     public function marquerOriginauxRemis(WorkflowService $workflow): void
     {
         $utilisateur = Auth::user();
@@ -239,11 +214,7 @@ class MesCourriers extends Component
         );
     }
 
-    // 2026-10-27 (« comme Outlook : quand quelqu'un envoie un courrier, il
-    // arrive directement sans que l'utilisateur rafraîchisse ») — une
-    // notification reçue en direct (NotificationBell::notificationRecue(),
-    // via Reverb) relance le rendu : la liste se recharge avec le nouveau
-    // courrier, sans recharger la page ni sonder le serveur (Règle n°2).
+    // Recharge la liste quand une notification arrive en direct.
     #[On('notifications-mises-a-jour')]
     public function actualiserEnDirect(): void {}
 

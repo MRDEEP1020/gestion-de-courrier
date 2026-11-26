@@ -1,16 +1,40 @@
-{{-- 2026-11-10 — page refaite (« re do it ») : un interrupteur par canal qui
-     montre le réglage appliqué et s'enregistre aussitôt ; colonnes alignées
-     sur écran large, libellé sur chaque interrupteur au téléphone. --}}
+{{-- Affiche un interrupteur par canal, qui montre le réglage appliqué et s'enregistre aussitôt. --}}
 <section class="w-full">
     @include('partials.settings-heading')
 
     <flux:heading level="2" class="sr-only">{{ __('Notifications') }}</flux:heading>
 
-    {{-- 2026-11-10 (« only the admin can see and modify it ») — interrupteurs
-         E-mail / Application réservés au privilège « Choisir ses canaux de
-         notification » ; « Rappels de courrier en retard » pour tous. --}}
+    {{-- Réserve les interrupteurs e-mail et application au privilège de choisir ses canaux. --}}
     <x-settings.layout :heading="__('Notifications')" :subheading="$this->peutChoisirCanaux ? __('Choisissez comment vous êtes averti pour chaque type d\'activité. Chaque changement est enregistré aussitôt.') : __('Choisissez à quel rythme les rappels de courrier en retard vous sont renvoyés. Les canaux (e-mail, application) sont réglés par l\'administrateur.')" :large="true">
         <div class="max-w-3xl space-y-6">
+            {{-- Notifications push (PWA) : toujours actives ; chacun autorise seulement son navigateur, une fois. --}}
+            <div x-data="gecPush()" wire:ignore class="flex flex-col gap-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="flex min-w-0 items-start gap-3">
+                    <div class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-accent-soft text-brand-accent dark:bg-zinc-800">
+                        <flux:icon.device-phone-mobile class="size-5" />
+                    </div>
+                    <div class="min-w-0">
+                        <flux:text class="font-medium text-zinc-900 dark:text-white">
+                            <span x-show="etat === 'actif'" x-cloak>{{ __('Notifications push activées') }}</span>
+                            <span x-show="etat !== 'actif'">{{ __('Notifications push') }}</span>
+                        </flux:text>
+                        <flux:text class="mt-0.5 text-sm">
+                            <span x-show="etat === 'actif'" x-cloak>{{ __('Vos notifications GEC s\'affichent sur cet appareil, même quand GEC est fermé.') }}</span>
+                            <span x-show="etat === 'chargement'">{{ __('Vérification de cet appareil…') }}</span>
+                            <span x-show="etat === 'a_autoriser'" x-cloak>{{ __('Autorisez ce navigateur une seule fois pour recevoir vos notifications GEC dans le coin de l\'écran, même quand GEC est fermé.') }}</span>
+                            <span x-show="etat === 'refuse'" x-cloak class="text-brand-danger">{{ __('Les notifications sont bloquées pour GEC dans ce navigateur : autorisez-les depuis le cadenas à gauche de l\'adresse, puis rechargez la page.') }}</span>
+                            <span x-show="etat === 'non_supporte'" x-cloak>{{ __('Ce navigateur ne gère pas les notifications push. Sur iPhone, ajoutez d\'abord GEC à l\'écran d\'accueil.') }}</span>
+                        </flux:text>
+                        <flux:text x-show="erreur" x-text="erreur" x-cloak class="mt-1 text-xs text-brand-danger"></flux:text>
+                    </div>
+                </div>
+                <div class="flex shrink-0 flex-wrap gap-2">
+                    <flux:button x-show="etat === 'a_autoriser'" x-cloak x-on:click="autoriser()" variant="primary" icon="bell-alert" size="sm">{{ __('Autoriser sur cet appareil') }}</flux:button>
+                    <flux:button x-show="etat === 'actif'" x-cloak wire:click="envoyerPushTest" size="sm" icon="paper-airplane">{{ __('Envoyer un essai') }}</flux:button>
+                    <flux:icon.loading x-show="etat === 'chargement'" class="size-5 text-zinc-400" />
+                </div>
+            </div>
+
             @if ($this->peutChoisirCanaux)
             <div class="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div class="hidden grid-cols-[minmax(0,1fr)_7rem_7rem] items-center gap-4 border-b border-brand-border bg-zinc-50 px-5 py-3 text-sm font-medium text-zinc-900 sm:grid dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-white">
@@ -38,7 +62,7 @@
                                     <span class="flex items-center gap-1.5 text-sm sm:hidden" aria-hidden="true">
                                         <flux:icon :icon="$canal === 'email' ? 'envelope' : 'bell'" class="size-4" />{{ $nomCanal }}
                                     </span>
-                                    <flux:switch wire:model.live="preferences.{{ $categorie }}.{{ $canal }}" aria-label="{{ $nomCanal }} — {{ __($details['label']) }}" />
+                                    <flux:switch wire:model.live="preferences.{{ $categorie }}.{{ $canal }}" aria-label="{{ $nomCanal }} - {{ __($details['label']) }}" />
                                 </div>
                             @endforeach
                         </div>
@@ -62,8 +86,7 @@
                 <flux:text class="mt-1 text-sm">{{ __('Tant qu\'un courrier qui vous concerne reste en retard, le rappel vous est renvoyé à cet intervalle.') }}</flux:text>
 
                 @php($relance = $this->relanceAppliquee())
-                {{-- 2026-11-11 (« give a good design … inside a modal ») — résumé
-                     sur la page, minuteur dans une modale. --}}
+                {{-- Résume sur la page, avec le minuteur dans une fenêtre. --}}
                 <div class="mt-4 flex flex-col gap-4 rounded-xl bg-zinc-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-zinc-800/60">
                     <div class="flex items-center gap-3">
                         <div class="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-accent/10 text-brand-accent">
@@ -74,7 +97,7 @@
                             <div class="text-2xl font-semibold leading-tight text-zinc-900 dark:text-white">{{ $this->libelleIntervalle($relance) }}</div>
                             <div class="mt-1">
                                 @if ($relanceHeures !== null)
-                                    <flux:badge size="sm" color="blue">{{ __('Personnalisé — administrateur : :duree', ['duree' => $this->libelleIntervalle($this->relanceHeuresParDefaut())]) }}</flux:badge>
+                                    <flux:badge size="sm" color="blue">{{ __('Personnalisé - administrateur : :duree', ['duree' => $this->libelleIntervalle($this->relanceHeuresParDefaut())]) }}</flux:badge>
                                 @else
                                     <flux:badge size="sm" color="zinc">{{ __('Réglage de l\'administrateur') }}</flux:badge>
                                 @endif
@@ -91,13 +114,7 @@
                     </div>
                 </div>
 
-                {{-- Minuteur à deux roues, comme sur un téléphone (« set it them
-                     self like in the clock phone » ; composant Alpine
-                     roueIntervalle, resources/js/app.js) : faire tourner, toucher
-                     une valeur ou flèches haut/bas ; rien n'est enregistré avant
-                     « Enregistrer ». wire:ignore : les roues gardent leur
-                     position entre deux rendus ; elles repartent de l'intervalle
-                     appliqué à chaque ouverture. --}}
+                {{-- Affiche un minuteur à deux roues, comme sur un téléphone. --}}
                 <flux:modal name="minuteur-relance" class="w-full max-w-md">
                     <div wire:ignore class="space-y-5"
                         x-data="roueIntervalle({{ intdiv($relance, 24) }}, {{ $relance % 24 }}, {{ \Illuminate\Support\Js::from([
@@ -140,8 +157,7 @@
                             <flux:button variant="primary" icon="check" x-on:click="enregistrer()">{{ __('Enregistrer') }}</flux:button>
                         </div>
                     </div>
-                    {{-- Hors wire:ignore pour se mettre à jour (bornes déjà tenues
-                         côté navigateur : seulement si la requête est forgée). --}}
+                    {{-- Se met à jour hors de l'ignorance de Livewire, les bornes étant déjà tenues côté navigateur. --}}
                     <flux:error name="relance" class="mt-3" />
                 </flux:modal>
 

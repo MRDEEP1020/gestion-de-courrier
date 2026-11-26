@@ -5,9 +5,7 @@
     </div>
 
     <flux:modal.trigger name="confirm-user-deletion">
-        {{-- Bouton "Delete" du système de couleurs GEC (2026-09-17, section 6) :
-             fond blanc/bordure/texte rouges, PAS un bouton rouge plein — réservé
-             aux confirmations critiques, pas aux actions normales. --}}
+        {{-- Utilise le bouton « Supprimer » à bordure rouge, réservé aux confirmations critiques. --}}
         <flux:button variant="outline" class="border-brand-danger-border! text-brand-danger! hover:bg-brand-danger-hover-bg!" x-data="" x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')">
             {{ __('Delete account') }}
         </flux:button>

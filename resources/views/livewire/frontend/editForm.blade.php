@@ -1,19 +1,4 @@
-{{-- Nouvelle maquette "Modifier le courrier" fournie par l'utilisateur
-     (2026-09-18) — remplace ENTIÈREMENT l'ancienne mise en page à une
-     colonne ("this is how i want the modify/edit design to look like...
-     drop that orther one"). Clarifié avec l'utilisateur (AskUserQuestion) :
-     (1) les champs génuinement nouveaux de la maquette (Direction d'origine,
-     Échéance, Type de traitement, Fonction de l'expéditeur, Commentaire/
-     Note interne) sont ajoutés pour de vrai en base (voir la migration
-     2026_09_18_070000) plutôt que fabriqués côté vue — TOUS nullable, sans
-     astérisque "obligatoire" puisqu'aucune règle métier ne les impose
-     encore ; (2) "Type"/"Catégorie"/"Service émetteur" de la maquette sont
-     de simples relibellés des champs existants sens/type_document/
-     service_id — jamais dupliqués sous un nouveau nom ; (3) seuls 2 onglets
-     réels ("Informations générales" et "Pièces jointes") — Documents/
-     Historique/Affectation & Transfert/Traitement & Workflow/Suivi &
-     Traçabilité de la maquette dupliqueraient la logique de circuit qui
-     vit déjà sur showCourrier.blade.php, hors périmètre de cette demande. --}}
+{{-- Affiche le formulaire de modification d'un courrier, sur deux colonnes avec un aperçu. --}}
 @assets
     @vite('resources/js/document-preview.js')
 @endassets
@@ -39,7 +24,7 @@
                         <x-statut-badge :statut="$this->courrier->statut" />
                         <x-chronometre :courrier="$this->courrier" />
                     </div>
-                    <flux:subheading>{{ $numeroReference }} — {{ __('le numéro de référence ne peut pas être modifié.') }}</flux:subheading>
+                    <flux:subheading>{{ $numeroReference }} - {{ __('le numéro de référence ne peut pas être modifié.') }}</flux:subheading>
                 </div>
             </div>
 
@@ -69,7 +54,7 @@
                     </div>
                 </div>
 
-                {{-- ONGLET INFORMATIONS GÉNÉRALES --}}
+                {{-- ===== Onglet des informations générales ===== --}}
                 <div x-show="onglet === 'general'" x-cloak class="mt-4 space-y-6">
                     <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                         <div class="mb-4 flex items-center gap-2">
@@ -80,26 +65,19 @@
                         <div class="grid gap-6 sm:grid-cols-2">
                             <flux:input value="{{ $numeroReference }}" :label="__('Numéro du courrier')" disabled />
 
-                            <flux:select wire:model="directionOrigineId" :label="__('Direction d\'origine')" placeholder="{{ __('— Non renseignée —') }}">
+                            <flux:select wire:model="directionOrigineId" :label="__('Direction d\'origine')" placeholder="{{ __('Non renseignée') }}">
                                 @foreach ($this->services as $service)
                                     <flux:select.option value="{{ $service->id }}">{{ $service->nom }}</flux:select.option>
                                 @endforeach
                             </flux:select>
 
-                            {{-- "Type" de la maquette = notre champ "Sens" existant
-                                 (Entrant/Sortant) — relibellé, pas dupliqué. --}}
-                            <flux:select wire:model.live="form.sens" :label="__('Type')" required>
+                            {{-- Nomme « Type » le champ « Sens », sans le dupliquer. --}}
+                            <flux:select wire:model.live="form.sens" :label="__('Type')" required label:class="champ-obligatoire">
                                 <flux:select.option value="entrant">{{ __('Courrier entrant') }}</flux:select.option>
                                 <flux:select.option value="sortant">{{ __('Courrier sortant') }}</flux:select.option>
                             </flux:select>
 
-                            {{-- Le service n'est plus saisi/modifié par l'agent pour un
-                                 courrier ENTRANT (2026-09-15, voir DECISIONS.md
-                                 "Synchronisation avec le nouveau document SRS-GEC.pdf") —
-                                 c'est le DGA/ADJ DGA qui le choisit au moment de valider le
-                                 transfert. Le sortant garde le champ, requis comme avant.
-                                 "Service émetteur" de la maquette = notre champ
-                                 "service_id" existant, relibellé. --}}
+                            {{-- Ne laisse plus l'agent modifier le service d'un courrier entrant. --}}
                             @if ($form->sens === 'sortant')
                                 <flux:select wire:model="form.service_id" :label="__('Service émetteur')" placeholder="{{ __('Sélectionner un service') }}" required>
                                     @foreach ($this->services as $service)
@@ -112,17 +90,15 @@
                                 </flux:text>
                             @endif
 
-                            <flux:input wire:model="form.objet" :label="__('Objet')" required />
+                            <flux:input wire:model="form.objet" :label="__('Objet')" required label:class="champ-obligatoire" />
 
-                            {{-- "Catégorie" de la maquette = notre champ "Type de
-                                 document" existant, relibellé (specifications-modules-
-                                 GEC.md emploie déjà "catégorie" comme synonyme). --}}
+                            {{-- Nomme « Catégorie » le champ « Type de document », sans le dupliquer. --}}
                             <flux:field>
                                 @if ($typeDocumentPersonnalise)
-                                    <flux:input wire:model="form.type_document" :label="__('Catégorie')" placeholder="{{ __('Précisez la catégorie…') }}" required />
+                                    <flux:input wire:model="form.type_document" :label="__('Catégorie')" placeholder="{{ __('Précisez la catégorie…') }}" required label:class="champ-obligatoire" />
                                     <flux:link href="#" wire:click.prevent="choisirTypeDocumentDansLaListe" class="text-sm">{{ __('Choisir dans la liste plutôt') }}</flux:link>
                                 @else
-                                    <flux:select wire:model.live="form.type_document" :label="__('Catégorie')" placeholder="{{ __('— Choisir —') }}" required>
+                                    <flux:select wire:model.live="form.type_document" :label="__('Catégorie')" placeholder="{{ __('Choisir') }}" required label:class="champ-obligatoire">
                                         @foreach (\App\Livewire\Backend\Forms\CourrierForm::typesDocument() as $type)
                                             <flux:select.option value="{{ $type }}">{{ $type }}</flux:select.option>
                                         @endforeach
@@ -131,16 +107,16 @@
                                 @endif
                             </flux:field>
 
-                            <flux:input type="date" wire:model="form.date_mouvement" :label="__('Date de réception')" required />
+                            <flux:input type="date" wire:model="form.date_mouvement" :label="__('Date de réception')" required label:class="champ-obligatoire" />
 
-                            <flux:select wire:model="form.priorite" :label="__('Priorité')" required>
+                            <flux:select wire:model="form.priorite" :label="__('Priorité')" required label:class="champ-obligatoire">
                                 <flux:select.option value="basse">{{ __('Basse') }}</flux:select.option>
                                 <flux:select.option value="normale">{{ __('Normale') }}</flux:select.option>
                                 <flux:select.option value="haute">{{ __('Haute') }}</flux:select.option>
                                 <flux:select.option value="urgente">{{ __('Urgente') }}</flux:select.option>
                             </flux:select>
 
-                            <flux:select wire:model="form.mode_reception" :label="__('Mode de réception')" required>
+                            <flux:select wire:model="form.mode_reception" :label="__('Mode de réception')" required label:class="champ-obligatoire">
                                 <flux:select.option value="depot_physique">{{ __('Dépôt physique') }}</flux:select.option>
                                 <flux:select.option value="email">{{ __('Email') }}</flux:select.option>
                                 <flux:select.option value="poste">{{ __('Poste') }}</flux:select.option>
@@ -149,14 +125,14 @@
 
                             <flux:input type="date" wire:model="echeance" :label="__('Échéance')" />
 
-                            <flux:select wire:model="form.confidentialite" :label="__('Confidentialité')" required>
+                            <flux:select wire:model="form.confidentialite" :label="__('Confidentialité')" required label:class="champ-obligatoire">
                                 @foreach (range(1, \App\Models\User::niveauConfidentialiteMax()) as $niveau)
                                     <flux:select.option value="{{ $niveau }}">{{ __('Niveau :n', ['n' => $niveau]) }}</flux:select.option>
                                 @endforeach
                             </flux:select>
 
-                            <flux:select wire:model="form.sous_type_sinistre" :label="__('Sous-type (si sinistre)')" placeholder="{{ __('— Sans objet —') }}">
-                                <flux:select.option value="">{{ __('— Sans objet —') }}</flux:select.option>
+                            <flux:select wire:model="form.sous_type_sinistre" :label="__('Sous-type (si sinistre)')" placeholder="{{ __('Sans objet') }}">
+                                <flux:select.option value="">{{ __('Sans objet') }}</flux:select.option>
                                 <flux:select.option value="materiel">{{ __('Matériel') }}</flux:select.option>
                                 <flux:select.option value="corporel">{{ __('Corporel') }}</flux:select.option>
                             </flux:select>
@@ -215,15 +191,15 @@
                     </div>
                 </div>
 
-                {{-- ONGLET PIÈCES JOINTES --}}
+                {{-- ===== Onglet des pièces jointes ===== --}}
                 <div x-show="onglet === 'pieces-jointes'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                     @if (auth()->user()->cannot('voirPiecesJointes', $this->courrier))
-                        {{-- courriers.voir_pieces_jointes (2026-09-23). --}}
+                        {{-- Réserve l'onglet au privilège de voir les pièces jointes. --}}
                         <flux:text class="text-zinc-500">{{ __('Vous n\'avez pas accès aux pièces jointes de ce courrier.') }}</flux:text>
                     @elseif ($this->courrier->piecesJointes->isEmpty())
                         <flux:text class="text-zinc-500">{{ __('Aucune pièce jointe pour ce courrier.') }}</flux:text>
                     @else
-                        {{-- 2026-11-09 — consultation en aperçu sécurisé, plus aucun téléchargement. --}}
+                        {{-- Consulte en aperçu sécurisé, sans téléchargement. --}}
                         @php $peutVoirContenuPj = auth()->user()->can('voirContenu', $this->courrier); @endphp
                         <ul class="space-y-2">
                             @foreach ($this->courrier->piecesJointes as $pieceJointe)
@@ -242,19 +218,14 @@
                     <flux:separator class="my-4" text="{{ __('Ajouter des pièces jointes') }}" />
 
                     <flux:field>
-                        <flux:label>{{ __('Fichiers (optionnel — copies déjà numériques, ex. pièces jointes d\'un email)') }}</flux:label>
+                        <flux:label>{{ __('Fichiers (optionnel - copies déjà numériques, ex. pièces jointes d\'un email)') }}</flux:label>
                         <flux:description>{{ __('Plusieurs fichiers possibles, en une ou plusieurs fois. PDF, JPG ou PNG, 10 Mo chacun, 10 fichiers maximum.') }}</flux:description>
                         @include('partials.pieces-jointes-ajout')
                     </flux:field>
                 </div>
             </div>
 
-            {{-- Colonne latérale : "Document principal" (aperçu, même motif
-                 canevas pdfjs-dist/document-preview.js que showCourrier.blade.php
-                 et "Tous les courriers") + résumé complémentaire, TOUJOURS
-                 affichée, jamais masquée — demande explicite de l'utilisateur
-                 étendue à toutes les pages à panneau aperçu, rendue sticky
-                 (voir le journal de développement, 2026-09-18 05:30). --}}
+            {{-- Affiche dans la colonne latérale le document principal et un résumé, avec la même visionneuse que la fiche. --}}
             <div class="sticky top-20 self-start space-y-6">
                 <div class="rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <div class="flex items-center gap-2 border-b border-brand-border p-4 dark:border-zinc-700">
@@ -264,7 +235,7 @@
 
                     <div class="p-4">
                         @if ($this->courrier->fichier_path)
-                            {{-- 2026-11-09 — aperçu sécurisé (pages filigranées), plus le fichier. --}}
+                            {{-- Affiche l'aperçu sécurisé en pages filigranées. --}}
                             <div
                                 wire:ignore
                                 x-data="{
@@ -283,19 +254,9 @@
                                     async init() {
                                         try {
                                             const apercu = this.instance();
-                                            // Cliquer-glisser (2026-09-24) —
-                                            // plutôt que de devoir viser la
-                                            // barre de défilement une fois
-                                            // zoomé au-delà de 100 %.
+                                            // Fait glisser le document plutôt que de viser la barre de défilement une fois zoomé.
                                             window.DocumentPreview.activerDeplacement(apercu.boite);
-                                            // Molette pour zoomer (2026-09-24, retour utilisateur :
-                                            // « why can[t] i zoom without the + sign ») — Ctrl/Cmd +
-                                            // molette, même bornes que zoomIn()/zoomOut() ci-dessous.
-                                            // ATTENTION — jamais de guillemet droit dans un commentaire
-                                            // à l'intérieur d'un attribut x-data (délimité par des
-                                            // guillemets droits) : ça referme l'attribut HTML en plein
-                                            // milieu (voir notes internes — guillemets
-                                            // français «» seulement).
+                                            // Zoome avec Ctrl ou Cmd et la molette, sans guillemet droit dans ce commentaire, qui casserait l'attribut.
                                             window.DocumentPreview.activerZoomMolette(apercu.boite, (pas) => this.zoomer(Math.min(Math.max(this.zoom + pas, 50), 200)));
                                             await apercu.charger(this.url, apercu.boite, apercu.conteneur);
                                             this.zoom = Math.round((apercu.echelle / apercu.echelleBase) * 100);
@@ -349,10 +310,7 @@
                                 <x-apercu.visionneuse id="apercu-edition" />
                             </div>
 
-                            {{-- Modale "Agrandir" — même patron corrigé que les autres
-                                 pages (hauteur imposée EXPLICITEMENT sur <flux:modal>
-                                 lui-même, corps en flex-1 min-h-0). Instance pdf.js
-                                 séparée du petit panneau ci-dessus. --}}
+                            {{-- Ouvre l'aperçu agrandi, avec la hauteur imposée sur la fenêtre elle-même. --}}
                             <div
                                 wire:key="apercu-edition-agrandi-{{ $this->courrier->id }}"
                                 wire:ignore
@@ -373,14 +331,7 @@
                                         try {
                                             const apercu = this.instance();
                                             window.DocumentPreview.activerDeplacement(apercu.boite);
-                                            // Molette pour zoomer (2026-09-24, retour utilisateur :
-                                            // « why can[t] i zoom without the + sign ») — Ctrl/Cmd +
-                                            // molette, même bornes que zoomIn()/zoomOut() ci-dessous.
-                                            // ATTENTION — jamais de guillemet droit dans un commentaire
-                                            // à l'intérieur d'un attribut x-data (délimité par des
-                                            // guillemets droits) : ça referme l'attribut HTML en plein
-                                            // milieu (voir notes internes — guillemets
-                                            // français «» seulement).
+                                            // Zoome avec Ctrl ou Cmd et la molette, sans guillemet droit dans ce commentaire, qui casserait l'attribut.
                                             window.DocumentPreview.activerZoomMolette(apercu.boite, (pas) => this.zoomer(Math.min(Math.max(this.zoom + pas, 50), 200)));
                                             await apercu.charger(this.url, apercu.boite, apercu.conteneur, true, true);
                                             this.zoom = Math.round((apercu.echelle / apercu.echelleBase) * 100);
@@ -426,12 +377,7 @@
                                 }"
                                 x-on:modal-show.document="if ($event.detail.name === 'apercu-edition-agrandi') { rendre(); }"
                             >
-                                {{-- 2026-09-24 — SANS "display: flex" forcé (`flex!`) ICI :
-                                     ça écrasait la règle par défaut du navigateur qui cache un
-                                     popover fermé (`display: none`), laissant la modale réserver
-                                     ses 88vh de hauteur EN PERMANENCE dans le flux de la page,
-                                     même fermée (grand espace vide sous la fiche). La mise en
-                                     page en colonne reste sur le DIV intérieur juste en dessous. --}}
+                                {{-- Évite de forcer l'affichage de la fenêtre, qui laissait un grand espace vide. --}}
                                 <flux:modal name="apercu-edition-agrandi" variant="bare" class="h-[88vh]! max-h-[88vh]! w-full! max-w-7xl! overflow-hidden! rounded-xl! bg-white! p-0! shadow-lg! dark:bg-zinc-900!">
                                     <div class="flex h-full min-h-0 flex-col">
                                         <x-apercu.barre-outils
@@ -463,7 +409,7 @@
                                 </flux:modal>
                             </div>
                         @else
-                            <div class="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-brand-border bg-brand-surface-soft text-center">
+                            <div class="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-brand-border bg-white text-center">
                                 <flux:icon.document class="size-8 text-brand-text-muted" />
                                 <span class="text-sm text-brand-text-secondary">{{ __('Aucun document numérisé pour ce courrier.') }}</span>
                             </div>
@@ -479,11 +425,11 @@
                     <dl class="grid grid-cols-2 gap-3 text-sm">
                         <div>
                             <dt class="text-xs uppercase text-zinc-500">{{ __('Demandeur') }}</dt>
-                            <dd class="font-medium">{{ $this->courrier->expediteur_nom ?: '—' }}</dd>
+                            <dd class="font-medium">{{ $this->courrier->expediteur_nom ?: '-' }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs uppercase text-zinc-500">{{ __('Téléphone') }}</dt>
-                            <dd class="font-medium">{{ $this->courrier->expediteur_telephone ?: '—' }}</dd>
+                            <dd class="font-medium">{{ $this->courrier->expediteur_telephone ?: '-' }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs uppercase text-zinc-500">{{ __('Pièce(s) jointe(s)') }}</dt>
@@ -492,9 +438,7 @@
                         <div>
                             <dt class="text-xs uppercase text-zinc-500">{{ __('Confidentialité') }}</dt>
                             <dd class="mt-0.5">
-                                {{-- Niveau NUMÉRIQUE (2026-09-21, "numbers ... not
-                                     confidential or whatever", puis "THE LABEL SHOULD BE
-                                     NIVEAU 1 OR LEVEL 1"). --}}
+                                {{-- Affiche le niveau de confidentialité comme un nombre préfixé de « Niveau ». --}}
                                 @if ($this->courrier->confidentialite <= 1)
                                     <span class="inline-flex items-center rounded-full bg-brand-success-light px-2 py-0.5 text-xs font-medium text-brand-success-dark">{{ __('Niveau :n', ['n' => $this->courrier->confidentialite]) }}</span>
                                 @else

@@ -11,8 +11,7 @@ return new class extends Migration
         Schema::create('courriers', function (Blueprint $table) {
             $table->id();
 
-            // Module 1 — numéro de référence : unicité garantie en base (Règle n°3 CONVENTIONS.md),
-            // jamais réattribuable, jamais modifiable une fois généré.
+            // Garantit en base l'unicité du numéro de référence, qui ne change jamais une fois généré.
             $table->string('numero_reference')->unique();
 
             $table->enum('sens', ['entrant', 'sortant']);
@@ -24,12 +23,12 @@ return new class extends Migration
             $table->text('destinataire')->nullable();
 
             $table->string('objet');
-            $table->string('type_document'); // ex. lettre, facture, réclamation, demande — clé de correspondance avec sla_regles.type_courrier
+            $table->string('type_document'); // Type du courrier, par exemple lettre, facture, réclamation ou demande.
             $table->enum('mode_reception', ['depot_physique', 'email', 'poste', 'fax']);
 
             $table->foreignId('service_id')->constrained('services')->restrictOnDelete();
 
-            // Statuts du circuit — Module 4 (circuit générique unique en phase 1, voir PRD.md)
+            // Statuts du circuit de traitement, un seul circuit en première phase.
             $table->enum('statut', [
                 'enregistre',
                 'affecte',
@@ -44,11 +43,11 @@ return new class extends Migration
             $table->enum('priorite', ['basse', 'normale', 'haute', 'urgente'])->default('normale');
             $table->enum('confidentialite', ['normale', 'confidentiel', 'tres_confidentiel'])->default('normale');
 
-            // Renseigné par ProcessDocumentOcr une fois le scan effectué — jamais modifiable après validation (Règle n°4)
+            // Remplit par la lecture OCR une fois le scan fait, sans pouvoir être modifié après validation.
             $table->string('fichier_path')->nullable();
 
             $table->timestamps();
-            $table->softDeletes(); // Règle n°5 — jamais de suppression physique
+            $table->softDeletes(); // Suppression logique, jamais physique.
 
             $table->index('statut');
             $table->index('type_document');

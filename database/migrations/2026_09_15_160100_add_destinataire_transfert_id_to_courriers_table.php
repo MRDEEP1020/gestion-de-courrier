@@ -4,13 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 1/4 — mémorise QUI la réceptionniste a choisi au moment du
-// transfert (voir migration create_destinataires_transfert_table.php et
-// DECISIONS.md) — nullable : reste null pour les courriers déjà
-// `en_cours_de_transfert` avant ce changement (traités comme "visible à
-// tout DGA-privilégié", comportement d'avant, jamais réassigné
-// rétroactivement) et pour tout courrier qui n'est jamais passé par cette
-// étape (sortant, sinistre auto-routé).
+// Garde la personne choisie pour le transfert, vide pour les courriers transférés avant ou qui n'ont jamais été transférés.
 return new class extends Migration
 {
     public function up(): void

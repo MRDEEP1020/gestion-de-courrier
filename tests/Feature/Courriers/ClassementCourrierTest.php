@@ -120,7 +120,7 @@ class ClassementCourrierTest extends TestCase
         $motCle = MotCle::where('libelle', 'urgent')->firstOrFail();
         $this->assertSame('manuel', $courrier->motsCles()->where('mot_cle_id', $motCle->id)->first()->pivot->source);
 
-        // Le libellé reste visible dans l'historique (Règle n°5) : on vérifie la
+        // Le libellé reste visible dans l'historique : on vérifie la
         // disparition du tag via la relation, pas via le HTML.
         $composant->call('retirerMotCle', $motCle->id)->assertOk();
 

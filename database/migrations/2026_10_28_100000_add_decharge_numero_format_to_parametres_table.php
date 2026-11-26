@@ -4,11 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// 2026-10-28 (« le numéro de référence de la décharge doit être modifiable »,
-// précisé : le format) — préfixe et nombre de chiffres du numéro de décharge
-// (ACC-2026-000006), modifiables dans Paramètres système comme le numéro de
-// référence des courriers. Valeurs par défaut = format actuel : aucun
-// changement au déploiement, les numéros déjà émis ne changent jamais.
+// Rend modifiables le préfixe et le nombre de chiffres du numéro de décharge, sans changer les numéros déjà émis.
 return new class extends Migration
 {
     public function up(): void

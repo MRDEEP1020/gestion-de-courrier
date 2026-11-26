@@ -14,9 +14,7 @@ export default defineConfig({
                 'resources/js/document-preview.js',
             ],
             refresh: true,
-            // 2026-11-10 — les options sont le 2e argument : l'ancien appel
-            // bunny('Kumbh Sans', 'Sans serif', {...}) ignorait les graisses et
-            // ne chargeait que la 400 (gras imité par le navigateur).
+            // Passe les options en deuxième argument, sinon seule la graisse 400 était chargée et le gras était imité par le navigateur.
             fonts: [
                 bunny('Kumbh Sans', {
                     weights: [400, 500, 600, 700],

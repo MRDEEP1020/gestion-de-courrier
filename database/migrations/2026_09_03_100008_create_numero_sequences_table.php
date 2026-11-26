@@ -8,10 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 1 — compteur par (année, service) pour générer le numéro de référence
-        // (GEC-{annee}-{code}-{sequence}). Incrémenté sous verrou de ligne (lockForUpdate)
-        // par NumeroReferenceGenerator ; la contrainte unique reste le filet de sécurité
-        // final (Règle n°3 CONVENTIONS.md) en cas de concurrence.
+        // Crée le compteur de numéros de référence, incrémenté sous verrou, l'unicité en base servant de filet de sécurité.
         Schema::create('numero_sequences', function (Blueprint $table) {
             $table->id();
             $table->unsignedSmallInteger('annee');

@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Simulation "vie réelle" demandée par l'utilisateur (2026-09-24) : trois
+// Simulation "vie réelle" demandée par l'utilisateur : trois
 // courriers parcourent tout le circuit, de la réceptionniste à l'archivage,
 // en passant UNIQUEMENT par les vrais composants/pages de l'application et
 // les comptes pilotes réels (DatabaseSeeder → ComptesTestPiloteSeeder),
@@ -46,8 +46,7 @@ use Tests\TestCase;
 //   Courrier B — déclaration de sinistre : transférée automatiquement à DSIN
 //                → acceptation → affectation → mise en attente d'information
 //                → reprise → validation → archivage.
-//   (2026-10-23 — plus de DGA dans le circuit d'entrée, voir DECISIONS.md
-//   "Transfert direct au service et acceptation".)
+//   (plus de DGA dans le circuit d'entrée)
 //   Courrier C — courrier confidentiel jamais ouvert : envoyé directement à
 //                la DGA, niveau 3 → la DGA le marque comme remis → archivage.
 //
@@ -127,7 +126,7 @@ class SimulationParcoursReelTest extends TestCase
         $this->assertTrue($this->comptes['agent']->destinatairesTransfert()->whereKey($this->comptes['dga']->id)->exists());
         $this->ok('Utilisateurs : la DGA ajoutée aux destinataires de transfert de l\'agent (/admin/utilisateurs).');
 
-        // 2026-10-26 — tout compte a une entité : le DG est rattaché au Site
+        // tout compte a une entité : le DG est rattaché au Site
         // (Direction Générale) à sa première modification.
         Livewire::test(UserList::class)
             ->call('ouvrirEdition', $this->comptes['dga']->id)
@@ -267,7 +266,7 @@ class SimulationParcoursReelTest extends TestCase
         $collaborateurDi = $this->comptes['collaborateur_di'];
         $this->actingAs($responsableDi);
         $this->listeEnCours()->assertSee($courrierA->numero_reference);
-        // 2026-10-29 — ordre remise → signature → affectation.
+        // ordre remise → signature → affectation.
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrierA->id])
             ->assertSet('peutAffecterPremiere', false)
             ->call('signerReceptionOriginal')
@@ -323,7 +322,7 @@ class SimulationParcoursReelTest extends TestCase
         $this->ok('Collaborateur DI : dossier « Contrats fournisseurs 2026 » créé, courrier classé dedans.');
 
         // Un dossier personnel ne masque jamais le courrier aux acteurs de
-        // son circuit (DECISIONS.md 2026-09-24).
+        // son circuit.
         $this->actingAs($responsableDi);
         $this->assertSame(200, $this->get(route('courriers.show', $courrierA->id))->getStatusCode());
         $this->actingAs($agent);
@@ -346,9 +345,9 @@ class SimulationParcoursReelTest extends TestCase
             ->call('enregistrer')
             ->assertHasNoErrors();
         $courrierB = Courrier::where('objet', 'like', 'Déclaration de sinistre automobile%')->firstOrFail();
-        $this->assertSame('en_cours_de_transfert', $courrierB->statut);
+        $this->assertSame('enregistre', $courrierB->statut);
         $this->assertSame($dsin->id, $courrierB->service_id);
-        $this->ok("Agent : sinistre enregistré ({$courrierB->numero_reference}) → transféré automatiquement à DSIN, en attente d'acceptation.");
+        $this->ok("Agent : sinistre enregistré ({$courrierB->numero_reference}) → transféré automatiquement à DSIN, accepté d'office (aucune acceptation à faire).");
 
         $this->actingAs($this->comptes['collaborateur_di']);
         $this->verifier(
@@ -359,11 +358,8 @@ class SimulationParcoursReelTest extends TestCase
 
         $responsableDsin = $this->comptes['responsable_dsin'];
         $collaborateurDsin = $this->comptes['collaborateur_dsin'];
-        $this->actingAs($responsableDsin);
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrierB->id])
-            ->call('accepterTransfert')->assertHasNoErrors();
-        $this->assertSame('enregistre', $courrierB->fresh()->statut);
-        // 2026-10-29 — ordre remise → signature → affectation.
+        // sinistre accepté d'office, plus d'acceptation par le service.
+        // ordre remise → signature → affectation.
         $this->actingAs($agent);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrierB->id])
             ->call('marquerOriginalRemis')->assertHasNoErrors();
@@ -380,7 +376,7 @@ class SimulationParcoursReelTest extends TestCase
             ->set('motifAttente', 'Constat amiable manquant — demandé à l\'assuré.')
             ->call('mettreEnAttente')->assertHasNoErrors();
         $this->assertSame('en_attente_information', $courrierB->fresh()->statut);
-        $this->ok('Responsable DSIN accepte puis affecte ; collaborateur DSIN démarre puis met en attente (pièce manquante).');
+        $this->ok('Responsable DSIN affecte ; collaborateur DSIN démarre puis met en attente (pièce manquante).');
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrierB->id])
             ->call('reprendre')->assertHasNoErrors()
@@ -393,10 +389,9 @@ class SimulationParcoursReelTest extends TestCase
         $this->ok('Pièce reçue : reprise, soumission, validation par le responsable DSIN → « traité ».');
 
         // ============ Courrier C — confidentiel ============
-        // 2026-10-07 — RegistrationFormConfidentiel fusionné dans
-        // RegistrationForm (voir DECISIONS.md "fusion explicitement
-        // demandée") : basculerModeConfidentiel(true) remplace le mount()
-        // direct d'un composant dédié, form.destinataire/form.confidentialite
+        // RegistrationFormConfidentiel fusionné dans RegistrationForm :
+        // basculerModeConfidentiel(true) remplace le mount() direct d'un
+        // composant dédié, form.destinataire/form.confidentialite
         // (CourrierForm, déjà réutilisés par ce mode) remplacent
         // nomEnveloppe/niveauConfidentialite, destinataireChoix (format
         // "user-<id>") remplace destinataireSystemeId.
@@ -483,7 +478,7 @@ class SimulationParcoursReelTest extends TestCase
 
     // "Tous les courriers" filtré sur les courriers encore en circuit —
     // remplace l'ancienne page "Transferts" (WorkflowQueue, supprimée le
-    // 2026-09-24).
+    // ).
     private function listeEnCours()
     {
         return Livewire::withQueryParams(['statut' => CourrierList::STATUT_ACTIFS])->test(CourrierList::class);
@@ -513,7 +508,7 @@ class SimulationParcoursReelTest extends TestCase
             "Fiche {$courrier->numero_reference}" => route('courriers.show', $courrier->id),
             'Modifier la fiche' => route('courriers.modifier', $courrier->id),
             'Bordereau' => route('courriers.bordereau', $courrier->id),
-            // 2026-11-09 — plus de route « Document PDF » (aperçu sécurisé seulement).
+            // plus de route « Document PDF » (aperçu sécurisé seulement).
         ];
 
         $lignes = ["\n### Pages visitées — {$moment}\n", '| Page | '.implode(' | ', array_keys($this->comptes)).' |', '|---|'.str_repeat('---|', count($this->comptes))];

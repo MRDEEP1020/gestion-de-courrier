@@ -9,14 +9,7 @@ use App\Models\DossierClassementHistorique;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-// Module 3/9 — filer/retirer un courrier d'un dossier de classement. Même
-// esprit que WorkflowService (transaction + historique immuable, Règle n°5)
-// mais SANS machine à états : la classification n'a rien à voir avec
-// Courrier::statut. Pas d'autorisation ici (même principe que
-// WorkflowService : "l'autorisation est la responsabilité de l'appelant") —
-// chaque composant (ShowCourrier/CourrierList/DossierClassementList) vérifie
-// CourrierPolicy::classer() sur le courrier ET DossierClassementPolicy::view()
-// sur le dossier AVANT d'appeler.
+// Range un courrier dans un dossier de classement ou l'en retire, avec une trace dans l'historique, l'autorisation étant vérifiée par l'appelant.
 class DossierClassementService
 {
     public function classer(Courrier $courrier, DossierClassement $dossier, User $auteur): void

@@ -13,14 +13,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// "same thing for all the pages, each card should be a permission, go one
-// page by page" (2026-09-23, voir DECISIONS.md "Chaque carte du tableau de
-// bord sa propre permission" — étendu ce même jour à courrierList et
-// regleList, les deux seules autres pages avec une carte de statistiques/
-// compteur partagée ou totalement ungated). Assertions sur les computed
-// properties (Livewire::test()->get(...)), pas sur du texte brut — même
-// piège que sur le tableau de bord (des libellés génériques réapparaissent
-// ailleurs sur une page complète).
+// "same thing for all the pages, each card should be a permission, go one page
+// by page". Assertions sur les computed properties
+// (Livewire::test()->get(...)), pas sur du texte brut — même piège que sur le
+// tableau de bord (des libellés génériques réapparaissent ailleurs sur une page
+// complète).
 class PagesCardsPrivilegesTest extends TestCase
 {
     use RefreshDatabase;

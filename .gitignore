@@ -22,4 +22,11 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
-/tests/ai-company-sim/runs
+
+# Outillage local
+/log-changes.sh
+/settings.json
+/le journal de développement
+/DECISIONS.md
+/ARCHITECTURE.md
+/CONVENTIONS.md

@@ -52,8 +52,7 @@ class ProcessBrouillonOcrTest extends TestCase
     public function test_aucun_historique_de_courrier_nest_cree_pour_un_brouillon(): void
     {
         // Un brouillon n'est pas encore un Courrier (courrier_historiques a une
-        // FK NOT NULL) — voir DECISIONS.md "Flux scan-first" : le job ne doit
-        // jamais tenter d'y écrire.
+        // FK NOT NULL) — : le job ne doit jamais tenter d'y écrire.
         $brouillon = $this->brouillon();
 
         (new ProcessBrouillonOcr($brouillon))->failed(new RuntimeException('Erreur.'));

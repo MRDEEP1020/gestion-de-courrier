@@ -17,10 +17,9 @@
             {{ __('En attente d\'acceptation') }}
         </flux:button>
         <flux:button size="sm" :variant="$onglet === 'enregistre' ? 'primary' : 'ghost'" wire:click="changerOnglet('enregistre')">
-            {{ __('Acceptés — à affecter') }}
+            {{ __('Acceptés - à affecter') }}
         </flux:button>
-        {{-- 2026-09-24 — suivre les courriers transférés à toutes leurs
-             étapes, en lecture seule (voir CourriersEnregistres::ONGLETS). --}}
+        {{-- Permet de suivre en lecture seule les courriers transférés à toutes leurs étapes. --}}
         <flux:button size="sm" icon="eye" :variant="$onglet === 'suivi' ? 'primary' : 'ghost'" wire:click="changerOnglet('suivi')">
             {{ __('Suivi') }}
         </flux:button>
@@ -43,18 +42,10 @@
     @else
         <flux:heading level="2" class="mt-4 text-base">{{ __('Liste des courriers') }} ({{ $this->courriers->total() }})</flux:heading>
 
-        {{-- Format de tableau commun (2026-10-29, « same format on all the tables
-             of the project ») — celui de « Tous les courriers » (voir le
-             commentaire de courrierList.blade.php) : en-têtes en petites
-             capitales soulignés d'un trait navy, lignes sur
-             UNE seule ligne (texte trop long coupé, lisible en entier au
-             survol), 16 px en haut et en bas de chaque cellule ; les colonnes
-             de texte se partagent la place (largeurs en % totalisant 100 %),
-             les autres (w-px) gardent leur contenu. Statut : le badge partagé
-             <x-statut-badge> (mêmes couleurs que partout ailleurs). --}}
+        {{-- Met le tableau au même format que « Tous les courriers ». --}}
         <div class="@container mt-3 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
             <table class="w-full text-sm">
-                <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                     <tr>
                         <th class="w-px whitespace-nowrap py-3 pr-3 @min-[60rem]:pr-5 pl-4">{{ __('Référence') }}</th>
                         <th class="py-3 pr-3 @min-[60rem]:pr-5">{{ __('Objet') }}</th>
@@ -73,10 +64,10 @@
                     @foreach ($this->courriers as $courrier)
                         @php
                             $suivi = $onglet === 'suivi';
-                            $serviceLigne = $courrier->service?->nom ?? __('—');
-                            $affecteLigne = $courrier->affectationCourante?->collaborateur?->name ?? __('—');
+                            $serviceLigne = $courrier->service?->nom ?? __('-');
+                            $affecteLigne = $courrier->affectationCourante?->collaborateur?->name ?? __('-');
                         @endphp
-                        <tr class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800" onclick="window.location='{{ route('courriers.show', $courrier->id) }}'">
+                        <tr class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800" x-on:click="window.location = '{{ route('courriers.show', $courrier->id) }}'">
                             <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 pl-4 font-medium">
                                 <span class="block max-w-36 truncate" title="{{ $courrier->numero_reference }}"><flux:link :href="route('courriers.show', $courrier->id)" wire:navigate class="text-brand-accent">{{ $courrier->numero_reference }}</flux:link></span>
                             </td>
@@ -86,7 +77,7 @@
                             <td class="{{ $suivi ? 'w-[14%]' : 'w-[18%]' }} min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">
                                 <div class="w-0 min-w-full truncate" title="{{ $courrier->type_document }}">{{ $courrier->type_document }}</div>
                             </td>
-                            {{-- service null-safe : un courrier à transférer n'a pas encore de service. --}}
+                            {{-- Tolère l'absence de service d'un courrier à transférer. --}}
                             <td class="{{ $suivi ? 'w-[22%]' : 'w-[26%]' }} min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">
                                 <div class="w-0 min-w-full truncate" title="{{ $serviceLigne }}">{{ $serviceLigne }}</div>
                             </td>

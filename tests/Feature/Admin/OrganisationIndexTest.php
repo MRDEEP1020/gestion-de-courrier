@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module "Organisation" v2 (2026-09-22, spec technique complète fournie par
+// Module "Organisation" v2 (spec technique complète fournie par
 // l'utilisateur) — hiérarchie dynamique Company/Site/Department/Service/
 // Sub-service (App\Models\OrganizationUnit). Remplace ServiceListTest/
 // OrganisationListTest du tour précédent.
@@ -120,7 +120,7 @@ class OrganisationIndexTest extends TestCase
         $this->assertSame($serviceReel->id, $unite->service_id);
     }
 
-    // 2026-10-06 ("seperate the site modal, department,service and sou
+    // ("seperate the site modal, department,service and sou
     // service modal") — remplace l'ancien test de rafraîchissement réactif
     // du sélecteur "Type" (retiré, l'UI n'a plus de sélecteur : chaque type
     // a sa propre modale, ouverte directement par OuvrirCreation/
@@ -137,7 +137,7 @@ class OrganisationIndexTest extends TestCase
 
         $site = OrganizationUnit::factory()->create(['type' => OrganizationUnit::TYPE_SITE]);
 
-        // 2026-10-09 — niveau Direction ajouté (voir le journal de développement) :
+        // niveau Direction ajouté (voir le journal de développement) :
         // le type proposé par défaut pour l'enfant d'un Site est désormais
         // Direction, plus Département directement.
         Livewire::test(OrganisationIndex::class)
@@ -151,7 +151,7 @@ class OrganisationIndexTest extends TestCase
             ->assertSet('typeNoeud', OrganizationUnit::TYPE_DEPARTMENT);
     }
 
-    // 2026-10-09 — second bouton "Ajouter un département directement" sur
+    // second bouton "Ajouter un département directement" sur
     // un Site (voir organisationIndex.blade.php) : un Département n'a pas
     // forcément de Direction au-dessus (ex. "Département Informatique").
     public function test_ouvrir_creation_accepte_un_type_force_pour_un_departement_direct_sous_site(): void
@@ -173,7 +173,7 @@ class OrganisationIndexTest extends TestCase
         $this->assertSame(OrganizationUnit::TYPE_DEPARTMENT, $noeud->type);
     }
 
-    // 2026-09-23, demande explicite de l'utilisateur ("on the form it shows
+    // demande explicite de l'utilisateur ("on the form it shows
     // the same tabs") — Département et Service/Unité affichent le même
     // champ "Service réel lié" (les deux peuvent être pontés, spec §1), la
     // description sous le sélecteur doit donc être le seul signal visuel
@@ -256,7 +256,7 @@ class OrganisationIndexTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertTrue($unite->utilisateurs()->where('users.id', $membre->id)->exists());
-        // 2026-10-09 (audit "list me all").
+        // (audit "list me all").
         Notification::assertSentTo($membre, OrganisationRattachementNotification::class, fn ($n) => $n->action === 'rattache' && $n->envoyePar?->id === $admin->id);
 
         Livewire::test(OrganisationIndex::class)
@@ -266,7 +266,7 @@ class OrganisationIndexTest extends TestCase
         $this->assertFalse($unite->utilisateurs()->where('users.id', $membre->id)->exists());
     }
 
-    // 2026-10-09 (audit "list me all").
+    // (audit "list me all").
     public function test_definir_comme_responsable_notifie_le_nouveau_responsable(): void
     {
         Notification::fake();
@@ -283,7 +283,7 @@ class OrganisationIndexTest extends TestCase
         Notification::assertSentTo($futurResponsable, OrganisationRattachementNotification::class, fn ($n) => $n->action === 'responsable' && $n->envoyePar?->id === $admin->id);
     }
 
-    // 2026-09-24 — la fonction d'un membre se corrige après coup.
+    // la fonction d'un membre se corrige après coup.
     public function test_modifier_la_fonction_dun_membre(): void
     {
         $admin = $this->utilisateurAvecProfil('Administrateur');

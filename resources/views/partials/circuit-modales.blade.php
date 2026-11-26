@@ -1,8 +1,4 @@
-{{-- Modales des actions du circuit de traitement (2026-10-29) — sorties de
-     l'onglet « Circuit de traitement » : leurs boutons sont désormais dans
-     l'en-tête de la fiche (partials/circuit-actions.blade.php), et une
-     modale placée dans un onglet masqué (x-show) ne pourrait pas s'afficher.
-     Contenu et conditions inchangés (déplacés tels quels). --}}
+{{-- Regroupe les fenêtres des actions du circuit, dont les boutons sont dans l'en-tête de la fiche. --}}
 @php
     $transfert = $courrier->dernierTransfert;
     $affectationCourante = $courrier->affectationCourante;
@@ -19,9 +15,20 @@
         @if ($courrier->servicePropose)
             <div class="flex items-start gap-2 rounded-lg bg-brand-warning-light p-3 text-brand-warning-dark">
                 <flux:icon.light-bulb class="mt-0.5 size-4 shrink-0" />
-                <span>{{ __('Proposé automatiquement : :service — à vérifier', ['service' => $courrier->servicePropose->nom]) }}</span>
+                <span>{{ __('Proposé automatiquement : :service - à vérifier', ['service' => $courrier->servicePropose->nom]) }}</span>
             </div>
         @endif
+        @include('partials.cascade-service')
+    </x-circuit.modale>
+@endif
+
+@if ($this->peutOrienter)
+    <x-circuit.modale nom="orienter-modal" icone="arrow-right-circle" :titre="__('Envoyer au service concerné')" :courrier="$courrier" action="orienter" :libelle="__('Envoyer et suivre')" :etapes="[
+        __('Le courrier arrive « À affecter » chez le responsable du service choisi, qui est prévenu.'),
+        __('Vous le gardez en lecture seule et en faites le suivi : vous êtes prévenu à chaque étape.'),
+        __('Vous pourrez relancer la personne qui le traite.'),
+    ]">
+        <flux:text>{{ __('Choisissez le service concerné par ce courrier.') }}</flux:text>
         @include('partials.cascade-service')
     </x-circuit.modale>
 @endif
@@ -46,9 +53,7 @@
 
 @if ($transfert?->estAccepte())
     @if ($this->peutMarquerOriginalRemis)
-        {{-- 2026-11-09 (« only the person receiving the doc should sign,
-             the agent shouldn't sign ») — l'accueil CONFIRME la remise, il
-             ne signe pas : seul le destinataire signe la décharge. --}}
+        {{-- Laisse l'accueil confirmer la remise sans signer, seul le destinataire signant. --}}
         <x-circuit.modale nom="remise-original-modal" icone="document-check" ton="succes" :titre="__('Original papier remis ?')" :courrier="$courrier" action="marquerOriginalRemis" :libelle="__('Confirmer la remise')" :etapes="[
             __('La remise est enregistrée dans l\'historique du courrier, avec votre nom, la date et l\'heure.'),
             __('Seul le destinataire signe la décharge, dans le cadre « Reçu par ».'),
@@ -57,8 +62,7 @@
         </x-circuit.modale>
     @endif
 
-    {{-- 2026-10-28 (« mettre le nom comme signature au cas où on
-         ne veut pas imprimer ») — le service signe la réception. --}}
+    {{-- Fait signer la réception par le service. --}}
     @if ($this->peutSignerReception)
         <x-circuit.modale nom="signer-reception-modal" icone="pencil-square" ton="succes" :titre="__('Signer la réception de l\'original')" :courrier="$courrier" action="signerReceptionOriginal" :libelle="__('Signer la réception')" :etapes="[
             __('Votre nom figure comme signature dans le cadre « Reçu par » de la décharge, avec la date et l\'heure.'),
@@ -87,16 +91,13 @@
     ]">
         <flux:select wire:model="uniteTransmissionId" :label="__('Unité')" placeholder="{{ __('Choisir une unité') }}">
             @foreach ($this->unitesSubordonnees as $uniteSubordonnee)
-                <flux:select.option value="{{ $uniteSubordonnee->id }}">{{ $uniteSubordonnee->name }} — {{ $uniteSubordonnee->titreDuChef() }} : {{ $uniteSubordonnee->service->responsable?->name }}</flux:select.option>
+                <flux:select.option value="{{ $uniteSubordonnee->id }}">{{ $uniteSubordonnee->name }} - {{ $uniteSubordonnee->titreDuChef() }} : {{ $uniteSubordonnee->service->responsable?->name }}</flux:select.option>
             @endforeach
         </flux:select>
     </x-circuit.modale>
 @endif
 
-{{-- 2026-10-29 — une fois la décharge remise et signée
-     (CourrierPolicy::affecterPremiere()) ; « Me l'affecter et commencer »
-     remplace l'ancien bouton « Traiter moi-même » (même droit,
-     CourrierPolicy::traiterMoiMeme()). --}}
+{{-- Affecte une fois la décharge remise et signée, « Me l'affecter et commencer » remplaçant l'ancien bouton. --}}
 @if ($this->peutAffecterPremiere)
     <x-circuit.modale nom="affecter-modal" icone="user-plus" :titre="__('Affecter le courrier')" :courrier="$courrier" action="affecter" :libelle="__('Affecter')" :etapes="array_filter([
         __('Le collaborateur choisi est prévenu et devient responsable du traitement.'),
@@ -113,7 +114,7 @@
         <div x-show="$wire.modeAffectation !== 'moi'">
             <flux:select wire:model="collaborateurSelectionne" :label="__('Collaborateur')" placeholder="{{ __('Choisir un collaborateur') }}" :description="__('Le nombre de courriers déjà en cours aide à répartir la charge.')">
                 @forelse ($this->collaborateursDuService as $c)
-                    <flux:select.option value="{{ $c['id'] }}">{{ $c['name'] }} — {{ trans_choice(':n en cours|:n en cours', $c['charge'], ['n' => $c['charge']]) }}</flux:select.option>
+                    <flux:select.option value="{{ $c['id'] }}">{{ $c['name'] }} - {{ trans_choice(':n en cours|:n en cours', $c['charge'], ['n' => $c['charge']]) }}</flux:select.option>
                 @empty
                     <flux:select.option value="" disabled>{{ __('Aucun collaborateur dans ce service') }}</flux:select.option>
                 @endforelse
@@ -141,7 +142,7 @@
 @elseif ($this->peutTraiter && $courrier->statut === 'en_traitement' && ($this->droits['validerDirectement'] || $this->droits['soumettreValidation']))
     @if ($this->droits['validerDirectement'])
         <x-circuit.modale nom="valider-directement-modal" icone="check-badge" ton="succes" :titre="__('Valider directement')" :courrier="$courrier" action="validerDirectement" :etapes="[
-            __('Le courrier est soumis puis validé en une seule fois — les deux étapes restent tracées dans l\'historique.'),
+            __('Le courrier est soumis puis validé en une seule fois - les deux étapes restent tracées dans l\'historique.'),
             __('Il passe « Traité » puis sera archivé automatiquement.'),
         ]">
             <flux:textarea wire:model="commentaireCirculation" rows="3" :label="__('Commentaire (optionnel)')" placeholder="{{ __('Réponse ou action effectuée…') }}" />
@@ -240,7 +241,7 @@
         <flux:text>{{ __('Actuellement affecté à :nom.', ['nom' => $affectationCourante->collaborateur->name]) }}</flux:text>
         <flux:select wire:model="collaborateurSelectionne" :label="__('Nouveau collaborateur')" placeholder="{{ __('Choisir un collaborateur') }}">
             @foreach ($this->collaborateursDuService as $c)
-                <flux:select.option value="{{ $c['id'] }}">{{ $c['name'] }} — {{ trans_choice(':n en cours|:n en cours', $c['charge'], ['n' => $c['charge']]) }}</flux:select.option>
+                <flux:select.option value="{{ $c['id'] }}">{{ $c['name'] }} - {{ trans_choice(':n en cours|:n en cours', $c['charge'], ['n' => $c['charge']]) }}</flux:select.option>
             @endforeach
         </flux:select>
         <flux:textarea wire:model="motifReaffectation" rows="2" :label="__('Motif')" />
@@ -258,8 +259,8 @@
 @endif
 
 @if ($this->droits['relancer'])
-    <x-circuit.modale nom="relancer-modal" icone="bell-alert" ton="attention" :titre="__('Relancer :nom', ['nom' => $affectationCourante?->collaborateur?->name])" :courrier="$courrier" action="relancer" :libelle="__('Envoyer la relance')" :etapes="[
-        __(':nom reçoit un rappel (notification et e-mail) pour traiter ce courrier.', ['nom' => $affectationCourante?->collaborateur?->name]),
+    <x-circuit.modale nom="relancer-modal" icone="bell-alert" ton="attention" :titre="__('Relancer :nom', ['nom' => $this->destinataireRelance?->name])" :courrier="$courrier" action="relancer" :libelle="__('Envoyer la relance')" :etapes="[
+        __(':nom reçoit un rappel (notification et e-mail) pour traiter ce courrier.', ['nom' => $this->destinataireRelance?->name]),
         __('Le statut du courrier ne change pas.'),
         __('La relance est tracée dans l\'historique.'),
     ]">

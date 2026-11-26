@@ -1,15 +1,4 @@
-{{--
-    Pièce jointe consultable en aperçu sécurisé (2026-11-09, voir DECISIONS.md
-    « Fichiers : chiffrement, aperçu sécurisé, aucun téléchargement ») : le nom
-    ouvre une modale avec la même visionneuse que le document principal
-    (pages filigranées, jamais le fichier). Remplace l'ancien lien de
-    téléchargement. `suffixe` distingue deux listes de la même page (onglet
-    « Pièces jointes » et carte « Fichiers joints » de la fiche) : chaque
-    modale doit porter un nom unique.
-
-    Droits revérifiés côté serveur à chaque page (ApercuSecurise::autoriser) ;
-    l'appelant n'affiche ce composant qu'à qui peut voir le contenu.
---}}
+{{-- Affiche une pièce jointe en aperçu sécurisé, le nom seul tant que le contenu est masqué. --}}
 @props(['pieceJointe', 'suffixe' => 'liste', 'reference' => null])
 
 @php
@@ -39,8 +28,7 @@
         },
         async rendre() {
             try {
-                // Une image après l'ouverture de la modale : sa taille est
-                // alors connue (calcul du zoom « 100 % »).
+                // Calcule le zoom à 100 % une fois l'image chargée dans la fenêtre, quand sa taille est connue.
                 await new Promise((fin) => requestAnimationFrame(() => fin()));
                 const apercu = this.instance();
                 window.DocumentPreview.activerDeplacement(apercu.boite);
@@ -78,8 +66,7 @@
     }"
     x-on:modal-show.document="if ($event.detail.name === @js($modale)) { rendre(); }"
 >
-    {{-- Hauteur imposée sur la balise flux:modal elle-même (variant bare),
-         jamais display forcé : voir le même motif dans showCourrier.blade.php. --}}
+    {{-- Impose la hauteur sur la fenêtre elle-même, sans forcer son affichage. --}}
     <flux:modal :name="$modale" variant="bare" class="h-[88vh]! max-h-[88vh]! w-full! max-w-5xl! overflow-hidden! rounded-xl! bg-white! p-0! shadow-lg! dark:bg-zinc-900!">
         <div class="flex h-full min-h-0 flex-col">
             <x-apercu.barre-outils

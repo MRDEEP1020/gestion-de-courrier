@@ -15,15 +15,13 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 1 — "Cas particulier : courrier confidentiel" (specifications-modules-GEC.md,
-// voir DECISIONS.md "Courrier confidentiel") : jamais scanné, jamais d'OCR,
-// jamais de classification, envoyé directement à un destinataire choisi.
-// 2026-10-07 — RegistrationFormConfidentiel fusionné dans RegistrationForm
-// (voir DECISIONS.md "fusion explicitement demandée") : ce fichier teste
-// désormais le MODE confidentiel ($modeConfidentiel) de ce même composant,
-// pas une classe séparée. basculerModeConfidentiel(true) remplace le
-// mount() direct d'un composant dédié comme point d'entrée réaliste dans
-// ce mode.
+// Module 1 — "Cas particulier : courrier confidentiel" : jamais scanné, jamais
+// d'OCR, jamais de classification, envoyé directement à un destinataire choisi.
+// RegistrationFormConfidentiel fusionné dans RegistrationForm : ce fichier
+// teste désormais le MODE confidentiel ($modeConfidentiel) de ce même
+// composant, pas une classe séparée. basculerModeConfidentiel(true) remplace le
+// mount() direct d'un composant dédié comme point d'entrée réaliste dans ce
+// mode.
 class RegistrationFormConfidentielTest extends TestCase
 {
     use RefreshDatabase;
@@ -62,7 +60,7 @@ class RegistrationFormConfidentielTest extends TestCase
         $this->assertSame(2, CourrierHistorique::where('courrier_id', $courrier->id)->count());
     }
 
-    // 2026-10-07 — un pli confidentiel est parfois adressé à tout un
+    // un pli confidentiel est parfois adressé à tout un
     // service ("Direction Générale", "RH"), pas seulement à une personne
     // nommée : il atterrit chez le RESPONSABLE du service (lui seul reçoit
     // réellement le pli), qui peut ensuite réaffecter en interne comme pour
@@ -113,7 +111,7 @@ class RegistrationFormConfidentielTest extends TestCase
     // "Un accusé de réception est généré et remis au déposant" : la
     // réceptionniste qui vient d'enregistrer le courrier doit pouvoir
     // l'imprimer même si son niveau est inférieur à celui du courrier
-    // (2026-09-23 — auparavant 403) ; un autre agent, non.
+    // (auparavant 403) ; un autre agent, non.
     public function test_lagent_createur_imprime_laccuse_mais_pas_un_autre_agent(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -139,8 +137,8 @@ class RegistrationFormConfidentielTest extends TestCase
             ->assertForbidden();
     }
 
-    // Règle n°6 — même garde-fou que ShowCourrier/MesCourriers : un
-    // destinataire hors de la liste autorisée de l'agent est refusé.
+    // Même garde-fou que ShowCourrier/MesCourriers : un destinataire hors de la
+    // liste autorisée de l'agent est refusé.
     public function test_un_destinataire_non_autorise_est_refuse(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -192,13 +190,12 @@ class RegistrationFormConfidentielTest extends TestCase
     }
 
     // Défense en profondeur (voir ScanForm::numeriser()) : même un courrier
-    // déjà enregistré ne peut pas être scanné après coup si sa
-    // confidentialité change (ex. via EditForm — hors périmètre de cette
-    // tâche, voir DECISIONS.md, mais le garde-fou protège quand même ce cas).
+    // déjà enregistré ne peut pas être scanné après coup si sa confidentialité
+    // change.
     public function test_un_courrier_confidentiel_ne_peut_pas_etre_scanne(): void
     {
         Storage::fake('s3');
-        // niveau_confidentialite explicite (2026-09-21, voir
+        // niveau_confidentialite explicite (voir
         // CourrierConfidentialiteTest) : sans clearance suffisante, l'agent
         // ne pourrait même plus OUVRIR ce courrier 'confidentiel' (niveau 2)
         // — CourrierPolicy::update() le bloquerait avant d'atteindre le

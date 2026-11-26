@@ -4,11 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// 2026-11-10 — la délégation DGA/Secrétaire/RH a disparu avec le routage DGA
-// le 2026-10-23 (transfert direct au service) ; seule sa table était restée.
-// Retirée à la demande de l'utilisateur (« why don't remove it ») : aucune
-// clé étrangère, aucun historique ni notification ne s'y rapporte (DECISIONS.md,
-// « Délégation DG retirée entièrement »). down() recrée la structure vide.
+// Supprime la table de délégation, restée après la fin de l'ancien routage, sans lien avec d'autres tables.
 return new class extends Migration
 {
     public function up(): void

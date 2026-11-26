@@ -169,9 +169,8 @@ class WorkflowServiceTest extends TestCase
         $this->assertSame('Courrier hors périmètre.', CourrierHistorique::where('courrier_id', $courrier->id)->where('action', 'rejet')->first()->commentaire);
     }
 
-    // Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service
-    // et acceptation") — plus de DGA : l'accueil transfère au service, qui
-    // accepte (décharge numérotée) ou refuse avec motif.
+    // Module 1/4 — plus de DGA : l'accueil transfère au service, qui accepte
+    // (décharge numérotée) ou refuse avec motif.
     private function agent(): User
     {
         return User::factory()->create(['profil_id' => Profil::firstOrCreate(['nom' => 'Agent'])->id]);
@@ -300,7 +299,7 @@ class WorkflowServiceTest extends TestCase
         Storage::disk('s3')->assertExists($cheminPieceAttendu);
     }
 
-    // Bug réel (2026-09-24, GEC-2026-000003) : fichier déjà dans le dossier
+    // Bug réel (GEC-2026-000003) : fichier déjà dans le dossier
     // du service, fichier_path resté sous _en_attente → aperçu en erreur 500.
     public function test_accepter_le_transfert_se_recale_sur_un_fichier_deja_deplace(): void
     {
@@ -351,8 +350,8 @@ class WorkflowServiceTest extends TestCase
     }
 
     // Un fichier déjà rangé sous le dossier d'un AUTRE service (re-numérisé
-    // pendant un transfert ensuite refusé) rejoint aussi le service qui
-    // accepte — plus seulement depuis "_en_attente" (Règle n°4).
+    // pendant un transfert ensuite refusé) rejoint aussi le service qui accepte
+    // — plus seulement depuis "_en_attente".
     public function test_accepter_le_transfert_deplace_un_fichier_range_sous_un_autre_service(): void
     {
         Storage::fake('s3');
@@ -456,7 +455,7 @@ class WorkflowServiceTest extends TestCase
         Event::assertDispatched(fn (CourrierStatutChange $e) => $e->courrierId === $courrier->id && $e->statut === 'enregistre');
     }
 
-    // Constaté par l'utilisateur le 2026-09-18 : en local, le serveur Reverb
+    // Constaté par l'utilisateur le en local, le serveur Reverb
     // n'est pas toujours joignable — `CourrierStatutChange` (ShouldBroadcastNow,
     // diffusion synchrone) lève alors une `BroadcastException`, qui ÉTEND
     // `RuntimeException`. Sans garde-fou, cette exception remontait jusqu'à
@@ -503,7 +502,7 @@ class WorkflowServiceTest extends TestCase
         $this->assertArrayNotHasKey($libre->id, $resultat);
     }
 
-    // Module 9 — "Dossiers & Archives" (2026-09-21) : "Traité" → "Archivé"
+    // Module 9 — "Dossiers & Archives" : "Traité" → "Archivé"
     // devient enfin une vraie transition, déclenchée uniquement par
     // ArchiverCourriersTraitesJob (jamais un bouton).
     public function test_archiver_automatiquement_transite_traite_vers_archive(): void

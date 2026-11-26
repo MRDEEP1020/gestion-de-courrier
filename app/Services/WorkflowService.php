@@ -7,6 +7,7 @@ use App\Jobs\ConvertirPdfaJob;
 use App\Models\Affectation;
 use App\Models\Courrier;
 use App\Models\CourrierHistorique;
+use App\Models\CourrierSuivi;
 use App\Models\Decharge;
 use App\Models\Service;
 use App\Models\TransfertService;
@@ -21,27 +22,7 @@ use Throwable;
 
 class WorkflowService
 {
-    // Module 4 — circuit générique unique en phase 1 (PRD.md §3/§4 : "pas de
-    // circuits multiples par type" est IN SCOPE, "règles de workflow avancées
-    // différenciées par type de courrier" est explicitement HORS SCOPE) :
-    // une seule machine à états pour tous les courriers, pas de configuration
-    // par type ni par administrateur. Chaque transition est vérifiée ici
-    // (défense en profondeur, indépendamment des boutons affichés côté vue)
-    // et trace une entrée d'historique immuable (Règle n°5).
-    //
-    // "Traité" → "Archivé" n'est pas une transition manuelle : le spec Module 9
-    // dit "un courrier clôturé est automatiquement transféré vers l'archivage"
-    // — voir archiverAutomatiquement() plus bas, appelée uniquement par
-    // ArchiverCourriersTraitesJob (2026-09-21, "Dossiers & Archives").
-    // 2026-10-23 (voir DECISIONS.md "Transfert direct au service et
-    // acceptation") — plus de validation DGA/ADJ : l'accueil transfère un
-    // courrier entrant directement au service concerné, qui l'ACCEPTE ou le
-    // REFUSE. Les deux statuts existants changent de sens, sans nouvelle
-    // valeur d'ENUM (décision du 2026-09-08 de ne jamais renommer une valeur
-    // déjà en place) : 'en_attente_de_transfert' = pas encore transféré (ou
-    // refusé, à réorienter), 'en_cours_de_transfert' = transféré, en attente
-    // d'acceptation par le service, 'enregistre' = accepté, à affecter. Un
-    // courrier sortant démarre toujours directement à 'enregistre'.
+    // Décrit le circuit de traitement unique, avec les transitions autorisées entre statuts, chacune laissant une trace dans l'historique.
     private const TRANSITIONS = [
         'enregistre' => ['affecte', 'rejete'],
         'en_attente_de_transfert' => ['en_cours_de_transfert', 'rejete'],
@@ -50,48 +31,26 @@ class WorkflowService
         'en_traitement' => ['en_validation', 'en_attente_information', 'rejete'],
         'en_validation' => ['traite', 'en_traitement', 'en_attente_information', 'rejete', 'en_attente_signature_dg'],
         'en_attente_information' => ['en_traitement'],
-        // 2026-10-09 — extension du circuit générique unique (PAS un circuit
-        // différent par type/département, voir DECISIONS.md "Signature DG /
-        // Trésorerie" — entretien terrain Sinistres) : certains courriers
-        // (ex. une facture) ont besoin de la signature DG avant clôture,
-        // parfois suivie d'un passage en trésorerie (décaissement). Chemin
-        // OPT-IN — un responsable qui n'a pas le privilège dédié continue de
-        // clôturer directement via valider() comme avant, sans jamais passer
-        // par ces deux statuts. Voir CourrierPolicy::envoyerSignatureDg()/
-        // signerDg()/traiterTresorerie() pour le détail des privilèges.
+        // Ajoute un chemin facultatif de signature DG, puis de trésorerie, pour les responsables qui en ont le privilège.
         'en_attente_signature_dg' => ['traite', 'en_attente_tresorerie'],
         'en_attente_tresorerie' => ['traite'],
-        // Module 9 — ajoutée le 2026-09-21 : "Traité" → "Archivé" devient
-        // enfin une vraie transition, déclenchée par ArchiverCourriersTraitesJob
-        // (voir archiverAutomatiquement() plus bas), pas par un bouton.
+        // Ajoute la transition automatique de « Traité » vers « Archivé ».
         'traite' => ['archive'],
     ];
 
-    // Statuts où une personne affectée a la main — relance manuelle possible
-    // (2026-10-30, voir relancer()).
+    // Statuts où la personne affectée peut relancer.
     public const STATUTS_RELANCE = ['affecte', 'en_traitement', 'en_attente_information'];
 
-    // 2026-09-21 — 'traite' a désormais une transition sortante (vers
-    // 'archive', voir archiverAutomatiquement() plus bas) mais n'est PAS un
-    // statut actif pour autant : un courrier clôturé ne doit pas être
-    // recompté comme "en cours" (dashboard, file d'attente, charge par
-    // collaborateur) simplement parce qu'il a un devenir automatique.
-    // array_keys(TRANSITIONS) seul suffisait tant que 'traite' était un
-    // cul-de-sac ; explicitement exclu maintenant qu'il ne l'est plus.
+    // Statuts où le service de suivi peut relancer, un courrier à affecter se relançant auprès du responsable.
+    public const STATUTS_RELANCE_SUIVI = ['enregistre', 'affecte', 'en_traitement', 'en_attente_information', 'en_validation'];
+
+    // Exclut « traité » des statuts actifs, même s'il a une transition vers l'archivage.
     public static function statutsActifs(): array
     {
         return array_diff(array_keys(self::TRANSITIONS), ['traite']);
     }
 
-    // Module 6 — "si un collaborateur a déjà des courriers en cours et un
-    // autre n'en a aucun, le système affecte automatiquement au moins
-    // chargé" : calcule la charge (courriers actifs actuellement affectés)
-    // de chaque collaborateur d'un service, pour présélectionner le moins
-    // chargé dans le formulaire d'affectation — le responsable choisit
-    // toujours librement avant de valider (jamais d'automatisme imposé sans
-    // validation, cohérent avec le reste du projet).
-    //
-    // @return Collection<int, int> user_id => nombre de courriers actifs
+    // Calcule la charge de chaque collaborateur d'un service, pour présélectionner le moins chargé.
     public function chargeParCollaborateur(int $serviceId): Collection
     {
         return Courrier::query()
@@ -103,7 +62,7 @@ class WorkflowService
             ->map->count();
     }
 
-    // Module 6 — première affectation d'un courrier fraîchement enregistré.
+    // Affecte pour la première fois un courrier fraîchement enregistré.
     public function affecter(Courrier $courrier, User $collaborateur, User $auteur, ?string $commentaire = null): void
     {
         $this->verifierTransition($courrier, 'affecte');
@@ -122,7 +81,7 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'affectation',
-                'commentaire' => trim($collaborateur->name.($commentaire ? " — {$commentaire}" : '')),
+                'commentaire' => trim($collaborateur->name.($commentaire ? " - {$commentaire}" : '')),
             ]);
         });
 
@@ -130,18 +89,8 @@ class WorkflowService
         $this->notifier($collaborateur, $courrier, 'affectation', $auteur, $commentaire);
     }
 
-    // Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service
-    // et acceptation") — l'accueil transfère un courrier entrant directement
-    // au service concerné (plus de DGA). Le service est posé dès maintenant
-    // (son responsable doit pouvoir voir l'enveloppe du courrier pour
-    // décider), mais le CONTENU lui reste masqué jusqu'à l'acceptation (voir
-    // CourrierPolicy::voirContenu()) et les fichiers ne quittent pas
-    // "_en_attente" avant elle (voir accepterTransfert()). Le service doit
-    // avoir un responsable : c'est lui qui accepte (Module 6 — un courrier a
-    // toujours un responsable identifié). L'appelant a déjà vérifié le droit
-    // de transférer (CourrierPolicy::transferer()) : WorkflowService reste la
-    // couche transition/historique, pas la couche autorisation.
-    public function transfererAuService(Courrier $courrier, Service $service, User $auteur): TransfertService
+    // Transfère un courrier entrant au service concerné, dont le responsable voit l'enveloppe mais pas le contenu avant d'accepter, ou l'accepte d'office pour un sinistre.
+    public function transfererAuService(Courrier $courrier, Service $service, User $auteur, bool $accepteDirectement = false): TransfertService
     {
         $this->verifierTransition($courrier, 'en_cours_de_transfert');
 
@@ -150,6 +99,8 @@ class WorkflowService
         }
 
         $transfert = DB::transaction(function () use ($courrier, $service, $auteur) {
+            $this->memoriserSuivi($courrier, $service);
+
             $courrier->update([
                 'statut' => 'en_cours_de_transfert',
                 'service_id' => $service->id,
@@ -171,23 +122,22 @@ class WorkflowService
             return $transfert;
         });
 
+        if ($accepteDirectement) {
+            return $this->accepterTransfert($courrier, $auteur, automatique: true);
+        }
+
         $this->diffuserChangementStatut($courrier->id, 'en_cours_de_transfert');
         $this->notifier($service->responsable, $courrier, 'transfert', $auteur);
 
         return $transfert;
     }
 
-    // Le responsable du service destinataire accepte : numéro de décharge
-    // (preuve exigée avant la remise de l'original papier), fichiers
-    // déplacés vers le dossier du service (Règle n°4), agent prévenu qu'il
-    // peut remettre l'original. Ligne de transfert relue et verrouillée dans
-    // la transaction : un double clic ou un second onglet ne décide jamais
-    // deux fois (même principe que finaliserBrouillon()).
-    public function accepterTransfert(Courrier $courrier, User $auteur): TransfertService
+    // Accepte le transfert au nom du service : numéro de décharge, fichiers déplacés, agent prévenu, sans pouvoir être décidé deux fois.
+    public function accepterTransfert(Courrier $courrier, User $auteur, bool $automatique = false): TransfertService
     {
         $this->verifierTransition($courrier, 'enregistre');
 
-        $transfert = DB::transaction(function () use ($courrier, $auteur) {
+        $transfert = DB::transaction(function () use ($courrier, $auteur, $automatique) {
             $transfert = $this->transfertEnAttenteVerrouille($courrier);
 
             $courrier->update(['statut' => 'enregistre']);
@@ -203,7 +153,9 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'transfert_accepte',
-                'commentaire' => "Accepté par {$auteur->name} — décharge {$transfert->numero_decharge}",
+                'commentaire' => $automatique
+                    ? "Sinistre transmis directement au service {$courrier->service?->nom} (sans acceptation) - décharge {$transfert->numero_decharge}"
+                    : "Accepté par {$auteur->name} - décharge {$transfert->numero_decharge}",
             ]);
 
             return $transfert;
@@ -211,20 +163,21 @@ class WorkflowService
 
         $this->diffuserChangementStatut($courrier->id, 'enregistre');
 
-        // Hors transaction (stockage S3, non transactionnel) et non bloquant :
-        // un échec laisse le fichier accessible à son ancien chemin plutôt
-        // que d'annuler l'acceptation elle-même.
+        // Déplace les fichiers hors transaction, sans annuler l'acceptation en cas d'échec.
         $courrierFrais = $courrier->fresh(['service', 'piecesJointes']);
         $this->deplacerFichiersVersService($courrierFrais);
-        $this->notifier($transfert->transferePar, $courrierFrais, 'transfert_accepte', $auteur);
+
+        // Prévient le responsable du service quand un sinistre arrive directement.
+        if ($automatique) {
+            $this->notifier($courrierFrais->service?->responsable, $courrierFrais, 'transmission', $auteur);
+        } else {
+            $this->notifier($transfert->transferePar, $courrierFrais, 'transfert_accepte', $auteur);
+        }
 
         return $transfert;
     }
 
-    // Le service refuse (motif obligatoire) : le courrier retourne à
-    // l'accueil, sans service, pour être réorienté. Ses fichiers n'ont
-    // jamais quitté "_en_attente" (déplacés seulement à l'acceptation) :
-    // rien à défaire sur le stockage.
+    // Refuse le transfert avec un motif : le courrier retourne à l'accueil pour être réorienté.
     public function refuserTransfert(Courrier $courrier, User $auteur, string $motif): TransfertService
     {
         $this->verifierTransition($courrier, 'en_attente_de_transfert');
@@ -248,7 +201,7 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'transfert_refuse',
-                'commentaire' => "Refusé par {$auteur->name} (service {$transfert->service?->nom}) — motif : {$motif}",
+                'commentaire' => "Refusé par {$auteur->name} (service {$transfert->service?->nom}) - motif : {$motif}",
             ]);
 
             return $transfert;
@@ -260,11 +213,7 @@ class WorkflowService
         return $transfert;
     }
 
-    // L'accueil a remis l'original papier au service qui l'a accepté. Pas
-    // une transition de circuit (le courrier peut déjà être affecté ou en
-    // traitement) : seulement la ligne de transfert et une trace d'historique.
-    // 2026-10-29 — la remise débloque la signature du service (ordre remise →
-    // signature → affectation) : sa fiche ouverte ailleurs se rafraîchit.
+    // Note la remise de l'original papier au service, ce qui débloque sa signature.
     public function marquerOriginalRemis(Courrier $courrier, User $auteur): TransfertService
     {
         $transfert = DB::transaction(function () use ($courrier, $auteur) {
@@ -299,12 +248,7 @@ class WorkflowService
         return $transfert;
     }
 
-    // 2026-10-28 (« mettre le nom comme signature au cas où on ne veut pas
-    // imprimer ») — le service signe électroniquement la réception de
-    // l'original : son nom et l'heure figurent dans le cadre « Reçu par » de
-    // la décharge. Signature unique, tracée dans l'historique (Règle n°5).
-    // L'ordre remise → signature (2026-10-29) est vérifié par l'appelant
-    // (CourrierPolicy::signerReceptionOriginal()).
+    // Enregistre la signature électronique du service pour la réception de l'original.
     public function signerReceptionOriginal(Courrier $courrier, User $auteur): TransfertService
     {
         $transfert = DB::transaction(function () use ($courrier, $auteur) {
@@ -334,21 +278,13 @@ class WorkflowService
             return $transfert;
         });
 
-        // La signature débloque l'affectation : fiches ouvertes rafraîchies.
+        // Rafraîchit les fiches ouvertes ailleurs.
         $this->diffuserChangementStatut($courrier->id, $courrier->statut);
 
         return $transfert;
     }
 
-    // 2026-10-23 (voir DECISIONS.md "Transmission descendante par la
-    // Direction") — le responsable d'une entité (ex. une Direction) transmet
-    // un courrier accepté à une unité placée sous elle : le service change,
-    // le courrier reste "À affecter" chez le chef de cette unité. Pas de
-    // nouvelle décharge ni d'acceptation (le papier est déjà dans l'entité).
-    // L'appelant a vérifié que $cible est bien une unité rattachée et le
-    // droit de transmettre (Règle n°6) : WorkflowService reste la couche
-    // transition/historique. Fichiers déplacés vers le dossier du nouveau
-    // service (Règle n°4).
+    // Transmet un courrier accepté à une unité placée sous l'entité, qui le reçoit à affecter, et déplace ses fichiers.
     public function transmettreAUnite(Courrier $courrier, Service $cible, User $auteur): void
     {
         if ($courrier->statut !== 'enregistre') {
@@ -362,6 +298,7 @@ class WorkflowService
         $origine = $courrier->service?->nom;
 
         DB::transaction(function () use ($courrier, $cible, $auteur, $origine) {
+            $this->memoriserSuivi($courrier, $cible);
             $courrier->update(['service_id' => $cible->id]);
 
             CourrierHistorique::create([
@@ -372,8 +309,7 @@ class WorkflowService
             ]);
         });
 
-        // Statut inchangé, mais la fiche ouverte ailleurs doit se rafraîchir
-        // (nouveau responsable, nouveaux boutons).
+        // Rafraîchit les fiches ouvertes ailleurs, pour le nouveau responsable.
         $this->diffuserChangementStatut($courrier->id, 'enregistre');
 
         $courrierFrais = $courrier->fresh(['service', 'piecesJointes']);
@@ -396,11 +332,7 @@ class WorkflowService
         return $transfert;
     }
 
-    // Fichiers rangés sous un autre segment que celui du service actuel
-    // (provisoire "_en_attente", ou le dossier d'un service qui a refusé
-    // après une re-numérisation) — déplacés vers le vrai dossier du service
-    // (Règle n°4 : courriers/{annee}/{service}/...), document principal et
-    // pièces jointes.
+    // Déplace vers le dossier du service les fichiers rangés sous un autre segment.
     private function deplacerFichiersVersService(Courrier $courrier): void
     {
         $segment = $courrier->segmentClassement();
@@ -424,9 +356,7 @@ class WorkflowService
         }
     }
 
-    // courriers/{annee}/{segment}/{reste} → même chemin sous $segment. Null
-    // si le fichier y est déjà, ou s'il ne suit pas ce schéma de nommage
-    // (jamais un chemin inventé pour un fichier rangé ailleurs).
+    // Calcule le chemin du fichier sous le nouveau segment, ou rien s'il y est déjà ou ne suit pas le schéma.
     private static function cheminSousSegment(string $chemin, string $segment): ?string
     {
         $parties = explode('/', $chemin, 4);
@@ -440,20 +370,12 @@ class WorkflowService
         return implode('/', $parties);
     }
 
-    // Retourne true seulement si le déplacement a réellement eu lieu —
-    // l'appelant ne doit mettre à jour fichier_path que dans ce cas, jamais
-    // pointer vers un chemin où le fichier n'est pas réellement arrivé.
+    // Renvoie vrai seulement si le fichier a bien été déplacé.
     private function deplacerFichier(string $ancien, string $nouveau): bool
     {
         try {
             if (! Storage::disk('s3')->exists($ancien)) {
-                // Rien à l'ancien chemin : pas encore scanné, OU déjà déplacé
-                // (requête concurrente, tentative précédente dont la mise à
-                // jour de fichier_path n'a pas abouti). Dans ce second cas le
-                // fichier est déjà à destination : on se recale dessus plutôt
-                // que de laisser fichier_path pointer dans le vide — constaté
-                // le 2026-09-24 (GEC-2026-000003 : fichier dans DIS/, chemin
-                // resté sous _en_attente/, aperçu en erreur 500).
+                // Se recale sur la destination quand le fichier y est déjà, au lieu de pointer dans le vide.
                 return Storage::disk('s3')->exists($nouveau);
             }
 
@@ -464,11 +386,7 @@ class WorkflowService
             return false;
         }
 
-        // Règle n°4 (complétée) — même geste que RegistrationForm::finaliserBrouillon()
-        // pour la copie de secours : jamais bloquant si absente/non configurée.
-        // Séparé du déplacement principal (2026-09-24) : un échec ICI faisait
-        // renvoyer false alors que le fichier principal AVAIT été déplacé —
-        // fichier_path restait alors sur l'ancien chemin, désormais vide.
+        // Déplace la copie de secours sans bloquer, séparément du fichier principal.
         try {
             if (filled(config('filesystems.disks.s3_backup.bucket')) && Storage::disk('s3_backup')->exists($ancien)) {
                 Storage::disk('s3_backup')->move($ancien, $nouveau);
@@ -480,10 +398,7 @@ class WorkflowService
         return true;
     }
 
-    // Module 6 — "réaffectation possible à tout moment, avec motif obligatoire".
-    // Ne change pas le statut du circuit (une réaffectation en cours de
-    // traitement reste "en_traitement", par ex.) : seule la ligne d'affectation
-    // change, append-only comme le reste de la traçabilité (Règle n°5).
+    // Réaffecte le courrier avec un motif, sans changer le statut, en ajoutant une ligne à l'historique des affectations.
     public function reaffecter(Courrier $courrier, User $nouveauCollaborateur, User $auteur, string $motif): void
     {
         if (! in_array($courrier->statut, ['affecte', 'en_traitement', 'en_validation', 'en_attente_information'], true)) {
@@ -504,76 +419,66 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'reaffectation',
-                'commentaire' => "{$nouveauCollaborateur->name} — motif : {$motif}",
+                'commentaire' => "{$nouveauCollaborateur->name} - motif : {$motif}",
             ]);
         });
 
         $this->notifier($nouveauCollaborateur, $courrier, 'reaffectation_nouveau', $auteur, $motif);
-        // Jamais le même utilisateur des deux côtés (réaffecté à soi-même
-        // après une correction de motif, ex.) — une seule notification suffit.
+        // Ne notifie qu'une fois quand la même personne est des deux côtés.
         if ($ancienCollaborateur && $ancienCollaborateur->id !== $nouveauCollaborateur->id) {
             $this->notifier($ancienCollaborateur, $courrier, 'reaffectation_ancien', $auteur, $motif);
         }
     }
 
-    // Module 4 — le collaborateur affecté commence effectivement le traitement.
+    // Fait commencer le traitement par le collaborateur affecté.
     public function demarrerTraitement(Courrier $courrier, User $auteur): void
     {
         $this->transitionnerSimple($courrier, 'en_traitement', $auteur, 'traitement_demarre');
     }
 
-    // Module 4 — le collaborateur soumet sa réponse/action pour validation hiérarchique.
+    // Soumet la réponse du collaborateur à la validation d'un supérieur.
     public function soumettrePourValidation(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
         $this->transitionnerSimple($courrier, 'en_validation', $auteur, 'soumis_validation', $commentaire, $courrier->service?->responsable);
     }
 
-    // Module 4 — "un supérieur hiérarchique valide" → clôture (Traité).
+    // Valide et clôture le courrier.
     public function valider(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
         $this->transitionnerSimple($courrier, 'traite', $auteur, 'validation_acceptee', $commentaire, $courrier->affectationCourante?->collaborateur);
     }
 
-    // Module 4 — "ou renvoie pour correction" → retour en traitement, motif obligatoire.
+    // Renvoie le courrier en traitement pour correction, avec un motif obligatoire.
     public function renvoyerPourCorrection(Courrier $courrier, User $auteur, string $motif): void
     {
         $this->transitionnerSimple($courrier, 'en_traitement', $auteur, 'validation_refusee', $motif, $courrier->affectationCourante?->collaborateur);
     }
 
-    // 2026-10-09 — alternative à valider() : au lieu de clôturer directement,
-    // le responsable envoie le courrier en signature DG (ex. une facture).
-    // Réservée aux responsables ayant courriers.envoyer_signature_dg (opt-in
-    // par département, voir CourrierPolicy::envoyerSignatureDg()) — jamais
-    // un circuit différent, seulement une transition supplémentaire de la
-    // MÊME machine à états générique (voir commentaire TRANSITIONS).
+    // Envoie le courrier en signature DG au lieu de le clôturer, pour les responsables qui en ont le privilège.
     public function envoyerPourSignatureDg(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
         $this->transitionnerSimple($courrier, 'en_attente_signature_dg', $auteur, 'envoye_signature_dg', $commentaire, $this->utilisateursAvecPrivilege('courriers.dga_signer'));
     }
 
-    // La DG signe ET clôture directement — courrier qui n'avait besoin que
-    // d'une signature, pas d'un passage en trésorerie (ex. un accord).
+    // Fait signer et clôturer directement par la DG.
     public function signerEtCloturer(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
         $this->transitionnerSimple($courrier, 'traite', $auteur, 'signe_dg_cloture', $commentaire, $this->auteurDeLaDerniereAction($courrier, 'envoye_signature_dg'));
     }
 
-    // La DG signe ET transmet à la trésorerie — courrier de décaissement
-    // (ex. une facture à payer).
+    // Fait signer par la DG puis transmet à la trésorerie, pour un décaissement.
     public function signerEtEnvoyerTresorerie(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
         $this->transitionnerSimple($courrier, 'en_attente_tresorerie', $auteur, 'signe_dg_tresorerie', $commentaire, $this->utilisateursAvecPrivilege('courriers.traiter_tresorerie'));
     }
 
-    // La trésorerie clôture une fois le décaissement traité — prévient la
-    // DG qui avait signé (confirmation de clôture du dossier).
+    // Clôture à la trésorerie une fois le décaissement traité, et prévient la DG.
     public function traiterParTresorerie(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
         $this->transitionnerSimple($courrier, 'traite', $auteur, 'traite_tresorerie', $commentaire, $this->auteurDeLaDerniereAction($courrier, 'signe_dg_tresorerie'));
     }
 
-    // Statut "En attente d'information" du spec Module 4 — ex. en attente
-    // d'une pièce complémentaire de l'expéditeur. Motif obligatoire (traçabilité).
+    // Met en attente d'information, avec un motif obligatoire.
     public function mettreEnAttente(Courrier $courrier, User $auteur, string $motif): void
     {
         $this->transitionnerSimple($courrier, 'en_attente_information', $auteur, 'mise_en_attente', $motif, $this->autrePartie($courrier, $auteur));
@@ -584,19 +489,24 @@ class WorkflowService
         $this->transitionnerSimple($courrier, 'en_traitement', $auteur, 'reprise', null, $this->autrePartie($courrier, $auteur));
     }
 
-    // Module 7 (2026-10-30, « courrier en traitement qui part vers le retard
-    // doit faire des relances… on doit pouvoir les relancer manuellement
-    // aussi ») — relance MANUELLE de la personne affectée, en plus des
-    // relances automatiques de SendMailAlertJob. Pas une transition : le
-    // statut ne change pas, seule une trace (Règle n°5) et une notification
-    // en file d'attente (Règle n°1) sont créées.
+    // Désigne la personne visée par une relance : la personne affectée, ou le responsable tant que le courrier est à affecter ou en validation.
+    public function destinataireRelance(Courrier $courrier): ?User
+    {
+        return match ($courrier->statut) {
+            'affecte', 'en_traitement', 'en_attente_information' => $courrier->affectationCourante?->collaborateur,
+            'enregistre', 'en_validation' => $courrier->service?->responsable,
+            default => null,
+        };
+    }
+
+    // Relance à la main la personne affectée, en plus des relances automatiques, sans changer le statut.
     public function relancer(Courrier $courrier, User $auteur, ?string $message = null): User
     {
         $courrier->refresh();
-        $affecte = $courrier->affectationCourante?->collaborateur;
+        $affecte = $this->destinataireRelance($courrier);
 
-        if (! in_array($courrier->statut, self::STATUTS_RELANCE, true) || $affecte === null) {
-            throw new RuntimeException("Relance impossible : courrier {$courrier->numero_reference} au statut « {$courrier->statut} » ou sans personne affectée.");
+        if ($affecte === null) {
+            throw new RuntimeException("Relance impossible : courrier {$courrier->numero_reference} au statut « {$courrier->statut} » ou sans personne à relancer.");
         }
 
         CourrierHistorique::create([
@@ -604,7 +514,7 @@ class WorkflowService
             'auteur_id' => $auteur->id,
             'action' => 'relance',
             'commentaire' => $message !== null && $message !== ''
-                ? "Relance envoyée à {$affecte->name} — {$message}"
+                ? "Relance envoyée à {$affecte->name} - {$message}"
                 : "Relance envoyée à {$affecte->name}",
         ]);
 
@@ -613,16 +523,13 @@ class WorkflowService
         return $affecte;
     }
 
-    // Statut "Rejeté" du spec Module 4 — dérogation explicite tracée (motif
-    // obligatoire) plutôt qu'un simple abandon silencieux.
+    // Rejette le courrier avec un motif obligatoire, pour que l'abandon soit tracé.
     public function rejeter(Courrier $courrier, User $auteur, string $motif): void
     {
         $this->transitionnerSimple($courrier, 'rejete', $auteur, 'rejet', $motif, $courrier->affectationCourante?->collaborateur);
     }
 
-    // Le signataire (DG) d'une étape antérieure (envoye_signature_dg/
-    // signe_dg_tresorerie) — reconstitué depuis l'historique (append-only,
-    // Règle n°5), jamais un champ dédié supplémentaire sur `courriers`.
+    // Retrouve le signataire DG d'une étape antérieure dans l'historique.
     private function auteurDeLaDerniereAction(Courrier $courrier, string $action): ?User
     {
         return CourrierHistorique::where('courrier_id', $courrier->id)
@@ -632,10 +539,7 @@ class WorkflowService
             ?->auteur;
     }
 
-    // "L'autre partie" du binôme responsable/collaborateur pour une action
-    // que l'un OU l'autre peut déclencher (mettreEnAttente()/reprendre(),
-    // CourrierPolicy::mettreEnAttente()/reprendre() acceptent traiter() OU
-    // valider()) — jamais l'auteur notifié de sa propre action.
+    // Donne l'autre personne du binôme responsable et collaborateur, sans jamais notifier l'auteur de l'action.
     private function autrePartie(Courrier $courrier, User $auteur): Collection
     {
         return collect([$courrier->service?->responsable, $courrier->affectationCourante?->collaborateur])
@@ -645,12 +549,7 @@ class WorkflowService
             ->values();
     }
 
-    // Module 5 (2026-09-24, voir DECISIONS.md "Chronomètre de traitement") —
-    // le responsable fixe le délai de traitement : le chronomètre part (ou
-    // repart) MAINTENANT pour $minutes. La date limite SLA (date_limite, via
-    // echeance) suit la fin du chronomètre, pour que listes, alertes et
-    // tableau de bord restent cohérents. Tracé dans l'historique (Règle n°5),
-    // motif conservé en cas de modification.
+    // Fixe le délai de traitement : le chronomètre repart maintenant et la date limite suit sa fin.
     public function fixerDelai(Courrier $courrier, int $minutes, User $auteur, ?string $motif = null): void
     {
         if (! in_array($courrier->statut, self::statutsActifs(), true)) {
@@ -671,7 +570,7 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => $modification ? 'delai_modifie' : 'delai_fixe',
-                'commentaire' => trim(self::libelleDuree($minutes).' — échéance le '.$fin->format('d/m/Y H:i').($motif ? " — motif : {$motif}" : '')),
+                'commentaire' => trim(self::libelleDuree($minutes).' - échéance le '.$fin->format('d/m/Y H:i').($motif ? " - motif : {$motif}" : '')),
             ]);
         });
     }
@@ -683,14 +582,7 @@ class WorkflowService
             : trans_choice(':n heure|:n heures', intdiv($minutes, 60), ['n' => intdiv($minutes, 60)]);
     }
 
-    // Module 1/9 (2026-09-24, voir DECISIONS.md "Courrier confidentiel : accès
-    // et clôture par le destinataire") — le destinataire d'un pli
-    // confidentiel le marque comme remis : 'enregistre' → 'traite', puis
-    // archivage automatique comme tout courrier traité. Volontairement HORS
-    // de TRANSITIONS : y ajouter 'enregistre' → 'traite' permettrait à
-    // valider() de sauter tout le circuit d'un courrier normal ("un courrier
-    // ne peut pas sauter une étape obligatoire") — vérifié ici, pour ce seul
-    // type de courrier.
+    // Permet au destinataire d'un pli confidentiel de le marquer remis et de le clôturer, hors des transitions normales.
     public function cloturerConfidentiel(Courrier $courrier, User $auteur): void
     {
         if (! $courrier->confidentiel_direct || $courrier->statut !== 'enregistre') {
@@ -711,18 +603,13 @@ class WorkflowService
         $this->diffuserChangementStatut($courrier->id, 'traite');
     }
 
-    // $destinataires : Règle n°1 étendue (2026-10-09, audit "list me all")
-    // — la notification de qui est concerné par CETTE transition précise,
-    // résolue par chaque méthode publique ci-dessus (qui connaît le bon
-    // destinataire), jamais devinée ici. null = personne à notifier
-    // (ex. demarrerTraitement(), action purement auto-concernante).
+    // Reçoit les personnes à notifier pour cette transition, ou rien s'il n'y a personne.
     private function transitionnerSimple(Courrier $courrier, string $statutSuivant, User $auteur, string $action, ?string $commentaire = null, User|Collection|null $destinataires = null): void
     {
         $this->verifierTransition($courrier, $statutSuivant);
 
         DB::transaction(function () use ($courrier, $statutSuivant, $auteur, $action, $commentaire) {
-            // Chronomètre figé à la clôture (2026-09-24) : le temps réellement
-            // passé reste affiché ensuite, même une fois le courrier archivé.
+            // Fige le chronomètre à la clôture, pour garder le temps réellement passé.
             $courrier->update(array_merge(
                 ['statut' => $statutSuivant],
                 in_array($statutSuivant, ['traite', 'rejete'], true) ? ['chrono_arrete_le' => now()] : [],
@@ -740,26 +627,89 @@ class WorkflowService
         $this->notifier($destinataires, $courrier, $action, $auteur, $commentaire);
     }
 
-    // Jamais un utilisateur notifié de sa PROPRE action (ex. le responsable
-    // qui vient de mettre lui-même le courrier en attente) — filtré ici une
-    // seule fois plutôt que dans chaque appelant. $auteur (2026-10-12,
-    // demande explicite — "make each notification show who send it") :
-    // qui a réellement déclenché l'action, stocké dans l'enveloppe de la
-    // notification pour affichage sur la page Notifications — jamais
-    // utilisé pour une logique métier ici, uniquement transmis.
+    // Ne notifie jamais l'auteur de sa propre action, et garde le suiveur d'un service de suivi informé.
+    private function memoriserSuivi(Courrier $courrier, Service $nouveauService, ?User $suiveur = null): void
+    {
+        $origine = $courrier->service;
+
+        if ($origine !== null && $origine->suivi_transmissions && $origine->id !== $nouveauService->id) {
+            CourrierSuivi::updateOrCreate(
+                ['courrier_id' => $courrier->id, 'service_id' => $origine->id],
+                $suiveur ? ['user_id' => $suiveur->id] : [],
+            );
+        }
+    }
+
+    // Oriente le courrier vers le service concerné, où il arrive à affecter, la personne qui l'a orienté en restant le suiveur.
+    public function orienterVersService(Courrier $courrier, Service $cible, User $auteur): void
+    {
+        if (! in_array($courrier->statut, ['affecte', 'en_traitement'], true)) {
+            throw new RuntimeException("Orientation impossible depuis le statut « {$courrier->statut} ».");
+        }
+
+        if ($cible->id === $courrier->service_id || ! $cible->actif || $cible->responsable_id === null) {
+            throw new RuntimeException("Orientation impossible vers le service « {$cible->nom} ».");
+        }
+
+        $origine = $courrier->service?->nom;
+
+        DB::transaction(function () use ($courrier, $cible, $auteur, $origine) {
+            $this->memoriserSuivi($courrier, $cible, $auteur);
+
+            $courrier->update(['statut' => 'enregistre', 'service_id' => $cible->id]);
+
+            CourrierHistorique::create([
+                'courrier_id' => $courrier->id,
+                'auteur_id' => $auteur->id,
+                'action' => 'transmission',
+                'commentaire' => trim("Orienté par {$auteur->name}".($origine ? " ({$origine})" : '')." vers le service {$cible->nom}"),
+            ]);
+        });
+
+        $this->diffuserChangementStatut($courrier->id, 'enregistre');
+
+        $courrierFrais = $courrier->fresh(['service', 'piecesJointes']);
+        $this->deplacerFichiersVersService($courrierFrais);
+        $this->notifier($cible->responsable, $courrierFrais, 'transmission', $auteur);
+    }
+
+    // Prévient aussi les services de suivi à chaque étape.
+    private function notifierSuivi(Courrier $courrier, string $action, ?User $auteur, Collection $dejaPrevenus): void
+    {
+        if ($action === 'suivi') {
+            return;
+        }
+
+        $suiveurs = User::whereIn('id', $courrier->idsResponsablesSuivi())->get()
+            ->reject(fn (User $u) => $auteur?->id === $u->id || $dejaPrevenus->contains('id', $u->id));
+
+        if ($suiveurs->isEmpty()) {
+            return;
+        }
+
+        try {
+            $etape = (new CourrierHistorique(['action' => $action]))->libelle();
+            Notification::send($suiveurs, new CourrierNotification($courrier, 'suivi', $etape, $auteur));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     private function notifier(User|Collection|null $destinataires, Courrier $courrier, string $action, ?User $auteur = null, ?string $commentaire = null): void
     {
+        $this->notifierSuivi($courrier, $action, $auteur, match (true) {
+            $destinataires === null => collect(),
+            $destinataires instanceof User => collect([$destinataires]),
+            default => $destinataires,
+        });
+
         $destinataires = match (true) {
             $destinataires === null => collect(),
             $destinataires instanceof User => collect([$destinataires]),
             default => $destinataires,
         };
 
-        // 2026-10-30 (« if it is the responsible doing the traitement some of
-        // the workflow process should not send notif ») — le filtre promis
-        // ci-dessus n'était pas réellement appliqué : le responsable qui
-        // traite lui-même recevait « Un courrier vous a été affecté », puis
-        // « soumis pour validation » et « validé » sur ses propres actions.
+        // Ne notifie pas le responsable qui traite lui-même le courrier de ses propres actions.
         $destinataires = $destinataires
             ->filter()
             ->reject(fn (User $user) => $auteur !== null && $user->id === $auteur->id)
@@ -777,44 +727,19 @@ class WorkflowService
         }
     }
 
-    // Utilisé pour les 2 étapes du circuit Signature DG/Trésorerie sans
-    // destinataire nominatif unique en base (contrairement à
-    // transfererAuService(), qui vise le responsable du service) — tout utilisateur ayant le
-    // privilège concerné est prévenu, même principe que
-    // OrganisationIndex pour "qui peut agir ici".
+    // Prévient tout utilisateur qui a le privilège concerné, pour les étapes sans destinataire unique.
     private function utilisateursAvecPrivilege(string $cle): Collection
     {
         return User::query()->get()->filter(fn (User $u) => $u->hasPrivilege($cle))->values();
     }
 
-    // Diffusion "au mieux" (best-effort) du changement de statut — jamais
-    // laisser un souci de canal temps réel (Reverb non joignable, coupure
-    // réseau...) faire échouer la transition elle-même, qui est déjà commitée
-    // en base à ce stade. Constaté le 2026-09-18 : `CourrierStatutChange`
-    // est `ShouldBroadcastNow` (diffusion synchrone) et
-    // `Illuminate\Broadcasting\BroadcastException` étend `RuntimeException`
-    // — sans ce garde-fou, une simple coupure du serveur Reverb en local
-    // remontait jusqu'à `ShowCourrier::executer()` et était affichée à
-    // l'utilisateur comme "la fiche a changé entre-temps", alors que
-    // l'action avait en réalité parfaitement réussi. Même principe que
-    // `deplacerFichier()` ci-dessus pour les échecs de déplacement S3.
-    // Module 9 — clôture automatique "Traité" → "Archivé" ("un courrier
-    // clôturé est automatiquement transféré vers l'archivage"). Aucun
-    // auteur humain : convention "système" déjà utilisée par
-    // ProcessDocumentOcr (auteur_id: null). Appelée UNIQUEMENT par
-    // ArchiverCourriersTraitesJob — jamais par un contrôleur/composant. Pas
-    // d'autorisation ici : ce n'est pas CourrierPolicy::archive() (réservée
-    // à un futur archivage manuel), et l'appelant est le système lui-même,
-    // pas un utilisateur agissant (même principe déjà en place partout
-    // ailleurs dans ce service : l'autorisation est la responsabilité de
-    // l'appelant, WorkflowService reste la couche transition/historique).
+    // Archive automatiquement un courrier traité, sans auteur humain ni autorisation, depuis la tâche d'archivage.
     public function archiverAutomatiquement(Courrier $courrier): void
     {
         $this->verifierTransition($courrier, 'archive');
 
         DB::transaction(function () use ($courrier) {
-            // 2026-10-30 (conformité de l'archivage) — date d'archivage et
-            // échéance de conservation (ConservationService).
+            // Note la date d'archivage et l'échéance de conservation.
             $courrier->update(['statut' => 'archive', 'archive_le' => now()]);
             app(ConservationService::class)->appliquer($courrier);
 
@@ -828,23 +753,13 @@ class WorkflowService
 
         $this->diffuserChangementStatut($courrier->id, 'archive');
 
-        // 2026-10-30 — copie d'archive PDF/A, en file d'attente (Règle n°1).
+        // Lance la copie d'archive PDF/A en arrière-plan.
         if (config('services.archivage.pdfa_auto')) {
             ConvertirPdfaJob::dispatch($courrier->id)->afterCommit();
         }
     }
 
-    // Module 9 — "Décharge" (specifications-modules-GEC.md point 5) : émise
-    // quand quelqu'un emprunte l'original physique d'un courrier archivé.
-    // Ne change PAS le statut du courrier (reste "archive" tout du long) —
-    // ce n'est pas une transition de circuit, juste un reçu de garde
-    // physique superposé. Un seul emprunt actif à la fois par courrier
-    // (verrou applicatif ici, en plus de dechargeActive() côté lecture) :
-    // on ne peut pas prêter le même original à deux personnes en même temps.
-    // Requête fraîche (jamais $courrier->dechargeActive, la relation EN
-    // MÉMOIRE peut avoir été chargée/mise en cache à "null" par un appelant
-    // AVANT la création de cette décharge — constaté en test, deux appels
-    // successifs sur la même instance $courrier réutilisaient le cache).
+    // Émet une décharge quand quelqu'un emprunte l'original d'un courrier archivé, sans changer son statut ni prêter deux fois le même original.
     public function emettreDecharge(Courrier $courrier, User $emprunteur, User $emisPar, ?string $motif = null): Decharge
     {
         if ($courrier->statut !== 'archive') {
@@ -865,15 +780,12 @@ class WorkflowService
                 'emprunte_le' => now(),
             ]);
 
-            // Règle métier Module 9 : "Toute décharge émise doit être
-            // tracée dans l'historique du courrier concerné". `created()`
-            // (voir Decharge::booted()) a déjà rempli numero_reference sur
-            // CETTE instance au moment où Decharge::create() revient ici.
+            // Trace la décharge émise dans l'historique du courrier.
             CourrierHistorique::create([
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $emisPar->id,
                 'action' => 'decharge_emise',
-                'commentaire' => "Décharge {$decharge->numero_reference} émise — original emprunté par {$emprunteur->name}.",
+                'commentaire' => "Décharge {$decharge->numero_reference} émise - original emprunté par {$emprunteur->name}.",
             ]);
 
             return $decharge;
@@ -897,13 +809,14 @@ class WorkflowService
                 'courrier_id' => $decharge->courrier_id,
                 'auteur_id' => $auteur->id,
                 'action' => 'decharge_rendue',
-                'commentaire' => "Décharge {$decharge->numero_reference} — original rendu.",
+                'commentaire' => "Décharge {$decharge->numero_reference} - original rendu.",
             ]);
         });
 
         $this->notifier($decharge->emisPar, $decharge->courrier, 'decharge_rendue', $auteur);
     }
 
+    // Diffuse le changement de statut au mieux, pour qu'une coupure du temps réel ne fasse pas échouer la transition déjà enregistrée.
     private function diffuserChangementStatut(int $courrierId, string $statut): void
     {
         try {
@@ -913,9 +826,7 @@ class WorkflowService
         }
     }
 
-    // "Un courrier ne peut pas sauter une étape obligatoire" (Règle métier
-    // Module 4) : vérifié ici indépendamment de ce que la vue affiche — un ID
-    // de courrier/statut ne doit jamais être fait confiance côté client (Règle n°6).
+    // Refuse un statut qui saute une étape obligatoire, sans faire confiance à la vue.
     private function verifierTransition(Courrier $courrier, string $statutSuivant): void
     {
         $autorises = self::TRANSITIONS[$courrier->statut] ?? [];

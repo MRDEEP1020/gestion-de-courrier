@@ -7,9 +7,7 @@ use App\Services\SauvegardeLocale;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 
-// 2026-11-11 — met à jour tout de suite la copie de secours sur le PC (sans
-// attendre le passage de chaque heure), par exemple juste après l'avoir
-// configurée.
+// Met à jour tout de suite la copie de secours sur le PC, sans attendre l'heure suivante.
 class SauvegardeLocaleCommand extends Command
 {
     protected $signature = 'gec:sauvegarde-locale';

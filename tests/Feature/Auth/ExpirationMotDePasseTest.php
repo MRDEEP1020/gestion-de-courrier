@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\Password;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-11-11 (« je veux que les mots de passe d'utilisateur expirent et ils
-// devront le renouveler ») — App\Http\Middleware\ExigerMotDePasseAJour,
+// — App\Http\Middleware\ExigerMotDePasseAJour,
 // App\Http\Controllers\RenouvelerMotDePasseController (formulaire classique).
 class ExpirationMotDePasseTest extends TestCase
 {
@@ -34,23 +33,39 @@ class ExpirationMotDePasseTest extends TestCase
         Parametre::invaliderCache();
     }
 
-    public function test_un_mot_de_passe_jamais_choisi_doit_etre_remplace_avant_toute_page(): void
+    // Correction du 2026-11-11 (« le renouvellement doit apparaître après 90
+    // jours ») : un compte jamais renouvelé n'est PAS bloqué à sa première
+    // connexion ; le délai se compte depuis la création du compte.
+    public function test_un_compte_jamais_renouvele_nest_pas_bloque_avant_la_fin_du_delai(): void
     {
+        $this->expirationJours(90);
         $this->actingAs($this->utilisateur(null));
+
+        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('mot-de-passe.renouveler'))->assertRedirect(route('dashboard'));
+    }
+
+    public function test_un_compte_jamais_renouvele_est_bloque_apres_90_jours_depuis_sa_creation(): void
+    {
+        $this->expirationJours(90);
+        $user = $this->utilisateur(null);
+        $user->forceFill(['created_at' => now()->subDays(100)])->save();
+        $this->actingAs($user);
 
         $this->get(route('dashboard'))->assertRedirect(route('mot-de-passe.renouveler'));
         $this->get(route('profile.edit'))->assertRedirect(route('mot-de-passe.renouveler'));
-        $this->get(route('mot-de-passe.renouveler'))->assertOk()->assertSee('Choisissez votre mot de passe');
+        $this->get(route('mot-de-passe.renouveler'))->assertOk()->assertSee('Votre mot de passe a expiré');
         $this->post(route('logout'))->assertRedirect();
     }
 
-    // Bug réel du 2026-11-11 : le bouton « Enregistrer » de la page de
+    // Bug réel du le bouton « Enregistrer » de la page de
     // renouvellement est une requête Livewire (POST …/update) ; elle était
     // elle-même redirigée vers la page de renouvellement, en boucle. Les tests
     // précédents appelaient le composant directement, sans passer par le middleware.
     public function test_lenvoi_du_formulaire_de_renouvellement_nest_pas_redirige(): void
     {
-        $this->actingAs($this->utilisateur(null));
+        $this->expirationJours(90);
+        $this->actingAs($this->utilisateur(100));
 
         $reponse = $this->withHeaders(['X-Livewire' => 'true'])
             ->postJson(route('default-livewire.update'), ['components' => []]);

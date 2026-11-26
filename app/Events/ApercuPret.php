@@ -8,10 +8,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-// Module 9 — pages de l'aperçu sécurisé prêtes (2026-11-09) : la
-// visionneuse en attente se recharge d'elle-même (pas d'interrogation
-// répétée, CONVENTIONS.md Règle n°2). Canal du courrier (droits = consultation
-// du courrier, routes/channels.php), ou celui de l'auteur d'un brouillon.
+// Prévient la visionneuse que les pages de l'aperçu sécurisé sont prêtes.
 class ApercuPret implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;

@@ -49,7 +49,7 @@ class ScanPremierTest extends TestCase
         Queue::assertPushedOn('replication', ReplicateFichierJob::class, fn (ReplicateFichierJob $job) => $job->chemin === $brouillon->fichier_path);
     }
 
-    // 2026-09-22 — un scan manuel (ce test) doit être tracé comme tel, pour
+    // un scan manuel (ce test) doit être tracé comme tel, pour
     // ne JAMAIS apparaître dans le tableau admin "Documents importés depuis
     // le dossier surveillé" (voir importsDossierSurveille() ci-dessous).
     public function test_un_scan_manuel_est_trace_avec_la_source_manuel(): void
@@ -72,7 +72,7 @@ class ScanPremierTest extends TestCase
 
         // Seuls Agent et Administrateur peuvent créer un courrier
         // (CourrierPolicy::create) — un scan-first en est le point d'entrée.
-        // 2026-09-23 : refusé dès le chargement de la page (mount), plus
+        // refusé dès le chargement de la page (mount), plus
         // seulement à l'upload — le composant n'est donc jamais instancié.
         $this->actingAs($this->utilisateurAvecProfil('Collaborateur'));
 
@@ -82,7 +82,7 @@ class ScanPremierTest extends TestCase
         $this->assertDatabaseCount('courrier_brouillons', 0);
     }
 
-    // 2026-09-23 — le lien de la sidebar n'est plus affiché à qui ne peut
+    // le lien de la sidebar n'est plus affiché à qui ne peut
     // pas ouvrir la page (auparavant visible pour tous les profils).
     public function test_le_lien_numerisation_nest_affiche_quaux_profils_autorises(): void
     {
@@ -107,12 +107,11 @@ class ScanPremierTest extends TestCase
         $this->assertDatabaseCount('courrier_brouillons', 0);
     }
 
-    // Module 1/2 — dossier surveillé (2026-09-09, voir DECISIONS.md "Import
-    // automatique depuis un dossier surveillé") : point d'entrée alternatif
-    // à numeriser() ci-dessus, piloté par resources/js/scan-watcher.js via
-    // $wire.upload()+$wire.numeriserAutomatique() plutôt qu'un vrai
-    // <input type="file">. Mêmes contrôles serveur (authorize/validate),
-    // seule la redirection change.
+    // Module 1/2 — dossier surveillé : point d'entrée alternatif à numeriser()
+    // ci-dessus, piloté par resources/js/scan-watcher.js via
+    // $wire.upload()+$wire.numeriserAutomatique() plutôt qu'un vrai <input
+    // type="file">. Mêmes contrôles serveur (authorize/validate), seule la
+    // redirection change.
 
     public function test_un_agent_peut_scanner_automatiquement_sans_redirection(): void
     {
@@ -160,7 +159,7 @@ class ScanPremierTest extends TestCase
 
         $this->actingAs($this->utilisateurAvecProfil('Collaborateur'));
 
-        // Refusé dès mount() (2026-09-23), voir test ci-dessus.
+        // Refusé dès mount(), voir test ci-dessus.
         Livewire::test(ScanPremier::class)->assertForbidden();
 
         $this->assertDatabaseCount('courrier_brouillons', 0);
@@ -180,7 +179,7 @@ class ScanPremierTest extends TestCase
         $this->assertDatabaseCount('courrier_brouillons', 0);
     }
 
-    // 2026-09-22 — un import automatique (dossier surveillé) doit être tracé
+    // un import automatique (dossier surveillé) doit être tracé
     // avec la source dédiée pour apparaître dans le tableau admin.
     public function test_un_scan_automatique_est_trace_avec_la_source_dossier_surveille(): void
     {
@@ -197,7 +196,7 @@ class ScanPremierTest extends TestCase
     }
 
     // ===== Table admin "Documents importés depuis le dossier surveillé" =====
-    // (2026-09-22, demande explicite de l'utilisateur : table persistante,
+    // (demande explicite de l'utilisateur : table persistante,
     // visible même après rechargement/depuis un autre poste — distincte du
     // journal Alpine éphémère et de RegistrationForm::brouillonsEnAttente(),
     // qui liste TOUS les brouillons en attente quelle que soit leur origine.)
@@ -246,7 +245,7 @@ class ScanPremierTest extends TestCase
         $this->assertCount(1, $resultats);
     }
 
-    // 2026-10-08 — revu suite à un retour utilisateur réel : cette liste
+    // revu suite à un retour utilisateur réel : cette liste
     // est déjà entièrement restreinte à source=dossier_surveille (voir
     // ScanPremier::importsDossierSurveille()), une ressource du POSTE
     // partagé plutôt que personnelle à qui était connecté au moment précis
@@ -283,7 +282,7 @@ class ScanPremierTest extends TestCase
         $this->assertTrue($resultats->contains('id', $pasLeMien->id));
     }
 
-    // Carte de recherche ajoutée au-dessus du tableau (2026-09-22, "it
+    // Carte de recherche ajoutée au-dessus du tableau ("it
     // should look like userlist") — même gabarit que UserList::recherche.
     public function test_la_recherche_filtre_par_nom_de_fichier(): void
     {

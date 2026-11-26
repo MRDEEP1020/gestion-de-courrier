@@ -4,6 +4,7 @@ namespace App\Livewire\Settings;
 
 use App\Models\Parametre;
 use App\Models\User;
+use App\Notifications\PushTestNotification;
 use App\Services\NotificationPreferenceService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -13,21 +14,14 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-// 2026-11-10 — page refaite : un interrupteur par catégorie et canal montre
-// le réglage réellement appliqué (au lieu de trois choix « Par défaut /
-// Activé / Désactivé ») et s'enregistre aussitôt, comme la page Apparence.
-// Seuls les écarts avec l'administrateur sont stockés, pour qu'un réglage
-// laissé tel quel suive ses changements futurs (DECISIONS.md, 2026-11-10).
+// Affiche un interrupteur par catégorie et par canal, enregistré aussitôt, en ne gardant que les écarts avec l'administrateur.
 #[Title('Notification preferences')]
 class NotificationPreferences extends Component
 {
     /** Réglage appliqué : [categorie => ['email' => bool, 'application' => bool]]. */
     public array $preferences = [];
 
-    // 2026-11-11 (« set it them self like in the clock phone ») — intervalle
-    // personnel des rappels « en retard », en heures ; null = celui de
-    // l'administrateur. Verrouillé : ne change que par definirRelance(),
-    // qui vérifie les bornes.
+    // Intervalle personnel des rappels de retard en heures, ou celui de l'administrateur quand il est vide.
     #[Locked]
     public ?int $relanceHeures = null;
 
@@ -36,9 +30,27 @@ class NotificationPreferences extends Component
         $this->charger();
     }
 
-    // 2026-11-10 (« only the admin can see and modify it ») — les
-    // interrupteurs E-mail / Application ne sont ni affichés ni acceptés sans
-    // le privilège ; « Rappels de courrier en retard » reste à tous.
+    // Envoie tout de suite une notification push d'essai à tous les appareils activés de la personne.
+    public function envoyerPushTest(): void
+    {
+        $user = Auth::user();
+
+        if (! $user->pushSubscriptions()->exists()) {
+            Flux::toast(variant: 'warning', text: __('Autorisez d\'abord les notifications sur cet appareil.'));
+
+            return;
+        }
+
+        try {
+            $user->notifyNow(new PushTestNotification);
+            Flux::toast(variant: 'success', text: __('Notification d\'essai envoyée : elle doit apparaître dans quelques secondes.'));
+        } catch (\Throwable $e) {
+            report($e);
+            Flux::toast(variant: 'danger', text: __('Envoi impossible : :m', ['m' => $e->getMessage()]));
+        }
+    }
+
+    // Réserve les interrupteurs e-mail et application au privilège dédié, les rappels de retard restant ouverts à tous.
     #[Computed]
     public function peutChoisirCanaux(): bool
     {
@@ -52,9 +64,7 @@ class NotificationPreferences extends Component
         $this->enregistrer();
     }
 
-    // Minuteur à deux roues (jours 0-10, heures 0-23), de 1 h à 10 jours.
-    // Égal au réglage de l'administrateur = rien de personnel n'est gardé,
-    // pour suivre ses changements futurs (comme les interrupteurs).
+    // Minuteur de 1 heure à 10 jours, et rien de personnel n'est gardé s'il égale le réglage de l'administrateur.
     public function definirRelance(int $jours, int $heures): void
     {
         $total = $jours * 24 + $heures;
@@ -68,7 +78,7 @@ class NotificationPreferences extends Component
         $this->enregistrer();
         $this->signalerRelance();
 
-        // 2026-11-11 (« inside a modal ») — le minuteur vit dans une modale.
+        // Le minuteur vit dans une fenêtre.
         Flux::modal('minuteur-relance')->close();
     }
 
@@ -84,9 +94,7 @@ class NotificationPreferences extends Component
     {
         $preferences = [];
 
-        // Construit depuis les catégories connues : une clé ajoutée côté
-        // navigateur n'est jamais enregistrée. Sans le privilège, aucun canal
-        // n'est enregistré (ceux d'avant, déjà ignorés, partent avec).
+        // Ne retient que les catégories connues, et aucun canal sans le privilège.
         if ($this->peutChoisirCanaux) {
             $regles = [];
 
@@ -108,7 +116,7 @@ class NotificationPreferences extends Component
             }
         }
 
-        // L'ancienne clé en jours (avant le 2026-11-11) n'est plus écrite.
+        // N'écrit plus l'ancienne clé en jours.
         $preferences['sla_relance_heures'] = $this->relanceHeures;
 
         $personnalise = collect($preferences)->flatten()->contains(fn ($valeur) => $valeur !== null);
@@ -162,7 +170,7 @@ class NotificationPreferences extends Component
         return $this->relanceHeures ?? $this->relanceHeuresParDefaut();
     }
 
-    // « 2 jours 6 heures », « 1 jour », « 6 heures ».
+    // Formate la durée, par exemple « 2 jours 6 heures ».
     public static function libelleIntervalle(int $heures): string
     {
         $jours = intdiv($heures, 24);
@@ -187,8 +195,7 @@ class NotificationPreferences extends Component
         $this->relanceHeures = $user->relanceSlaPersonnelleHeures();
     }
 
-    // Les roues (wire:ignore) ne sont pas re-rendues : l'intervalle appliqué
-    // leur est envoyé, elles en repartent à la prochaine ouverture.
+    // Envoie l'intervalle appliqué aux roues, qui ne se rafraîchissent pas toutes seules.
     private function signalerRelance(): void
     {
         $heures = $this->relanceAppliquee();

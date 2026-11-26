@@ -7,13 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-// Page "Utilisateurs & Accès" (2026-09-21, maquette fournie par
-// l'utilisateur) — photo de profil optionnelle. Même schéma que
-// PieceJointeService (Règle n°4 : disque S3-compatible uniquement, nom
-// prévisible + identifiant unique), sans la traçabilité CourrierHistorique
-// ni la copie de secours asynchrone (ReplicateFichierJob) : cette dernière
-// existe pour la conformité réglementaire des courriers, pas pour une simple
-// photo de profil remplaçable.
+// Gère la photo de profil facultative, stockée sur le disque cloud sans historique ni copie de secours.
 class AvatarService
 {
     public function televerser(User $user, UploadedFile $fichier): string
@@ -34,8 +28,7 @@ class AvatarService
         return $chemin;
     }
 
-    // 2026-10-26 — « Retirer la photo » depuis « Mon profil » : retour aux
-    // initiales, fichier supprimé du stockage.
+    // Retire la photo et supprime son fichier, l'utilisateur retrouvant ses initiales.
     public function supprimer(User $user): void
     {
         $ancienChemin = $user->photo_path;

@@ -155,8 +155,8 @@ class ProfilListTest extends TestCase
         Livewire::test(ProfilList::class)->assertForbidden();
     }
 
-    // Règle n°6 — l'id du profil en édition est une propriété publique :
-    // chaque action revérifie le droit, même si la modale a été ouverte.
+    // L'id du profil en édition est une propriété publique : chaque action
+    // revérifie le droit, même si la modale a été ouverte.
     public function test_basculer_une_permission_sans_le_droit_est_refuse(): void
     {
         $gestionnaire = User::factory()->create(['profil_id' => null]);

@@ -1,28 +1,19 @@
 @php $courrier = $this->courrier; @endphp
 
-{{-- Nouvelle maquette "Détail du courrier" fournie par l'utilisateur
-     (2026-09-18, 3 captures) — remplace ENTIÈREMENT la mise en page à une
-     colonne précédente par un en-tête d'actions + deux colonnes (onglets à
-     gauche, panneau "Aperçu du courrier" TOUJOURS affiché à droite, jamais
-     masqué — même demande que pour "Tous les courriers", clarifiée sur
-     cette même page). AUCUNE logique de circuit (affecter/transférer/
-     valider/rejeter/mettre en attente...) n'est modifiée : chaque
-     formulaire existant est simplement déplacé sous l'onglet "Circuit de
-     traitement" tel quel, avec exactement les mêmes conditions PHP
-     qu'avant. Onglets "Réponses"/"Commentaires" de la maquette : AUCUN
-     modèle de réponse/commentaire distinct de l'historique n'existe à ce
-     jour — marqués "Bientôt" plutôt que fabriqués, même principe que les
-     entrées de sidebar dans le même cas. --}}
+{{-- Affiche la fiche d'un courrier : un en-tête d'actions, des onglets à gauche et un panneau d'aperçu à droite. --}}
 @assets
     @vite('resources/js/document-preview.js')
 @endassets
 
 <section class="w-full" x-data="{ onglet: @js($ongletInitial) }">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" wire:navigate>{{ __('Accueil') }}</flux:breadcrumbs.item> 
-        <flux:breadcrumbs.item :href="route('courriers.rechercher')" wire:navigate>{{ __('Courriers') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Détail du courrier') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    {{-- Accès limité (lien d'e-mail sans connexion) : pas de navigation vers le reste de GEC. --}}
+    @unless ($this->accesRestreint)
+        <flux:breadcrumbs>
+            <flux:breadcrumbs.item href="{{ route('dashboard') }}" wire:navigate>{{ __('Accueil') }}</flux:breadcrumbs.item>
+            <flux:breadcrumbs.item :href="route('courriers.rechercher')" wire:navigate>{{ __('Courriers') }}</flux:breadcrumbs.item>
+            <flux:breadcrumbs.item>{{ __('Détail du courrier') }}</flux:breadcrumbs.item>
+        </flux:breadcrumbs>
+    @endunless
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
@@ -31,13 +22,7 @@
             </div>
             <div>
                 <div class="flex flex-wrap items-center gap-2">
-                    {{-- Dossier de classement — affiché en préfixe du numéro,
-                         style chemin "Dossier/Référence", plutôt qu'en badge à
-                         part (2026-10-05, retour utilisateur sur capture :
-                         format "DOSSIER_NAME/COURIER_REFERENCE_NUMBER"
-                         directement dans le titre). Affiché UNIQUEMENT si
-                         classé — "Non classé" reste réservé au champ "Dossier"
-                         d'Informations générales plus bas. --}}
+                    {{-- Affiche le dossier de classement en préfixe du numéro, sous la forme « Dossier/Référence ». --}}
                     <flux:heading level="1" class="uppercase">
                         @if ($courrier->dossierClassement)
                             <span class="text-zinc-400 dark:text-zinc-500">{{ $courrier->dossierClassement->nom }}/</span>
@@ -45,52 +30,47 @@
                         {{ $courrier->numero_reference }}
                     </flux:heading>
                     <x-statut-badge :statut="$courrier->statut" />
-                    {{-- Chronomètre de traitement (SLA) — badge à côté du statut,
-                         même forme et mêmes couleurs de marque que lui
-                         (2026-09-24, "find a good place up there… consistent
-                         with the design"). --}}
+                    {{-- Affiche le chronomètre de traitement à côté du statut, avec les mêmes couleurs. --}}
                     <x-chronometre :courrier="$courrier" />
                 </div>
                 <flux:subheading>
-                    {{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('—') }}
-                    · {{ $courrier->service?->nom ?? __('— pas encore transféré —') }}
+                    {{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('-') }}
+                    · {{ $courrier->service?->nom ?? __('pas encore transféré') }}
                     · {{ $courrier->date_mouvement->format('d/m/Y') }}
                 </flux:subheading>
                 @if ($courrier->numero_tampon_detecte && $courrier->numero_tampon_detecte !== $courrier->numero_reference)
                     <flux:text class="mt-1 text-xs text-brand-warning">
-                        {{ __('Numéro détecté sur le tampon (indicatif — à vérifier)') }} : {{ $courrier->numero_tampon_detecte }}
+                        {{ __('Numéro détecté sur le tampon (indicatif - à vérifier)') }} : {{ $courrier->numero_tampon_detecte }}
                     </flux:text>
                 @endif
             </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <flux:button variant="outline" icon="arrow-left" :href="route('courriers.rechercher')" wire:navigate>
-                {{ __('Retour à la liste') }}
-            </flux:button>
+            @unless ($this->accesRestreint)
+                <flux:button variant="outline" icon="arrow-left" :href="route('courriers.rechercher')" wire:navigate>
+                    {{ __('Retour à la liste') }}
+                </flux:button>
+            @endunless
             @if ($this->peutModifier)
                 <flux:button variant="primary" icon="pencil-square" :href="route('courriers.modifier', $courrier->id)" wire:navigate>
                     {{ __('Modifier') }}
                 </flux:button>
             @endif
-            {{-- Actions du circuit de traitement de l'étape en cours (2026-10-29)
-                 — voir le partiel. « Traiter moi-même » est devenu le choix
-                 « Me l'affecter et commencer » de la modale « Affecter » ;
-                 « Télécharger » et « Imprimer » ne sont plus dans l'en-tête
-                 (« remove the telecharge and imprimer button from there ») :
-                 le téléchargement reste dans la barre du panneau « Aperçu du
-                 courrier », le bordereau s'imprime depuis l'onglet « Général ». --}}
+            {{-- Affiche les actions de l'étape en cours, définies dans le partiel. --}}
             @include('partials.circuit-actions')
         </div>
     </div>
 
-    {{-- Module 4 — demande explicite de l'utilisateur : le motif d'un renvoi
-         pour correction doit être visible tout de suite, pas seulement
-         retrouvable dans l'historique en bas de page. Se base sur la
-         dernière entrée d'historique (déjà triée par date décroissante,
-         voir Courrier::historiques()) : dès que le collaborateur resoumet
-         (soumettrePourValidation crée une nouvelle entrée plus récente), ce
-         bandeau disparaît de lui-même, sans état supplémentaire à gérer. --}}
+    {{-- Affiche tout de suite le motif d'un renvoi pour correction, d'après la dernière entrée de l'historique. --}}
+    {{-- Service de suivi, en lecture seule. --}}
+    @if (in_array(auth()->id(), $courrier->idsResponsablesSuivi(), true) && auth()->id() !== $courrier->service?->responsable_id)
+        <flux:callout variant="secondary" icon="eye" class="mt-4">
+            <flux:callout.heading>{{ __('Vous suivez ce courrier') }}</flux:callout.heading>
+            <flux:callout.text>{{ __('Il a été transmis par votre service à :service. Vous le consultez en lecture seule et êtes prévenu à chaque étape.', ['service' => $courrier->service?->nom ?? '-']) }}</flux:callout.text>
+        </flux:callout>
+    @endif
+
     @php $derniereEntreeHistorique = $courrier->historiques->first(); @endphp
     @if ($derniereEntreeHistorique?->action === 'validation_refusee')
         <flux:callout variant="warning" icon="arrow-uturn-left" class="mt-4">
@@ -102,18 +82,13 @@
         </flux:callout>
     @endif
 
-    {{-- 2026-10-29 — remontés de l'onglet « Circuit de traitement » avec les
-         boutons de l'en-tête : ce que la personne doit faire maintenant se
-         voit sans ouvrir d'onglet. Refus par un service : l'accueil doit
-         réorienter le courrier (motif). Transfert en attente : le
-         responsable du service destinataire doit l'accepter ou le refuser
-         (son contenu lui reste masqué jusque-là, CourrierPolicy::voirContenu()). --}}
+    {{-- Rappelle dans l'en-tête ce que la personne doit faire maintenant, sans ouvrir l'onglet. --}}
     @php $transfertEnTete = $courrier->dernierTransfert; @endphp
     @if ($courrier->statut === 'en_attente_de_transfert' && $transfertEnTete?->estRefuse())
         <flux:callout variant="warning" icon="arrow-uturn-left" class="mt-4">
             <flux:callout.heading>{{ __('Refusé par le service :service', ['service' => $transfertEnTete->service?->nom]) }}</flux:callout.heading>
             <flux:callout.text>
-                {{ $transfertEnTete->decidePar?->name }}, {{ $transfertEnTete->decide_le?->format('d/m/Y H:i') }} —
+                {{ $transfertEnTete->decidePar?->name }}, {{ $transfertEnTete->decide_le?->format('d/m/Y H:i') }} -
                 {{ __('Motif') }} : <strong>{{ $transfertEnTete->motif_refus }}</strong>
             </flux:callout.text>
         </flux:callout>
@@ -124,10 +99,7 @@
                 {{ __(':agent a transféré ce courrier à votre service le :date. Acceptez-le pour afficher son contenu et recevoir l\'original papier, ou refusez-le s\'il ne concerne pas votre service.', ['agent' => $transfertEnTete?->transferePar?->name ?? __('L\'accueil'), 'date' => $transfertEnTete?->created_at?->format('d/m/Y H:i')]) }}
             </flux:callout.text>
         </flux:callout>
-    {{-- 2026-10-29 (ordre remise → signature → affectation) — l'étape
-         suivante de la décharge, dite à chacun : l'accueil remet l'original,
-         le service signe sa réception, puis seulement le courrier s'affecte
-         (Courrier::dechargeTerminee()). --}}
+    {{-- Annonce à chacun l'étape suivante de la décharge : remise, signature, puis affectation. --}}
     @elseif ($courrier->statut === 'enregistre' && $transfertEnTete?->estAccepte() && ! $courrier->dechargeTerminee())
         @if ($this->peutMarquerOriginalRemis)
             <flux:callout icon="document-check" class="mt-4">
@@ -154,41 +126,22 @@
 
     <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div>
-            {{-- Onglets — purement visuels (x-show), comme le wizard
-                 d'enregistrement : aucun champ n'est retiré du DOM entre
-                 deux onglets. Style "tabs soulignés" (2026-09-18, demande
-                 explicite de l'utilisateur — "i want them as tab with a
-                 line underneath them when we switch to one not button") :
-                 plus de fond/bordure pilule par onglet, seule une ligne
-                 (border-b-2) sous l'onglet actif, sur une ligne de base
-                 commune à toute la barre. --}}
-            {{-- Retour utilisateur (2026-10-05, capture d'écran annotée : "I
-                 DON'T WANT THIHS IN RED") — la barre de défilement HORIZONTALE
-                 native du navigateur sur cette rangée d'onglets (visible
-                 quand elle dépasse la largeur disponible) ressortait en
-                 rouge, sans rapport avec la palette de marque. Même
-                 traitement déjà appliqué au panneau "Aperçu du courrier"
-                 (components/apercu/visionneuse.blade.php) : le défilement
-                 reste entièrement fonctionnel, seul son rendu visuel
-                 disparaît. --}}
+            {{-- Affiche les onglets de façon purement visuelle, sans retirer aucun champ de la page. --}}
+            {{-- Cache la barre de défilement horizontale native de la rangée d'onglets, qui ressortait en rouge. --}}
             <div class="overflow-x-auto border-b border-brand-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <nav class="flex min-w-max items-center gap-1">
                     <button type="button" x-on:click="onglet = 'general'" :class="onglet === 'general' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
                         <flux:icon.document-text class="size-4" />
                         {{ __('Général') }}
                     </button>
-                    {{-- Onglets "Pièces jointes" / "Historique" : privilèges de
-                         lecture dédiés (2026-09-23), contenu masqué aussi. --}}
+                    {{-- Affiche les onglets « Pièces jointes » et « Historique » selon leur privilège de lecture. --}}
                     @if ($this->droits['voirPiecesJointes'])
                         <button type="button" x-on:click="onglet = 'pieces-jointes'" :class="onglet === 'pieces-jointes' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
                             <flux:icon.paper-clip class="size-4" />
                             {{ __('Pièces jointes') }} ({{ $courrier->piecesJointes->count() }})
                         </button>
                     @endif
-                    {{-- 2026-10-29 (« rename the circuit de traitement since it now
-                         displays only the décharge ») — ex-« Circuit de traitement »,
-                         ses actions sont dans l'en-tête ; la clé 'circuit' reste
-                         (liens ?onglet=circuit existants). --}}
+                    {{-- Renomme l'onglet du circuit, qui n'affiche plus que la décharge, en gardant sa clé pour les liens existants. --}}
                     <button type="button" x-on:click="onglet = 'circuit'" :class="onglet === 'circuit' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
                         <flux:icon.document-check class="size-4" />
                         {{ __('Décharge') }}
@@ -199,35 +152,33 @@
                             {{ __('Historique') }}
                         </button>
                     @endif
-                    {{-- "Réponses"/"Commentaires" (maquette) : aucun modèle
-                         dédié — les commentaires vivent aujourd'hui DANS
-                         chaque entrée d'historique (voir onglet
-                         "Historique"), jamais comme fil de discussion
-                         séparé. Désactivés plutôt que fabriqués. --}}
+                    {{-- Désactive les onglets « Réponses » et « Commentaires » de la maquette quand rien ne les alimente. --}}
                     <flux:tooltip content="{{ __('Bientôt disponible') }}">
                         <button type="button" disabled class="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-brand-text-secondary opacity-50">
                             <flux:icon.chat-bubble-left-right class="size-4" />
                             {{ __('Réponses') }}
                         </button>
                     </flux:tooltip>
-                    <flux:tooltip content="{{ __('Bientôt disponible') }}">
-                        <button type="button" disabled class="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-brand-text-secondary opacity-50">
+                    {{-- Affiche l'onglet réel des commentaires. --}}
+                    @if ($this->peutCommenter)
+                        <button type="button" x-on:click="onglet = 'commentaires'" :class="onglet === 'commentaires' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
                             <flux:icon.chat-bubble-bottom-center-text class="size-4" />
                             {{ __('Commentaires') }}
+                            @if ($this->commentaires->isNotEmpty())
+                                <span class="rounded-full bg-brand-accent-pale px-1.5 text-xs text-brand-accent-medium">{{ $this->commentaires->count() }}</span>
+                            @endif
                         </button>
-                    </flux:tooltip>
+                    @endif
                 </nav>
             </div>
 
-            {{-- ONGLET GÉNÉRAL --}}
+            {{-- ===== Onglet général ===== --}}
             <div x-show="onglet === 'general'" x-cloak class="mt-4 space-y-6">
                 <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <div class="mb-4 flex flex-wrap items-center gap-2">
                         <flux:icon.information-circle class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Informations générales') }}</flux:heading>
-                        {{-- courriers.imprimer_bordereau (2026-09-23) — déplacé ici
-                             depuis l'en-tête le 2026-10-29 (« remove the telecharge
-                             and imprimer button from there »). --}}
+                        {{-- Place ici l'impression du bordereau, qui n'est plus dans l'en-tête. --}}
                         @can('imprimerBordereau', $courrier)
                             <flux:button size="sm" variant="outline" icon="printer" class="ml-auto" :href="route('courriers.bordereau', $courrier->id)" target="_blank">
                                 {{ __('Imprimer le bordereau') }}
@@ -235,21 +186,14 @@
                         @endcan
                     </div>
 
-                    {{-- Maquette "Détail du courrier" (2026-09-18, "use this
-                         design exactly") : résumé en 3 colonnes. "Service
-                         émetteur"/"Service destinataire" de la maquette ne
-                         sont PAS de nouveaux champs — le premier réutilise
-                         l'organisation expéditrice externe
-                         (expediteur_organisation), le second le service
-                         interne existant (service_id), déjà distincts en
-                         base. --}}
+                    {{-- Résume en trois colonnes les informations générales du courrier. --}}
                     <div class="grid gap-6 sm:grid-cols-3" x-data="{ copie: false }">
                         <div class="space-y-4">
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('N° Courrier') }}</flux:text>
                                 <div class="flex items-center gap-1.5">
                                     <flux:text class="font-bold">{{ $courrier->numero_reference }}</flux:text>
-                                    <button type="button" x-on:click="navigator.clipboard.writeText('{{ $courrier->numero_reference }}'); copie = true; setTimeout(() => copie = false, 1500)" :aria-label="__('Copier')" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+                                    <button type="button" x-on:click="navigator.clipboard.writeText('{{ $courrier->numero_reference }}'); copie = true; setTimeout(() => copie = false, 1500)" aria-label="{{ __('Copier') }}" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
                                         <flux:icon.clipboard x-show="!copie" class="size-3.5" />
                                         <flux:icon.check x-show="copie" x-cloak class="size-3.5 text-brand-success" />
                                     </button>
@@ -281,11 +225,7 @@
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Confidentialité') }}</flux:text>
-                                {{-- Niveau NUMÉRIQUE (2026-09-21, "numbers 1,2,3,4,5 etc,
-                                     not confidential or whatever", puis "THE LABEL SHOULD
-                                     BE NIVEAU 1 OR LEVEL 1") — plus de libellé
-                                     "Normale"/"Confidentiel"/"Très confidentiel", mais le
-                                     nombre reste préfixé de "Niveau", jamais nu. --}}
+                                {{-- Affiche le niveau de confidentialité comme un nombre préfixé de « Niveau ». --}}
                                 <flux:text class="font-bold">{{ __('Niveau :n', ['n' => $courrier->confidentialite]) }}</flux:text>
                             </div>
                         </div>
@@ -306,14 +246,12 @@
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Service émetteur') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('—') }}</flux:text>
+                                <flux:text class="font-bold">{{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('-') }}</flux:text>
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Service destinataire') }}</flux:text>
-                                {{-- service null-safe : un courrier entrant en attente de transfert
-                                     n'a pas encore de service (2026-09-15, voir DECISIONS.md,
-                                     synchronisation SRS-GEC.pdf). --}}
-                                <flux:text class="font-bold">{{ $courrier->service?->nom ?? __('— pas encore transféré —') }}</flux:text>
+                                {{-- Tolère l'absence de service, qu'un courrier entrant n'a pas avant son transfert. --}}
+                                <flux:text class="font-bold">{{ $courrier->service?->nom ?? __('pas encore transféré') }}</flux:text>
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Date de réception') }}</flux:text>
@@ -324,14 +262,14 @@
                         <div class="space-y-4">
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Expéditeur') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('—') }}</flux:text>
+                                <flux:text class="font-bold">{{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('-') }}</flux:text>
                                 @if ($courrier->expediteur_adresse)
                                     <flux:text class="text-xs text-zinc-500">{{ $courrier->expediteur_adresse }}</flux:text>
                                 @endif
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Destinataire') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->destinataire ?: '—' }}</flux:text>
+                                <flux:text class="font-bold">{{ $courrier->destinataire ?: '-' }}</flux:text>
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Mode de réception') }}</flux:text>
@@ -339,17 +277,9 @@
                             </div>
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Référence externe') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->reference_externe ?: '—' }}</flux:text>
+                                <flux:text class="font-bold">{{ $courrier->reference_externe ?: '-' }}</flux:text>
                             </div>
-                            {{-- Module 3/9 (2026-10-02, retour utilisateur avec capture
-                                 d'écran : "where does it represent here that this courier
-                                 is inside a folder") — l'info existait déjà plus bas sur
-                                 la page ("Dossier lié" dans Détails complémentaires,
-                                 "Dossier de classement" dans Actions rapides), mais hors
-                                 du premier écran visible sans défiler. Ajoutée ici aussi,
-                                 dans le panneau "Informations générales" toujours visible
-                                 — même source ($courrier->dossierClassement), jamais une
-                                 troisième logique dupliquée. --}}
+                            {{-- Montre le dossier de classement dans le résumé, qui existait déjà plus bas sur la page. --}}
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Dossier') }}</flux:text>
                                 <flux:text class="font-bold">{{ $courrier->dossierClassement?->nom ?? __('Non classé') }}</flux:text>
@@ -357,11 +287,7 @@
                         </div>
                     </div>
 
-                    {{-- Coordonnées détaillées de l'expéditeur (RC/NIU/téléphone/
-                         email...) — absentes du résumé 3 colonnes de la maquette,
-                         mais des données RÉELLES déjà capturées (voir OCR Module
-                         1) : jamais rendues invisibles, juste repliées ici plutôt
-                         qu'affichées d'office. --}}
+                    {{-- Replie les coordonnées détaillées de l'expéditeur au lieu de les masquer. --}}
                     @if ($courrier->expediteur_telephone || $courrier->expediteur_email || $courrier->expediteur_rc || $courrier->expediteur_niu)
                         <details class="mt-4">
                             <summary class="cursor-pointer text-sm text-zinc-500">{{ __('Coordonnées détaillées de l\'expéditeur') }}</summary>
@@ -400,24 +326,9 @@
                         <flux:icon.map class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Parcours du courrier') }}</flux:heading>
                     </div>
-                    {{-- Étapes purement AFFICHÉES d'après le statut réel — aucune
-                         nouvelle transition, aucun bouton ici (voir l'onglet
-                         "Circuit de traitement" pour les actions elles-mêmes).
-                         Calculées côté composant, voir
-                         ShowCourrier::etapesParcours(). --}}
-                    {{-- Correctif (2026-09-18, capture d'écran de l'utilisateur
-                         comparant sa maquette à ce qui s'affichait réellement) :
-                         (1) "Création" (et toute étape franchie AVANT franchissement)
-                         reste cochée en vert même sur une piste annexe (transfert,
-                         attente, rejet) — voir ShowCourrier::etapesParcours() ; (2)
-                         toute étape franchie OU en cours affiche une coche, pas un
-                         numéro — seule une étape vraiment FUTURE affiche une icône
-                         neutre (horloge), jamais son numéro d'ordre. --}}
-                    {{-- 2026-10-30 — étapes de largeur fixe (w-20) et traits
-                         extensibles (flex-1) : tout tient dans la carte à 1366 px
-                         (avant, « Clôture » débordait, défilement peu visible) ;
-                         alignement en haut pour que les ronds restent alignés
-                         quand une étape a une ligne de plus (« par le responsable »). --}}
+                    {{-- Affiche les étapes d'après le statut réel, sans bouton ni transition ici. --}}
+                    {{-- Garde cochées les étapes franchies avant une piste annexe, comme le transfert, l'attente ou le rejet. --}}
+                    {{-- Donne aux étapes une largeur fixe et aux traits une largeur extensible, pour que tout tienne dans la carte. --}}
                     <div class="flex items-start overflow-x-auto pb-2">
                         @foreach ($this->etapesParcours as $etape)
                             <div class="flex w-20 shrink-0 flex-col items-center text-center">
@@ -456,20 +367,7 @@
                         <flux:heading level="3">{{ __('Détails complémentaires') }}</flux:heading>
                     </div>
 
-                    {{-- Maquette "Détail du courrier" (2026-09-18) — champs
-                         réellement nouveaux (voir migration 2026_09_18_100000
-                         et EditForm, où ils sont éditables). 2026-09-22 :
-                         "Dossier lié" montrait `dossier_reference` (texte
-                         libre, sans rapport) — confusion réelle signalée par
-                         l'utilisateur ("dossier lie not functioning") une
-                         fois le VRAI classement en dossier construit (Module
-                         3, voir "Actions rapides" ci-contre) : cette case
-                         montre désormais le vrai dossier de classement (le
-                         seul que ce libellé désigne pour l'utilisateur), et
-                         la référence externe libre — un champ distinct,
-                         toujours éditable depuis "Modifier" — s'affiche en
-                         second, clairement identifiée pour ne plus les
-                         confondre. --}}
+                    {{-- Affiche les champs de la fiche de détail, modifiables dans le formulaire d'édition. --}}
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="flex items-start gap-2">
                             <flux:icon.folder class="mt-0.5 size-4 shrink-0 text-zinc-400" />
@@ -485,12 +383,10 @@
                             <flux:icon.calendar class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Date de traitement prévue') }}</flux:text>
-                                {{-- 2026-09-23 : date limite SLA réelle (échéance saisie,
-                                     sinon SLA du courrier/de son type — voir
-                                     SlaCalculatorService), plus seulement l'échéance manuelle. --}}
+                                {{-- Affiche la date limite réelle, pas seulement l'échéance saisie. --}}
                                 @php $statutDelai = app(\App\Services\SlaCalculatorService::class)->calculerStatutDelai($courrier); @endphp
                                 <flux:text class="flex flex-wrap items-center gap-2">
-                                    {{ $courrier->date_limite?->format('d/m/Y') ?: '—' }}
+                                    {{ $courrier->date_limite?->format('d/m/Y') ?: '-' }}
                                     @if ($statutDelai === \App\Services\SlaCalculatorService::EN_RETARD)
                                         <flux:badge size="sm" color="red">{{ __('En retard') }}</flux:badge>
                                     @elseif ($statutDelai === \App\Services\SlaCalculatorService::A_RISQUE)
@@ -501,63 +397,45 @@
                         </div>
                         <div class="flex items-start gap-2">
                             <flux:icon.user class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                            {{-- 2026-10-30 (« Responsable au lieu de collaborateur assigné
-                                 quand c'est le responsable qui traite ») — titre du chef de
-                                 l'entité (Responsable, Chef de département, Directeur). --}}
+                            {{-- Affiche le titre du chef de l'entité au lieu de « collaborateur assigné ». --}}
                             @php
                                 $affecte = $courrier->affectationCourante?->collaborateur;
                                 $affecteEstChef = $affecte && $courrier->service?->responsable_id === $affecte->id;
                             @endphp
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ $affecteEstChef ? $courrier->service->titreChef() : __('Collaborateur assigné') }}</flux:text>
-                                <flux:text>{{ $affecte?->name ?? '—' }}</flux:text>
+                                <flux:text>{{ $affecte?->name ?? '-' }}</flux:text>
                             </div>
                         </div>
-                        {{-- 2026-09-24 — le chronomètre en direct est en
-                             en-tête de la fiche ("mais le plutôt en haut
-                             ici") ; ici, le rappel de l'origine du délai et
-                             de l'échéance exacte. --}}
+                        {{-- Rappelle l'origine du délai et l'échéance exacte, le chronomètre étant dans l'en-tête. --}}
                         <div class="flex items-start gap-2">
                             <flux:icon.clock class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('SLA') }}</flux:text>
                                 <flux:text>
                                     @if ($courrier->chrono_fin_le)
-                                        {{ __('délai fixé par le responsable') }} — {{ $courrier->chrono_fin_le->format('d/m/Y H:i') }}
+                                        {{ __('délai fixé par le responsable') }} - {{ $courrier->chrono_fin_le->format('d/m/Y H:i') }}
                                     @else
                                         {{ __('délai SLA : :duree', ['duree' => trans_choice(':n jour|:n jours', \App\Services\SlaCalculatorService::delaiJours($courrier->sla_jours, $courrier->type_document), ['n' => \App\Services\SlaCalculatorService::delaiJours($courrier->sla_jours, $courrier->type_document)])]) }}
                                     @endif
                                 </flux:text>
                             </div>
                         </div>
-                        {{-- 2026-10-30 — « Service responsable » retiré : jamais
-                             renseigné par le circuit, il doublait « Service
-                             destinataire » (Informations générales). --}}
+                        {{-- Ne montre plus le « Service responsable », qui doublait le service destinataire. --}}
                         <div class="flex items-start gap-2">
                             <flux:icon.chat-bubble-bottom-center-text class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Motif / Commentaire') }}</flux:text>
-                                <flux:text>{{ $courrier->note_interne ?: '—' }}</flux:text>
+                                <flux:text>{{ $courrier->note_interne ?: '-' }}</flux:text>
                             </div>
                         </div>
                     </div>
 
-                    {{-- 2026-10-12, demande explicite de l'utilisateur
-                         ("not everybody has to see this ... if you don't
-                         have the permission the card stop at detail
-                         complementaire") — tout le bloc OCR/Classement/
-                         mots-clés ci-dessous est gouverné par un seul
-                         privilège (voir CourrierPolicy::voirTraitementDocument()) ;
-                         sans lui, la carte s'arrête ici, juste après
-                         "Détails complémentaires". --}}
+                    {{-- Réserve tout le bloc d'OCR, de classement et de mots-clés à un seul privilège. --}}
                     @if ($this->droits['voirTraitementDocument'])
                     <flux:separator text="{{ __('Document principal (numérisation)') }}" class="mt-6" />
                     <div class="mt-3 flex flex-wrap items-center gap-3">
-                        {{-- Span habillé directement (pas flux:badge color=, palette Tailwind
-                             nommée de Flux Pro, ne peut pas produire les hex exacts du
-                             système de couleurs GEC) — "en_cours" rejoint Information/bleu,
-                             explicitement listé ("OCR") sous ce statut dans le système
-                             fourni par l'utilisateur (2026-09-17). --}}
+                        {{-- Habille le statut OCR directement avec les couleurs de la marque. --}}
                         <span class="{{ match ($courrier->ocr_statut) {
                             'reussi' => 'bg-brand-success-light text-brand-success-dark',
                             'en_cours' => 'bg-brand-info-light text-brand-info-dark',
@@ -572,10 +450,10 @@
                         @endif
 
                         @if ($courrier->ocr_statut === 'en_cours')
-                            <flux:text class="text-sm text-zinc-500">{{ __('traitement en cours — la fiche se mettra à jour automatiquement') }}</flux:text>
+                            <flux:text class="text-sm text-zinc-500">{{ __('traitement en cours - la fiche se mettra à jour automatiquement') }}</flux:text>
                         @endif
 
-                        {{-- 'renumeriser' = modifier ce courrier + courriers.numeriser (2026-09-23). --}}
+                        {{-- Permet de renumériser avec le droit de modifier le courrier et de numériser. --}}
                         @can('renumeriser', $courrier)
                             @if ($courrier->ocr_statut !== 'reussi')
                                 <flux:button :href="route('courriers.numeriser', $courrier->id)" wire:navigate size="sm">
@@ -585,19 +463,17 @@
                         @endcan
                     </div>
 
-                    {{-- courriers.voir_texte_ocr (2026-09-23). --}}
+                    {{-- Réserve le texte OCR à son privilège. --}}
                     @if ($courrier->texte_ocr && $this->droits['voirTexteOcr'])
                         <details class="mt-3">
                             <summary class="cursor-pointer text-sm text-zinc-500">
                                 {{ __('Texte extrait (OCR)') }}
-                                <span class="text-zinc-400">— {{ mb_strlen($courrier->texte_ocr) }} {{ __('caractères') }}@if ($courrier->ocr_traite_le), {{ __('extrait le') }} {{ $courrier->ocr_traite_le->format('d/m/Y à H:i') }}@endif</span>
+                                <span class="text-zinc-400">- {{ mb_strlen($courrier->texte_ocr) }} {{ __('caractères') }}@if ($courrier->ocr_traite_le), {{ __('extrait le') }} {{ $courrier->ocr_traite_le->format('d/m/Y à H:i') }}@endif</span>
                             </summary>
                             <flux:text class="mt-2 text-xs text-zinc-500">
-                                {{ __('Texte brut reconnu automatiquement, utilisé pour la recherche. Il peut contenir des erreurs de lecture — le document original fait foi.') }}
+                                {{ __('Texte brut reconnu automatiquement, utilisé pour la recherche. Il peut contenir des erreurs de lecture - le document original fait foi.') }}
                             </flux:text>
-                            {{-- 2026-11-09 — lisible, jamais copiable : même règle
-                                 que l'aperçu sécurisé du document (sélection,
-                                 copie, clic droit et impression bloqués). --}}
+                            {{-- Affiche le texte lisible mais non copiable, comme l'aperçu sécurisé. --}}
                             <pre data-document-protege x-on:copy.prevent x-on:cut.prevent x-on:contextmenu.prevent class="mt-2 max-h-72 select-none overflow-auto whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 font-mono text-sm leading-relaxed text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{{ $courrier->texte_ocr }}</pre>
                         </details>
                     @endif
@@ -615,16 +491,14 @@
                                 @endif
                                 @if ($courrier->servicePropose)
                                     {{ __('Service') }} : <strong>{{ $courrier->servicePropose->nom }}</strong>
-                                    {{-- $courrier->service peut être null (pas encore transféré,
-                                         voir DECISIONS.md, synchronisation SRS-GEC.pdf) — rien
-                                         à contraster dans ce cas, la proposition seule suffit. --}}
+                                    {{-- Se contente de la proposition quand le courrier n'a pas encore de service. --}}
                                     @if ($courrier->service && $courrier->service_propose_id !== $courrier->service_id)<span class="text-zinc-500">({{ __('saisi') }} : {{ $courrier->service->nom }})</span>@endif
                                     <br>
                                 @endif
                                 @if ($courrier->regleClassement)
                                     <span class="text-xs text-zinc-500">{{ __('règle') }} « {{ $courrier->regleClassement->nom }} »</span>
                                 @else
-                                    <span class="text-xs text-zinc-500">{{ __('proposé automatiquement — voir le détail dans l\'historique') }}</span>
+                                    <span class="text-xs text-zinc-500">{{ __('proposé automatiquement - voir le détail dans l\'historique') }}</span>
                                 @endif
                             </flux:callout.text>
                             @if ($this->droits['validerClassement'])
@@ -637,11 +511,11 @@
                     @elseif ($courrier->classement_statut === 'valide')
                         <flux:text class="text-sm text-zinc-500">{{ __('Classement automatique validé.') }}</flux:text>
                     @elseif ($courrier->classement_statut === 'ignore')
-                        <flux:text class="text-sm text-zinc-500">{{ __('Proposition automatique ignorée — valeurs saisies conservées.') }}</flux:text>
+                        <flux:text class="text-sm text-zinc-500">{{ __('Proposition automatique ignorée - valeurs saisies conservées.') }}</flux:text>
                     @elseif ($courrier->classement_analyse_le === null)
                         <flux:text class="text-sm text-zinc-500">
                             <flux:icon name="arrow-path" class="mr-1 inline size-4 animate-spin" />
-                            {{ __('Analyse automatique en attente de traitement — la fiche se mettra à jour automatiquement.') }}
+                            {{ __('Analyse automatique en attente de traitement - la fiche se mettra à jour automatiquement.') }}
                         </flux:text>
                     @else
                         <flux:text class="text-sm text-zinc-500">
@@ -673,99 +547,19 @@
                             <flux:input wire:model="nouveauMotCle" size="sm" placeholder="{{ __('Ajouter un mot-clé') }}" class="max-w-xs" />
                             <flux:button size="sm" type="submit">{{ __('Ajouter') }}</flux:button>
                         </form>
+                        <flux:error name="nouveauMotCle" class="mt-1" />
                     @endif
                     @endif
                 </div>
-
-                {{-- 2026-10-30 — conformité de l'archivage (Module 9, voir
-                     DECISIONS.md "Archivage : conformité") : échéance de
-                     conservation, gel juridique, empreinte SHA-256 du
-                     document et copie d'archive PDF/A. --}}
-                @php
-                    $empreinteDocument = $this->empreintes->get(App\Models\EmpreinteFichier::TYPE_COURRIER);
-                @endphp
-                @if ($courrier->statut === 'archive' || $empreinteDocument)
-                    <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                        <div class="mb-4 flex items-center gap-2">
-                            <flux:icon.archive-box class="size-4 text-brand-accent" />
-                            <flux:heading level="3">{{ __('Archivage et intégrité') }}</flux:heading>
-                        </div>
-
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            @if ($courrier->statut === 'archive')
-                                <div class="flex items-start gap-2">
-                                    <flux:icon.archive-box class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                                    <div>
-                                        <flux:text class="text-xs uppercase text-zinc-500">{{ __('Archivé le') }}</flux:text>
-                                        <flux:text>{{ $courrier->archive_le?->format('d/m/Y') ?? '—' }}</flux:text>
-                                    </div>
-                                </div>
-                                <div class="flex items-start gap-2">
-                                    <flux:icon.clock class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                                    <div>
-                                        <flux:text class="text-xs uppercase text-zinc-500">{{ __('Conserver jusqu\'au') }}</flux:text>
-                                        <flux:text class="flex flex-wrap items-center gap-2">
-                                            {{ $courrier->conserver_jusqua?->format('d/m/Y') ?? '—' }}
-                                            @if ($courrier->gel_juridique)
-                                                <flux:badge size="sm" color="amber" icon="lock-closed">{{ __('Gel juridique') }}</flux:badge>
-                                            @endif
-                                        </flux:text>
-                                    </div>
-                                </div>
-                            @endif
-
-                            <div class="flex items-start gap-2">
-                                <flux:icon.finger-print class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                                <div class="min-w-0">
-                                    <flux:text class="text-xs uppercase text-zinc-500">{{ __('Intégrité du document') }}</flux:text>
-                                    @if (! $empreinteDocument)
-                                        <flux:text>{{ __('Empreinte pas encore calculée') }}</flux:text>
-                                    @elseif ($empreinteDocument->statut === App\Models\EmpreinteFichier::STATUT_OK)
-                                        <flux:text class="flex items-center gap-1 text-brand-success-dark">
-                                            <flux:icon.check-circle variant="micro" class="size-4" />
-                                            {{ __('Intact') }}
-                                        </flux:text>
-                                    @elseif ($empreinteDocument->statut === App\Models\EmpreinteFichier::STATUT_DETRUIT)
-                                        <flux:text>{{ __('Détruit à échéance de conservation') }}</flux:text>
-                                    @else
-                                        <flux:text class="flex items-center gap-1 text-brand-danger-dark">
-                                            <flux:icon.exclamation-triangle variant="micro" class="size-4" />
-                                            {{ $empreinteDocument->statut === App\Models\EmpreinteFichier::STATUT_MANQUANT ? __('Fichier introuvable sur le stockage') : __('Fichier modifié depuis son enregistrement') }}
-                                        </flux:text>
-                                    @endif
-                                    @if ($empreinteDocument)
-                                        <flux:text class="block text-xs text-zinc-500">
-                                            {{ __('Scellé le :scelle', ['scelle' => $empreinteDocument->scelle_le?->format('d/m/Y H:i')]) }}@if ($empreinteDocument->verifie_le) · {{ __('vérifié le :verifie', ['verifie' => $empreinteDocument->verifie_le->format('d/m/Y H:i')]) }}@endif
-                                        </flux:text>
-                                        <flux:text class="block truncate font-mono text-xs text-zinc-500" title="SHA-256 {{ $empreinteDocument->sha256 }}">SHA-256 {{ $empreinteDocument->sha256 }}</flux:text>
-                                    @endif
-                                </div>
-                            </div>
-
-                            @if ($courrier->fichier_pdfa_path)
-                                <div class="flex items-start gap-2">
-                                    <flux:icon.document-check class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                                    <div>
-                                        <flux:text class="text-xs uppercase text-zinc-500">{{ __('Copie d\'archive PDF/A') }}</flux:text>
-                                        {{-- Conservée sur le serveur, jamais téléchargeable (2026-11-09). --}}
-                                        <flux:text>{{ __('Conservée sur le serveur') }}</flux:text>
-                                    </div>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                @endif
             </div>
 
-            {{-- ONGLET PIÈCES JOINTES — courriers.voir_pieces_jointes (2026-09-23) --}}
+            {{-- ===== Onglet des pièces jointes ===== --}}
             @if ($this->droits['voirPiecesJointes'])
             <div x-show="onglet === 'pieces-jointes'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 @if ($courrier->piecesJointes->isEmpty())
                     <flux:text class="text-zinc-500">{{ __('Aucune pièce jointe pour ce courrier.') }}</flux:text>
                 @else
-                    {{-- 2026-11-09 — consultation en aperçu sécurisé (filigrané),
-                         plus aucun téléchargement ; nom seul tant que le contenu
-                         est masqué (transfert pas encore accepté). --}}
+                    {{-- Consulte en aperçu sécurisé, avec le nom seul tant que le contenu est masqué. --}}
                     <ul class="space-y-2">
                         @foreach ($courrier->piecesJointes as $pieceJointe)
                             <li class="flex items-center gap-2">
@@ -782,10 +576,7 @@
             </div>
             @endif
 
-            {{-- ONGLET DÉCHARGE (ex-« Circuit de traitement », renommé le
-                 2026-10-29) — chaque formulaire ci-dessous est
-                 déplacé TEL QUEL depuis l'ancienne mise en page à une
-                 colonne, mêmes conditions PHP, aucune logique changée. --}}
+            {{-- ===== Onglet de la décharge ===== --}}
             <div x-show="onglet === 'circuit'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 @php $affectationCourante = $courrier->affectationCourante; @endphp
 
@@ -793,7 +584,7 @@
                     @if ($affectationCourante)
                         {{ __('Affecté à') }} <strong>{{ $affectationCourante->collaborateur->name }}</strong>
                         <span class="text-zinc-500">
-                            — {{ __('par') }} {{ $affectationCourante->affectePar?->name ?? __('système') }},
+                            - {{ __('par') }} {{ $affectationCourante->affectePar?->name ?? __('système') }},
                             {{ $affectationCourante->created_at->format('d/m/Y H:i') }}
                         </span>
                     @else
@@ -801,38 +592,25 @@
                     @endif
                 </flux:text>
 
-                {{-- Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au
-                     service et acceptation") — plus de DGA : l'accueil transfère
-                     directement au service concerné, qui accepte (décharge
-                     numérotée, preuve avant la remise de l'original papier) ou
-                     refuse avec un motif. --}}
+                {{-- Transfère directement au service, qui accepte avec une décharge numérotée ou refuse avec un motif. --}}
                 @php $transfert = $courrier->dernierTransfert; @endphp
 
-                {{-- 2026-10-29 — les actions de l'étape en cours sont dans l'en-tête
-                     de la fiche (partials/circuit-actions.blade.php), leurs modales
-                     hors des onglets (partials/circuit-modales.blade.php) ; le refus
-                     par un service et la demande d'acceptation sont affichés sous
-                     l'en-tête. Cet onglet garde l'état du circuit et la décharge. --}}
+                {{-- Garde les actions de l'étape dans l'en-tête et leurs fenêtres hors des onglets. --}}
                 <flux:text class="mt-2 flex items-center gap-1.5 text-sm text-zinc-500">
                     <flux:icon.arrow-up-circle class="size-4 shrink-0" />
-                    {{ __('Les actions de l\'étape en cours sont en haut de la page, à côté de « Retour à la liste ».') }}
+                    {{ $this->accesRestreint ? __('Les actions de l\'étape en cours sont en haut de la page.') : __('Les actions de l\'étape en cours sont en haut de la page, à côté de « Retour à la liste ».') }}
                 </flux:text>
 
                 @if ($courrier->statut === 'en_cours_de_transfert' && ! $this->peutDeciderTransfert)
                     <flux:text class="mt-3 text-sm text-zinc-500">
-                        {{ __('Transféré au service :service le :date — en attente de son acceptation.', ['service' => $transfert?->service?->nom ?? $courrier->service?->nom, 'date' => $transfert?->created_at?->format('d/m/Y H:i')]) }}
+                        {{ __('Transféré au service :service le :date - en attente de son acceptation.', ['service' => $transfert?->service?->nom ?? $courrier->service?->nom, 'date' => $transfert?->created_at?->format('d/m/Y H:i')]) }}
                     </flux:text>
                 @endif
 
-                {{-- Décharge du transfert accepté + remise de l'original papier
-                     par l'accueil (preuve que le service a accepté AVANT la remise).
-                     2026-10-27 (« arrange the décharge design as a real
-                     décharge ») — présentée comme un document (en-tête, numéro,
-                     remis par / reçu par) avec sa version imprimable à signer
-                     (TransfertDechargeController, PDF). --}}
+                {{-- Présente la décharge du transfert accepté comme un document, avec la remise de l'original. --}}
                 @if ($transfert?->estAccepte())
                     <div class="mt-3 overflow-hidden rounded-xl border border-brand-border bg-white text-sm shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-brand-navy px-4 py-3 dark:border-zinc-500">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-brand-surface-soft px-4 py-3 dark:border-zinc-500">
                             <div class="flex items-center gap-2">
                                 <flux:icon.document-check class="size-5 text-brand-navy dark:text-zinc-300" />
                                 <div>
@@ -842,7 +620,7 @@
                             </div>
                             @if ($transfert->original_remis_le && $transfert->reception_signee_le)
                                 <span class="inline-flex items-center gap-1 rounded-md bg-brand-success-light px-2 py-0.5 text-xs font-semibold text-brand-success-dark">
-                                    {{-- 2026-11-09 — seul le destinataire signe. --}}
+                                    {{-- Réserve la signature au destinataire. --}}
                                     <flux:icon.pencil-square class="size-3.5" /> {{ __('Signée par le destinataire') }}
                                 </span>
                             @elseif ($transfert->original_remis_le)
@@ -856,10 +634,9 @@
 
                         <dl class="grid gap-3 px-4 py-3 sm:grid-cols-2">
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Remis par — Service Courrier') }}</dt>
-                                <dd class="mt-0.5 font-medium">{{ ($transfert->originalRemisPar ?? $transfert->transferePar)?->name ?? __('—') }}</dd>
-                                {{-- 2026-11-09 — l'accueil confirme la remise, il ne
-                                     signe pas : seul le destinataire signe la décharge. --}}
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Remis par - Service Courrier') }}</dt>
+                                <dd class="mt-0.5 font-medium">{{ ($transfert->originalRemisPar ?? $transfert->transferePar)?->name ?? __('-') }}</dd>
+                                {{-- Laisse l'accueil confirmer la remise sans signer. --}}
                                 @if ($transfert->original_remis_le)
                                     <dd class="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-success-dark">
                                         <flux:icon.check-circle class="size-3.5 shrink-0" />
@@ -870,8 +647,8 @@
                                 @endif
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Reçu par — :service', ['service' => $transfert->service?->nom]) }}</dt>
-                                <dd class="mt-0.5 font-medium">{{ ($transfert->receptionSigneePar ?? $transfert->decidePar)?->name ?? __('—') }}</dd>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Reçu par - :service', ['service' => $transfert->service?->nom]) }}</dt>
+                                <dd class="mt-0.5 font-medium">{{ ($transfert->receptionSigneePar ?? $transfert->decidePar)?->name ?? __('-') }}</dd>
                                 <dd class="text-xs text-zinc-500">{{ __('transfert accepté le :date', ['date' => $transfert->decide_le?->format('d/m/Y à H:i')]) }}</dd>
                                 @if ($transfert->reception_signee_le)
                                     <dd class="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-success-dark">
@@ -901,16 +678,14 @@
 
                 @endif
 
-                {{-- Module 1/9 (2026-09-24) — pli confidentiel jamais ouvert :
-                     son destinataire le marque comme remis, il est ensuite
-                     archivé automatiquement (voir WorkflowService::cloturerConfidentiel()). --}}
+                {{-- Permet au destinataire d'un pli confidentiel de le marquer remis, avant son archivage automatique. --}}
                 @if ($this->peutCloturerConfidentiel)
                     <flux:text class="mt-3 text-sm">{{ __('Pli confidentiel qui vous a été remis directement. Une fois traité, marquez-le comme remis : il sera archivé automatiquement.') }}</flux:text>
                 @elseif ($courrier->confidentiel_direct && $courrier->statut === 'enregistre')
-                    <flux:text class="mt-3 text-sm text-zinc-500">{{ __('Pli confidentiel envoyé directement à son destinataire — en attente de sa confirmation de remise.') }}</flux:text>
+                    <flux:text class="mt-3 text-sm text-zinc-500">{{ __('Pli confidentiel envoyé directement à son destinataire - en attente de sa confirmation de remise.') }}</flux:text>
                 @endif
 
-                {{-- En attente d'une autre personne : simple information. --}}
+                {{-- Informe simplement qu'on attend une autre personne. --}}
                 @if ($courrier->statut === 'en_attente_signature_dg' && ! $this->peutSignerDg)
                     <flux:text class="mt-3 text-sm text-zinc-500">{{ __('En attente de la signature de la DG.') }}</flux:text>
                 @elseif ($courrier->statut === 'en_attente_tresorerie' && ! $this->peutTraiterTresorerie)
@@ -918,18 +693,38 @@
                 @endif
             </div>
 
-            {{-- ONGLET HISTORIQUE — courriers.voir_historique (2026-09-23).
-                 Redessiné en frise verticale (2026-10-08, retour utilisateur
-                 — "improve the design of this historique") : badge circulaire
-                 coloré par CATÉGORIE d'action (voir
-                 CourrierHistorique::classesIcone(), palette de marque
-                 existante uniquement, jamais une teinte Tailwind arbitraire),
-                 ligne de connexion entre les entrées, libellé FR lisible
-                 (CourrierHistorique::libelle()) à la place de l'ancien
-                 str_replace('_', ' ', $action) brut, commentaire éventuel
-                 mis en évidence dans son propre encart plutôt qu'en simple
-                 texte gris clair (hiérarchie noire du texte, voir
-                 app.css — plus de gris clair pour du texte). --}}
+            {{-- ===== Onglet des commentaires ===== --}}
+            @if ($this->peutCommenter)
+                <div x-show="onglet === 'commentaires'" x-cloak class="mt-4 space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    @forelse ($this->commentaires as $commentaire)
+                        <div class="flex gap-3" wire:key="commentaire-{{ $commentaire->id }}">
+                            <flux:avatar size="sm" :name="$commentaire->auteur?->name ?? '?'" />
+                            <div class="min-w-0 flex-1 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800">
+                                <div class="flex flex-wrap items-baseline gap-x-2">
+                                    <span class="text-sm font-semibold">{{ $commentaire->auteur?->name ?? __('Utilisateur supprimé') }}</span>
+                                    <span class="text-xs text-zinc-500">{{ $commentaire->created_at->format('d/m/Y H:i') }}</span>
+                                </div>
+                                <p class="mt-1 whitespace-pre-line break-words text-sm">{{ $commentaire->contenu }}</p>
+                            </div>
+                        </div>
+                    @empty
+                        <flux:text class="text-sm text-zinc-500">{{ __('Aucun commentaire pour le moment.') }}</flux:text>
+                    @endforelse
+
+                    {{-- Accès limité (lien d'e-mail) : lecture des commentaires seulement. --}}
+                    @unless ($this->accesRestreint)
+                        <form wire:submit="commenter" class="space-y-2 border-t border-brand-border pt-4 dark:border-zinc-700">
+                            <flux:textarea wire:model="nouveauCommentaire" rows="3" :placeholder="__('Écrire un commentaire…')" maxlength="2000" />
+                            <flux:error name="nouveauCommentaire" />
+                            <div class="flex justify-end">
+                                <flux:button type="submit" size="sm" variant="primary" icon="paper-airplane">{{ __('Publier') }}</flux:button>
+                            </div>
+                        </form>
+                    @endunless
+                </div>
+            @endif
+
+            {{-- ===== Onglet de l'historique ===== sous forme de frise verticale, avec un badge coloré par catégorie d'action. --}}
             @if ($this->droits['voirHistorique'])
             <div x-show="onglet === 'historique'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <ul class="space-y-6">
@@ -957,9 +752,7 @@
                     @endforeach
                 </ul>
 
-                {{-- 2026-10-30 — journal des consultations (conformité de
-                     l'archivage, courriers.voir_consultations) : qui a ouvert,
-                     téléchargé ou imprimé ce courrier. --}}
+                {{-- Affiche le journal des consultations du courrier. --}}
                 @if ($this->droits['voirConsultations'])
                     <flux:separator :text="__('Consultations')" class="mt-8" />
                     @if ($this->consultations->isEmpty())
@@ -967,7 +760,7 @@
                     @else
                         <div class="mt-3 overflow-x-auto">
                             <table class="w-full text-sm">
-                                <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                                <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                                     <tr>
                                         <th class="whitespace-nowrap py-3 pl-4 pr-3">{{ __('Date') }}</th>
                                         <th class="py-3 pr-3">{{ __('Personne') }}</th>
@@ -986,7 +779,7 @@
                             </table>
                         </div>
                         @if ($this->consultations->count() === 50)
-                            <flux:text class="mt-2 text-xs text-zinc-500">{{ __('Les 50 plus récentes — l\'historique complet est dans Administration › Sécurité & Audit.') }}</flux:text>
+                            <flux:text class="mt-2 text-xs text-zinc-500">{{ __('Les 50 plus récentes - l\'historique complet est dans Administration › Sécurité & Audit.') }}</flux:text>
                         @endif
                     @endif
                 @endif
@@ -994,10 +787,7 @@
             @endif
         </div>
 
-        {{-- Colonne latérale : panneau "Aperçu du courrier" TOUJOURS affiché
-             (demande explicite de l'utilisateur, jamais masqué — même
-             principe que "Tous les courriers"), informations expéditeur/
-             destinataire, fichiers joints. --}}
+        {{-- Affiche toujours le panneau d'aperçu du courrier dans la colonne latérale. --}}
         <div class="sticky top-20 self-start space-y-6">
             <div x-data="squeletteMinimum()" class="rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
@@ -1006,36 +796,18 @@
                     <flux:heading level="3">{{ __('Aperçu du courrier') }}</flux:heading>
                 </div>
 
-                {{-- Squelette (2026-09-24, "loading animation on each
-                     table, cards, panels refreshing") — ce panneau se
-                     recharge réellement en direct via statutChange()/
-                     ocrTermine()/classementPropose() (unset($this->courrier),
-                     voir le composant), pas seulement au premier chargement
-                     de la page. Durée minimale garantie via
-                     squeletteMinimum(), voir resources/js/app.js
-                     (2026-09-24, "am not seeing animation... in page"). --}}
+                {{-- Affiche un squelette de chargement quand le panneau se recharge en direct. --}}
                 <div x-show="visible" x-cloak>
                     <x-skeleton.panel :lignes="3" />
                 </div>
 
                 <div x-show="!visible" class="p-4">
-                    {{-- 2026-10-23 — courrier transféré pas encore accepté par
-                         le service : contenu masqué côté serveur, jamais le vrai
-                         document flouté (voir CourrierPolicy::voirContenu()). --}}
+                    {{-- Masque le contenu côté serveur tant que le service n'a pas accepté le courrier. --}}
                     @if ($courrier->fichier_path && ! $this->peutVoirContenu)
                         <x-apercu.contenu-masque />
                     @elseif ($courrier->fichier_path)
-                        {{-- 2026-11-09 — aperçu sécurisé : pages filigranées
-                             (route apercus.manifeste), plus le fichier original. --}}
-                        {{-- Même motif pdf.js/document-preview.js que "Tous les
-                             courriers" et le formulaire d'enregistrement,
-                             pointant vers courriers.document.apercu (déjà
-                             existant). Navigation de page (précédent/suivant) —
-                             maquette "Détail du courrier" (2026-09-18) : même
-                             fonctionnalité déjà réelle sur registrationForm.blade.php
-                             (pageActuelle/numPages/pageSuivante/pagePrecedente de
-                             document-preview.js), jamais utilisée ici jusqu'à
-                             présent. --}}
+                        {{-- Affiche l'aperçu sécurisé en pages filigranées, plus le fichier original. --}}
+                        {{-- Réutilise la visionneuse des autres pages, avec la navigation de page. --}}
                         <div
                             wire:ignore
                             x-data="{
@@ -1054,19 +826,9 @@
                                 async init() {
                                     try {
                                         const apercu = this.instance();
-                                        // Cliquer-glisser (2026-09-24) — plutôt
-                                        // que de devoir viser la barre de
-                                        // défilement une fois zoomé au-delà
-                                        // de 100 %.
+                                        // Fait glisser le document plutôt que de viser la barre de défilement une fois zoomé.
                                         window.DocumentPreview.activerDeplacement(apercu.boite);
-                                        // Molette pour zoomer (2026-09-24, retour utilisateur :
-                                        // « why can[t] i zoom without the + sign ») — Ctrl/Cmd +
-                                        // molette, même bornes que zoomIn()/zoomOut() ci-dessous.
-                                        // ATTENTION — jamais de guillemet droit dans un commentaire
-                                        // à l'intérieur d'un attribut x-data (délimité par des
-                                        // guillemets droits) : ça referme l'attribut HTML en plein
-                                        // milieu (voir notes internes — guillemets
-                                        // français «» seulement).
+                                        // Zoome avec Ctrl ou Cmd et la molette, sans guillemet droit dans ce commentaire, qui casserait l'attribut.
                                         window.DocumentPreview.activerZoomMolette(apercu.boite, (pas) => this.zoomer(Math.min(Math.max(this.zoom + pas, 50), 200)));
                                         await apercu.charger(this.url, apercu.boite, apercu.conteneur);
                                         this.zoom = Math.round((apercu.echelle / apercu.echelleBase) * 100);
@@ -1120,16 +882,7 @@
                             <x-apercu.visionneuse id="apercu-fiche" />
                         </div>
 
-                        {{-- Modale "Agrandir" (2026-09-24, "make the appercu
-                             modal ... more lisable by increasing the modal")
-                             — même patron que RegistrationForm ("Agrandir"),
-                             instance pdf.js SÉPARÉE de la miniature ci-dessus
-                             (voir son commentaire : chaque composant Alpine a
-                             son propre état de rendu). Plus large qu'un
-                             formulaire de saisie classique (max-w-5xl au lieu
-                             de max-w-2xl) et plus haute (85vh) : cette page
-                             n'a pas d'autre contenu à côté à préserver, la
-                             lisibilité d'un document scanné dense prime. --}}
+                        {{-- Ouvre l'aperçu agrandi dans une fenêtre, avec sa propre visionneuse. --}}
                         <div
                             wire:key="apercu-courrier-agrandi-{{ $courrier->id }}"
                             wire:ignore
@@ -1150,14 +903,7 @@
                                     try {
                                         const apercu = this.instance();
                                         window.DocumentPreview.activerDeplacement(apercu.boite);
-                                        // Molette pour zoomer (2026-09-24, retour utilisateur :
-                                        // « why can[t] i zoom without the + sign ») — Ctrl/Cmd +
-                                        // molette, même bornes que zoomIn()/zoomOut() ci-dessous.
-                                        // ATTENTION — jamais de guillemet droit dans un commentaire
-                                        // à l'intérieur d'un attribut x-data (délimité par des
-                                        // guillemets droits) : ça referme l'attribut HTML en plein
-                                        // milieu (voir notes internes — guillemets
-                                        // français «» seulement).
+                                        // Zoome avec Ctrl ou Cmd et la molette, sans guillemet droit dans ce commentaire, qui casserait l'attribut.
                                         window.DocumentPreview.activerZoomMolette(apercu.boite, (pas) => this.zoomer(Math.min(Math.max(this.zoom + pas, 50), 200)));
                                         await apercu.charger(this.url, apercu.boite, apercu.conteneur, true, true);
                                         this.zoom = Math.round((apercu.echelle / apercu.echelleBase) * 100);
@@ -1203,34 +949,8 @@
                             }"
                             x-on:modal-show.document="if ($event.detail.name === 'apercu-courrier-agrandi') { rendre(); }"
                         >
-                            {{-- 2026-09-24 (retour utilisateur, capture d'écran :
-                                 la modale s'ouvrait bien, mais réduite à la
-                                 hauteur de son en-tête — un tout petit
-                                 document, pas le grand lecteur attendu) —
-                                 cause trouvée : `variant="bare"` ("legacy",
-                                 aucun style par défaut, voir la doc Flux) ne
-                                 garantit AUCUNE hauteur propre ; donner
-                                 `h-[85vh]` seulement au corps intérieur ne
-                                 suffit pas à faire grandir la modale
-                                 elle-même (qui se dimensionne alors sur son
-                                 seul en-tête) — le corps se retrouve
-                                 mesuré/rendu (pdf.js) dans une boîte quasi
-                                 nulle, d'où la vignette minuscule constatée.
-                                 Fix : la hauteur est imposée EXPLICITEMENT
-                                 sur la balise flux:modal elle-même (comme
-                                 documenté pour son dimensionnement en
-                                 largeur, voir DECISIONS.md), pas seulement
-                                 sur un enfant ; le corps devient une ligne
-                                 flex qui occupe tout l'espace restant
-                                 (flex-1 min-h-0) sous l'en-tête/la
-                                 pagination/la recherche, au lieu de
-                                 redemander sa propre unité vh indépendante. --}}
-                            {{-- 2026-09-24 — SANS "display: flex" forcé (`flex!`) ICI :
-                                 ça écrasait la règle par défaut du navigateur qui cache un
-                                 popover fermé (`display: none`), laissant la modale réserver
-                                 ses 88vh de hauteur EN PERMANENCE dans le flux de la page,
-                                 même fermée. La mise en page en colonne reste sur le DIV
-                                 intérieur juste en dessous. --}}
+                            {{-- Impose la hauteur sur la fenêtre elle-même, car la variante sans cadre n'en garantit aucune. --}}
+                            {{-- Évite de forcer l'affichage, qui laisserait la fenêtre fermée réserver sa hauteur. --}}
                             <flux:modal name="apercu-courrier-agrandi" variant="bare" class="h-[88vh]! max-h-[88vh]! w-full! max-w-7xl! overflow-hidden! rounded-xl! bg-white! p-0! shadow-lg! dark:bg-zinc-900!">
                                 <div class="flex h-full min-h-0 flex-col">
                                     <x-apercu.barre-outils
@@ -1240,8 +960,7 @@
                                         fermer-modale="apercu-courrier-agrandi"
                                     />
 
-                                    {{-- Deux colonnes dès 900px (document | correspondance), empilées
-                                         en dessous — demande explicite de l'utilisateur. --}}
+                                    {{-- Affiche le document et sa correspondance en deux colonnes dès 900 pixels. --}}
                                     <div class="flex min-h-0 flex-1 flex-col min-[900px]:flex-row">
                                         <x-apercu.visionneuse id="apercu-courrier-agrandi" grandir />
                                         <div class="h-64 shrink-0 min-[900px]:h-auto min-[900px]:w-90">
@@ -1264,7 +983,7 @@
                             </flux:modal>
                         </div>
                     @else
-                        <div class="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-brand-border bg-brand-surface-soft text-center">
+                        <div class="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-brand-border bg-white text-center">
                             <flux:icon.document class="size-8 text-brand-text-muted" />
                             <span class="text-sm text-brand-text-secondary">{{ __('Aucun document numérisé pour ce courrier.') }}</span>
                         </div>
@@ -1272,10 +991,7 @@
                 </div>
             </div>
 
-            {{-- "Fichiers joints" (maquette 2026-09-18) : mêmes pièces
-                 jointes que l'onglet "Pièces jointes", résumées ici avec un
-                 lien "Voir tous" qui bascule simplement cet onglet — pas une
-                 liste dupliquée avec sa propre logique. --}}
+            {{-- Résume les fichiers joints, avec un lien « Voir tous » qui ouvre l'onglet. --}}
             @if ($courrier->piecesJointes->isNotEmpty() && $this->droits['voirPiecesJointes'])
                 <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <div class="mb-3 flex items-center justify-between gap-2">
@@ -1301,21 +1017,8 @@
                 </div>
             @endif
 
-            {{-- "Actions rapides" (maquette 2026-09-18) — "Transférer" et
-                 "Imprimer" pointent vers de VRAIES actions déjà existantes
-                 sur cette page (respectivement la modale de l'onglet
-                 "Circuit de traitement" et la route d'impression déjà dans
-                 l'en-tête) ; "Répondre"/"Créer une note" désactivés — aucun
-                 modèle de réponse/note distinct de l'historique n'existe à
-                 ce jour (même principe que les onglets "Réponses"/
-                 "Commentaires" plus haut). 2026-10-08 — retour utilisateur
-                 direct ("should be previledges too") : ces deux boutons
-                 étaient les SEULS de la page sans aucun privilège ; masqués
-                 désormais derrière courriers.repondre/courriers.creer_note
-                 (droits()), même si la fonctionnalité réelle reste à
-                 construire — cohérent avec le reste de la page où un
-                 privilège contrôle la VISIBILITÉ du bouton, pas seulement
-                 son état activé/désactivé. --}}
+            {{-- Propose les actions rapides, qui pointent vers de vraies actions de la page (pas en accès limité). --}}
+            @unless ($this->accesRestreint)
             <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div class="mb-3 flex items-center gap-2">
                     <flux:icon.bolt class="size-4 text-brand-accent" />
@@ -1350,12 +1053,7 @@
                     @endcan
                 </div>
 
-                {{-- Module 3/9 — "Classer dans un dossier" (2026-09-22, demande
-                     explicite de l'utilisateur, "les trois" points d'entrée) :
-                     toujours actionnable, aucune dépendance au statut du
-                     courrier (contrairement à Transférer ci-dessus) — un
-                     courrier archivé reste classable (Module 9,
-                     retrouvabilité). --}}
+                {{-- Permet de classer dans un dossier sans dépendre du statut, même pour un courrier archivé. --}}
                 @if ($this->peutClasser)
                     <div class="mt-3 border-t border-brand-border pt-3 dark:border-zinc-700">
                         <div class="flex items-center justify-between gap-2">
@@ -1372,13 +1070,7 @@
                     </div>
                 @endif
 
-                {{-- Module 9 — "Décharge" (2026-10-05, specifications-modules-GEC.md
-                     point 5) : uniquement sur un courrier ARCHIVÉ — un
-                     original ne se "prête" qu'une fois le dossier clos.
-                     Jamais deux décharges actives en même temps pour le même
-                     courrier (voir Courrier::dechargeActive(), un seul
-                     emprunt non rendu possible — WorkflowService::emettreDecharge()
-                     le revérifie aussi côté serveur). --}}
+                {{-- Permet d'émettre une décharge seulement sur un courrier archivé, une à la fois. --}}
                 @if ($this->peutEmettreDecharge)
                     <div class="mt-3 border-t border-brand-border pt-3 dark:border-zinc-700">
                         @if ($courrier->dechargeActive)
@@ -1386,7 +1078,7 @@
                                 <div class="min-w-0">
                                     <flux:text class="text-xs text-zinc-500">{{ __('Original emprunté') }}</flux:text>
                                     <div class="truncate text-sm font-medium">
-                                        {{ $courrier->dechargeActive->numero_reference }} — {{ $courrier->dechargeActive->emprunteur->name }}
+                                        {{ $courrier->dechargeActive->numero_reference }} - {{ $courrier->dechargeActive->emprunteur->name }}
                                     </div>
                                     <flux:text class="text-xs text-zinc-400">{{ $courrier->dechargeActive->emprunte_le->format('d/m/Y H:i') }}</flux:text>
                                 </div>
@@ -1405,15 +1097,9 @@
                     </div>
                 @endif
             </div>
+            @endunless
 
-            {{-- Module 3/9 — modale "Classer dans un dossier" : le déclencheur
-                 vit dans "Actions rapides" ci-dessus, mais un flux:modal se
-                 réfère par nom (pas par position DOM) — placée ici pour
-                 rester proche de son déclencheur. Gated par peutClasser comme
-                 le bouton lui-même — l'autorisation réelle est de toute façon
-                 revérifiée côté serveur (ouvrirClassement/classerDansDossier/
-                 retirerDuDossier), ceci évite juste d'exposer le formulaire
-                 dans le DOM à qui ne peut pas l'utiliser. --}}
+            {{-- Place ici la fenêtre de classement, près de son déclencheur, réservée à qui a le droit de classer. --}}
             @if ($this->peutClasser)
                 <flux:modal name="classement-dossier-modal" class="w-full max-w-sm">
                     <div class="space-y-4">
@@ -1422,32 +1108,9 @@
                         @if ($this->dossiersAccessibles->isEmpty())
                             <flux:text class="text-zinc-500">{{ __('Aucun dossier de classement accessible. Créez-en un depuis "Dossiers & Archives".') }}</flux:text>
                         @else
-                            {{-- 2026-10-12, bug réel (capture d'écran utilisateur,
-                                 "Choisissez un dossier" affiché deux fois ET malgré
-                                 un dossier visiblement affiché) — deux correctifs :
-                                 1. <flux:select> (via <flux:with-field>, voir
-                                    vendor/livewire/flux/stubs/.../with-field.blade.php
-                                    ligne 49) rend DÉJÀ <flux:error :name="..."/>
-                                    automatiquement — le @error(...) manuel qui
-                                    suivait dupliquait le même message.
-                                 2. :placeholder="..." rend un <option value=""
-                                    disabled selected> (vendor, select/variants/
-                                    default.blade.php) — un <select> natif ne peut
-                                    PAS fiablement garder une option DÉSACTIVÉE
-                                    "sélectionnée" après le morph Livewire qui
-                                    synchronise wire:model=null : le navigateur
-                                    retombe silencieusement sur la première option
-                                    RÉELLE (ACTIVÉE) du menu, qui s'affiche donc
-                                    comme choisie alors que dossierAClasserId reste
-                                    bien null côté serveur (d'où le rejet correct à
-                                    la soumission, mais trompeur visuellement — un
-                                    seul dossier existant au moment du bug rendait
-                                    le symptôme particulièrement visible). Remplacé
-                                    par notre PROPRE première option, vide mais
-                                    ACTIVÉE — un <select> natif peut toujours
-                                    afficher fiablement une option activée. --}}
+                            {{-- Corrige le sélecteur de dossier, qui affichait deux fois « Choisissez un dossier ». --}}
                             <flux:select wire:model="dossierAClasserId" :label="__('Dossier')">
-                                <flux:select.option value="">{{ __('— Choisir un dossier —') }}</flux:select.option>
+                                <flux:select.option value="">{{ __('Choisir un dossier') }}</flux:select.option>
                                 @foreach ($this->dossiersAccessibles as $dossier)
                                     <flux:select.option value="{{ $dossier->id }}">{{ $dossier->nom }}</flux:select.option>
                                 @endforeach
@@ -1469,11 +1132,7 @@
                 </flux:modal>
             @endif
 
-            {{-- Module 9 — modale "Émettre une décharge" (2026-10-05), même
-                 patron que la modale "Classer dans un dossier" juste
-                 au-dessus : déclencheur dans "Actions rapides", gated par
-                 peutEmettreDecharge côté vue ET revérifié côté serveur
-                 (ouvrirDecharge/emettreDecharge). --}}
+            {{-- Place ici la fenêtre d'émission d'une décharge, réservée à qui en a le droit et vérifiée côté serveur. --}}
             @if ($this->peutEmettreDecharge)
                 <flux:modal name="decharge-modal" class="w-full max-w-sm">
                     <div class="space-y-4">
@@ -1482,13 +1141,9 @@
                             {{ __('Une décharge sera générée avec un numéro de reçu unique, tracée dans l\'historique du courrier.') }}
                         </flux:text>
 
-                        {{-- 2026-10-12 — mêmes deux correctifs que la modale
-                             "Classer dans un dossier" ci-dessus (@error
-                             redondant avec <flux:with-field>, placeholder
-                             désactivé peu fiable après un morph Livewire) : voir
-                             son commentaire détaillé pour le mécanisme exact. --}}
-                        <flux:select wire:model="dechargeEmprunteurId" :label="__('Emprunteur')">
-                            <flux:select.option value="">{{ __('— Choisir un utilisateur —') }}</flux:select.option>
+                        {{-- Applique les mêmes correctifs que la fenêtre de classement. --}}
+                        <flux:select wire:model="dechargeEmprunteurId" :label="__('Emprunteur')" label:class="champ-obligatoire">
+                            <flux:select.option value="">{{ __('Choisir un utilisateur') }}</flux:select.option>
                             @foreach ($this->utilisateursPourDecharge as $utilisateur)
                                 <flux:select.option value="{{ $utilisateur->id }}">{{ $utilisateur->name }}</flux:select.option>
                             @endforeach
@@ -1517,11 +1172,11 @@
                         <flux:heading level="3">{{ __('Informations sur l\'expéditeur') }}</flux:heading>
                     </div>
                     <dl class="space-y-2 text-sm">
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Nom') }}</dt><dd class="font-medium">{{ $courrier->expediteur_nom ?: '—' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Organisation') }}</dt><dd class="font-medium">{{ $courrier->expediteur_organisation ?: '—' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Email') }}</dt><dd class="font-medium">{{ $courrier->expediteur_email ?: '—' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Téléphone') }}</dt><dd class="font-medium">{{ $courrier->expediteur_telephone ?: '—' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Adresse') }}</dt><dd class="text-end font-medium">{{ $courrier->expediteur_adresse ?: '—' }}</dd></div>
+                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Nom') }}</dt><dd class="font-medium">{{ $courrier->expediteur_nom ?: '-' }}</dd></div>
+                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Organisation') }}</dt><dd class="font-medium">{{ $courrier->expediteur_organisation ?: '-' }}</dd></div>
+                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Email') }}</dt><dd class="font-medium">{{ $courrier->expediteur_email ?: '-' }}</dd></div>
+                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Téléphone') }}</dt><dd class="font-medium">{{ $courrier->expediteur_telephone ?: '-' }}</dd></div>
+                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Adresse') }}</dt><dd class="text-end font-medium">{{ $courrier->expediteur_adresse ?: '-' }}</dd></div>
                     </dl>
                 </div>
             @endif

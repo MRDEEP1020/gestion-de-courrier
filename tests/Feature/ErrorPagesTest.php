@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// 2026-09-22, demande explicite de l'utilisateur ("rather than showing that
+// demande explicite de l'utilisateur ("rather than showing that
 // page we should show him like what happening and error or something") —
 // la page 403 brute de Laravel (aucune navigation, aucune explication) est
 // remplacée par resources/views/errors/403.blade.php, habillée comme le

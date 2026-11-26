@@ -17,33 +17,24 @@ class ReplicateFichierJob implements ShouldQueue
 
     public int $tries = 3;
 
-    // Règle n°4 (complétée) — "stockage local en priorité + réplication
-    // automatique vers un stockage cloud de secours" (confirmé par le client,
-    // voir DECISIONS.md). L'écriture primaire (disque `s3`, local/on-premise)
-    // n'attend jamais cette copie : elle part en Job après coup, jamais dans
-    // le cycle requête/réponse (Règle n°1). Un chemin, pas un modèle complet,
-    // pour rester utilisable aussi bien pour le document principal (Module 2)
-    // que pour une pièce jointe (Module 1) sans dépendre de leur relation.
+    // Copie un fichier vers le stockage de secours après coup, sans retarder l'écriture principale.
     public function __construct(public string $chemin) {}
 
     public function handle(): void
     {
         if (blank(config('filesystems.disks.s3_backup.bucket'))) {
-            // Aucun stockage de secours configuré (dev sans identifiants cloud,
-            // voir .env) — jamais bloquant, jamais un échec (Règle n°1).
+            // Ne fait rien sans stockage de secours configuré.
             return;
         }
 
         if (! Storage::disk('s3')->exists($this->chemin)) {
-            // Le fichier primaire a disparu entre le dispatch et l'exécution
-            // (cas limite) : rien à répliquer, pas une panne à re-tenter.
+            // Ne réplique pas un fichier disparu entre-temps.
             Log::warning('Réplication ignorée : fichier introuvable sur le disque primaire', ['chemin' => $this->chemin]);
 
             return;
         }
 
-        // Flux plutôt que chargement en mémoire : les documents scannés (PDF/TIFF
-        // haute résolution) peuvent dépasser plusieurs Mo (Règle n°3, esprit).
+        // Copie en flux pour ne pas charger de gros fichiers en mémoire.
         $flux = Storage::disk('s3')->readStream($this->chemin);
 
         try {
@@ -55,8 +46,7 @@ class ReplicateFichierJob implements ShouldQueue
         }
     }
 
-    // Règle n°1 — échec loggé de façon exploitable. Le document reste
-    // disponible sur le disque primaire : seule la copie de secours manque.
+    // Journalise l'échec, le document restant disponible sur le disque principal.
     public function failed(?Throwable $exception): void
     {
         Log::error('Échec de la réplication vers le stockage de secours', [

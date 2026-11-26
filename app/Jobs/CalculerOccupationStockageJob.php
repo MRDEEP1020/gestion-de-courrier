@@ -15,13 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FilesystemAdapter;
 use Throwable;
 
-// Module 9 — occupation du stockage (2026-11-09, demande « on doit aussi
-// pouvoir voir l'espace de stockage », voir DECISIONS.md) : parcourt le
-// stockage principal et la copie de secours (liste des fichiers seulement,
-// jamais leur contenu), totalise par type, compte les fichiers absents de la
-// sauvegarde et relève l'espace libre du disque. Règle n°1 : lister tout le
-// stockage ne se fait jamais dans une requête. Chaque nuit (avec rattrapage)
-// et sur demande depuis Sécurité & Audit › Stockage.
+// Calcule l'occupation du stockage en listant les fichiers sans les lire, chaque nuit ou à la demande.
 class CalculerOccupationStockageJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -45,8 +39,7 @@ class CalculerOccupationStockageJob implements ShouldBeUnique, ShouldQueue
 
         $sauvegarde = filled(config('filesystems.disks.s3_backup.bucket')) ? $this->inventaire('s3_backup') : null;
 
-        // Les pages d'aperçu se refont à partir des originaux : elles ne
-        // sont pas copiées vers la sauvegarde et ne comptent pas comme manquantes.
+        // Ne compte pas les pages d'aperçu comme manquantes dans la sauvegarde, car elles se refont depuis les originaux.
         $manquants = $sauvegarde === null ? null : collect(array_keys(array_diff_key($principal, $sauvegarde)))
             ->reject(fn (string $chemin) => self::type($chemin) === 'apercus')
             ->count();
@@ -67,7 +60,7 @@ class CalculerOccupationStockageJob implements ShouldBeUnique, ShouldQueue
         ]);
     }
 
-    // Type d'un fichier d'après son chemin (Règle n°4 : nommage prévisible).
+    // Donne le type d'un fichier d'après son chemin.
     public static function type(string $chemin): string
     {
         $segments = explode('/', $chemin);
@@ -85,8 +78,7 @@ class CalculerOccupationStockageJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * Taille stockée de chaque fichier (contenu chiffré compris), sans lire
-     * aucun fichier : une seule liste par disque.
+     * Donne la taille stockée de chaque fichier, avec une seule liste par disque.
      *
      * @return array<string, int>
      */

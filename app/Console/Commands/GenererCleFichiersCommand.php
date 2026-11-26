@@ -6,15 +6,11 @@ use Illuminate\Console\Command;
 
 class GenererCleFichiersCommand extends Command
 {
-    protected $signature = 'gec:cle-fichiers {--force : Remplacer une clé déjà présente (les fichiers chiffrés avec l\'ancienne deviennent illisibles)}';
+    // Supprime l'option de remplacement de clé, qui rendait les fichiers existants illisibles.
+    protected $signature = 'gec:cle-fichiers';
 
-    // Module 9 — clé de chiffrement des fichiers (2026-11-09, voir
-    // DECISIONS.md « Fichiers : chiffrement, aperçu sécurisé, aucun
-    // téléchargement »). Écrite dans .env comme key:generate, jamais
-    // affichée (une clé dans un terminal finit dans un historique ou une
-    // capture d'écran) : l'administrateur la recopie lui-même depuis .env
-    // vers un coffre, hors du serveur.
-    protected $description = 'Module 9 — crée la clé de chiffrement des fichiers (GEC_FICHIERS_CLE) dans .env, sans l\'afficher';
+    // Génère la clé de chiffrement des fichiers dans le fichier d'environnement, sans jamais l'afficher.
+    protected $description = 'Module 9 - crée la clé de chiffrement des fichiers (GEC_FICHIERS_CLE) dans .env, sans l\'afficher';
 
     public function handle(): int
     {
@@ -29,8 +25,9 @@ class GenererCleFichiersCommand extends Command
         $contenu = (string) file_get_contents($fichier);
         $existante = preg_match('/^GEC_FICHIERS_CLE=(.+)$/m', $contenu, $m) === 1 && trim($m[1]) !== '';
 
-        if ($existante && ! $this->option('force')) {
+        if ($existante) {
             $this->warn('Une clé est déjà configurée : rien n\'a été changé. Elle déchiffre les fichiers existants, ne la remplacez pas.');
+            $this->line('Pour en changer sans perdre les fichiers : php artisan gec:rotation-cle fichiers');
 
             return self::SUCCESS;
         }

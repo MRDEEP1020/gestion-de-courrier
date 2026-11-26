@@ -11,10 +11,7 @@ return new class extends Migration
         Schema::table('services', function (Blueprint $table) {
             $table->foreignId('parent_id')->nullable()->after('id')
                 ->constrained('services')->nullOnDelete();
-            // 'direction' | 'service' | 'sous_service' — défaut 'service' :
-            // les 14 services réels existants deviennent des nœuds racine de
-            // type "service", strictement inchangés (aucune direction
-            // fabriquée au-dessus).
+            // Donne un type à chaque service, « service » par défaut pour les services existants.
             $table->string('type')->default('service')->after('parent_id');
             $table->softDeletes();
             $table->index('parent_id');

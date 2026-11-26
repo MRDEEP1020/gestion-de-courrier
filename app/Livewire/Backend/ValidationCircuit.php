@@ -6,8 +6,7 @@ use Livewire\Component;
 
 class ValidationCircuit extends Component
 {
-    // Module 4 — Circuit de validation (Workflow)
-    // Phase 1 : circuit générique unique (voir PRD.md, hors scope : circuits multiples)
+    // Page du circuit de validation, qui n'a pour l'instant qu'un seul circuit générique.
 
     public function render()
     {

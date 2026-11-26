@@ -15,8 +15,7 @@ use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 3/9 — "Dossiers & Archives" (2026-09-21). Voir DECISIONS.md "Module
-// 3 — dossiers de classement" : l'arbre démarre VIDE (aucun dossier
+// Module 3/9 — "Dossiers & Archives" : l'arbre démarre VIDE (aucun dossier
 // fabriqué), le partage est un octroi par utilisateur (pas un privilège).
 class DossierClassementListTest extends TestCase
 {
@@ -57,7 +56,7 @@ class DossierClassementListTest extends TestCase
     public function test_un_agent_sans_aucun_privilege_lie_ne_peut_pas_ouvrir_la_page(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
-        // Depuis le 2026-09-23 : dossiers_classement.voir (plus courriers.rechercher).
+        // Depuis le dossiers_classement.voir (plus courriers.rechercher).
         Privilege::where('cle', 'dossiers_classement.voir')->firstOrFail()->profils()->detach();
 
         $this->actingAs($agent);
@@ -199,7 +198,7 @@ class DossierClassementListTest extends TestCase
 
     // ===== Partager (deux boîtes) =====
 
-    // PENTEST (2026-09-24) — trouvé EN CORRIGEANT le test suivant :
+    // PENTEST — trouvé EN CORRIGEANT le test suivant :
     // partageDisponibles() ignorait un $dossier null (sans le garde-fou de
     // partageAssignes() juste en dessous, "return collect() vide") et
     // listait alors TOUS les utilisateurs de l'organisation. Comme la
@@ -238,7 +237,7 @@ class DossierClassementListTest extends TestCase
             ->call('ajouterPartage', $beneficiaire->id);
 
         $this->assertTrue($dossier->utilisateursAutorises()->where('users.id', $beneficiaire->id)->exists());
-        // 2026-10-09 (audit "list me all").
+        // (audit "list me all").
         Notification::assertSentTo($beneficiaire, DossierPartageNotification::class, fn ($n) => $n->action === 'partage' && $n->envoyePar?->id === $createur->id);
 
         $test->call('retirerPartage', $beneficiaire->id);
@@ -247,7 +246,7 @@ class DossierClassementListTest extends TestCase
         Notification::assertSentTo($beneficiaire, DossierPartageNotification::class, fn ($n) => $n->action === 'revoque' && $n->envoyePar?->id === $createur->id);
     }
 
-    // PENTEST (2026-09-24, "next page then") — dossierAPartager() (#[Computed],
+    // PENTEST ("next page then") — dossierAPartager() (#[Computed],
     // alimente les deux boîtes de la modale "Partager" : noms/emails)
     // chargeait le dossier depuis $this->dossierAPartagerId SANS jamais
     // revérifier l'autorisation — contrairement à dossierSelectionne(), juste
@@ -351,7 +350,7 @@ class DossierClassementListTest extends TestCase
         $this->assertNotSoftDeleted($parent);
     }
 
-    // ===== Ajouter/retirer des courriers (2026-09-22, "les trois" points
+    // ===== Ajouter/retirer des courriers ("les trois" points
     // d'entrée pour ranger un courrier dans un dossier) =====
 
     public function test_la_recherche_de_courriers_a_ajouter_exclut_ceux_deja_dans_le_dossier(): void
@@ -378,7 +377,7 @@ class DossierClassementListTest extends TestCase
         $this->assertTrue($resultats->pluck('id')->contains($nonClasse->id));
     }
 
-    // Signalé explicitement par l'utilisateur (2026-09-22, "PAGINATIONS") :
+    // Signalé explicitement par l'utilisateur ("PAGINATIONS") :
     // le picker limitait silencieusement à 15 résultats sans pagination.
     public function test_la_recherche_de_courriers_a_ajouter_est_paginee(): void
     {
@@ -552,5 +551,28 @@ class DossierClassementListTest extends TestCase
         $test = Livewire::test(DossierClassementList::class)->call('selectionnerDossier', $dossier->id);
 
         $this->assertNull($test->get('dossierSelectionne'));
+    }
+
+    // (inventaire des statistiques) — le nombre de « Tous les
+    // dossiers » doit correspondre aux lignes du tableau de ce nœud (tous les
+    // courriers du périmètre, classés ou non), pas seulement aux classés.
+    public function test_le_compteur_tous_les_dossiers_compte_aussi_les_courriers_non_classes(): void
+    {
+        $utilisateur = $this->utilisateurAvecProfil('Collaborateur');
+        $this->accorderCreer($utilisateur);
+        $this->accorderGererTout($utilisateur);
+        Privilege::where('cle', 'courriers.voir_tout')->firstOrFail()->users()->attach($utilisateur->id);
+        $this->actingAs($utilisateur);
+
+        $service = Service::factory()->create();
+        $dossier = DossierClassement::create(['nom' => 'Factures', 'cree_par_id' => $utilisateur->id, 'responsable_id' => $utilisateur->id]);
+        $this->courrier($service, ['dossier_classement_id' => $dossier->id]);
+        $this->courrier($service);
+        $this->courrier($service);
+
+        $test = Livewire::test(DossierClassementList::class);
+
+        $this->assertSame(3, $test->get('totalTousLesCourriers'));
+        $this->assertSame(3, $test->get('courriersDuNoeud')->total());
     }
 }

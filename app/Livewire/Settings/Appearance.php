@@ -7,10 +7,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-// 2026-10-27 — l'apparence est enregistrée sur le compte (users.apparence),
-// plus seulement dans le navigateur : elle suit l'utilisateur et ne déborde
-// jamais sur le compte suivant ouvert sur le même poste. Appliquée à chaque
-// page par partials/head.blade.php, avant le script d'apparence de Flux.
+// Enregistre l'apparence choisie sur le compte, pour qu'elle suive l'utilisateur d'un poste à l'autre.
 #[Title('Appearance settings')]
 class Appearance extends Component
 {
@@ -29,7 +26,7 @@ class Appearance extends Component
 
         Auth::user()->forceFill(['apparence' => $valeur])->save();
 
-        // Appliquée tout de suite dans la page (sans rechargement).
+        // Applique l'apparence tout de suite dans la page.
         $this->dispatch('apparence-changee', apparence: $valeur);
     }
 }

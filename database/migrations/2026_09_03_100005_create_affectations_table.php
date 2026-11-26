@@ -8,8 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 6 — journal append-only des (ré)affectations.
-        // L'affectation en cours d'un courrier = dernière ligne (par created_at) pour ce courrier_id.
+        // Journal en écriture seule des affectations, l'affectation en cours étant la dernière ligne du courrier.
         Schema::create('affectations', function (Blueprint $table) {
             $table->id();
             $table->foreignId('courrier_id')->constrained('courriers')->cascadeOnDelete();

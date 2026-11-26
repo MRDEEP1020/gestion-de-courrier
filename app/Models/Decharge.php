@@ -5,9 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// Module 9 — "Décharge" (reçu d'emprunt d'un original physique archivé,
-// specifications-modules-GEC.md point 5). Jamais supprimée (Règle n°5) :
-// une décharge "rendue" garde sa ligne, seul `rendu_le` se renseigne.
+// Reçu d'emprunt d'un original archivé, jamais supprimé : une décharge rendue garde sa ligne.
 class Decharge extends Model
 {
     protected $fillable = [
@@ -29,9 +27,7 @@ class Decharge extends Model
         ];
     }
 
-    // Numéro de reçu dérivé de l'id auto-incrémenté (voir commentaire de la
-    // migration) — généré ici plutôt que confié à l'appelant, pour qu'un
-    // seul point du code sache comment ce numéro est construit.
+    // Construit le numéro de reçu à partir de l'identifiant, à un seul endroit du code.
     protected static function booted(): void
     {
         static::created(function (self $decharge) {

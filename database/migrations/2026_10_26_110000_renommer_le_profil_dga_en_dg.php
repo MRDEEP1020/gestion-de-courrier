@@ -3,12 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-// 2026-10-26, demande explicite de l'utilisateur (« it is dg not dga », puis
-// « fais-les ») — le profil « DGA » est celui du Directeur Général : renommé
-// « DG ». Données uniquement ; les privilèges et les utilisateurs restent
-// attachés au même profil (même id). Sans effet si le profil n'existe pas
-// encore (base neuve : ProfilSeeder crée directement « DG ») ou si un profil
-// « DG » existe déjà (jamais deux profils fusionnés en silence).
+// Renomme le profil « DGA » en « DG », sans rien changer si le profil n'existe pas ou si « DG » existe déjà.
 return new class extends Migration
 {
     public function up(): void

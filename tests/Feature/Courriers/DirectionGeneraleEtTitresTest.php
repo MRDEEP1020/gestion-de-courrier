@@ -15,7 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-26 (voir DECISIONS.md "Titres des chefs et Direction Générale"),
+// 
 // notes de l'utilisateur : « Directeur → Direction, Chef de département →
 // Département, Responsable → Service ».
 //
@@ -176,7 +176,7 @@ class DirectionGeneraleEtTitresTest extends TestCase
 
         $this->assertSame('enregistre', $courrier->refresh()->statut);
 
-        // 2026-10-29 — ordre remise → signature → transmission : l'accueil
+        // ordre remise → signature → transmission : l'accueil
         // remet l'original, la DG signe sa réception.
         $this->actingAs($this->agent);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])

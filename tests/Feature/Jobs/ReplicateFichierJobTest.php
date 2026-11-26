@@ -8,8 +8,8 @@ use Tests\TestCase;
 
 class ReplicateFichierJobTest extends TestCase
 {
-    // Règle n°4 (complétée) — "stockage local en priorité + réplication
-    // automatique vers un stockage cloud de secours" (voir DECISIONS.md).
+    // "stockage local en priorité + réplication
+    // automatique vers un stockage cloud de secours".
     // AWS_BACKUP_BUCKET est vide par défaut en test (phpunit.xml) : chaque
     // test qui a besoin d'un disque de secours actif le configure lui-même,
     // pour ne jamais dépendre d'un vrai MinIO/S3 en tâche de fond.
@@ -31,7 +31,7 @@ class ReplicateFichierJobTest extends TestCase
     public function test_sans_disque_de_secours_configure_la_replication_est_ignoree(): void
     {
         // AWS_BACKUP_BUCKET vide (défaut de test) : le job ne doit toucher à
-        // aucun disque et ne jamais échouer (Règle n°1 — jamais bloquant).
+        // aucun disque et ne jamais échouer (jamais bloquant).
         $this->assertSame('', config('filesystems.disks.s3_backup.bucket'));
 
         app()->call([new ReplicateFichierJob('courriers/2026/DIR/doc.pdf'), 'handle']);

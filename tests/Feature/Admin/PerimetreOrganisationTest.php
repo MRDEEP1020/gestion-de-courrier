@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module "Organisation" v2 (2026-09-22, spec §18/§19) — QUATRIÈME gate
+// Module "Organisation" v2 (spec §18/§19) — QUATRIÈME gate
 // cumulatif de CourrierPolicy/Courrier::scopeVisiblePar() : le périmètre
 // d'accès organisationnel, opt-in comme le gate dossier (voir
 // CourrierDossierAccesTest, même principe). Un utilisateur sans périmètre

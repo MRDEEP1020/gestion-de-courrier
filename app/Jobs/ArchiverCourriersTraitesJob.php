@@ -12,12 +12,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — "un courrier clôturé (statut « Traité ») est automatiquement
-// transféré vers l'espace d'archivage" (specifications-modules-GEC.md).
-// PREMIÈRE tâche planifiée de ce projet (voir bootstrap/app.php,
-// ->withSchedule() — le Scheduler n'avait jamais été câblé avant ce
-// changement, voir DECISIONS.md). Règle n°1 : Job, jamais une vérification
-// à chaque chargement de page.
+// Archive automatiquement les courriers traités, par une tâche planifiée.
 class ArchiverCourriersTraitesJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -33,8 +28,7 @@ class ArchiverCourriersTraitesJob implements ShouldQueue
                     try {
                         $workflowService->archiverAutomatiquement($courrier);
                     } catch (Throwable $e) {
-                        // Règle n°1 — un courrier en échec ne doit jamais
-                        // interrompre le traitement des autres du même lot.
+                        // Ne laisse pas un courrier en échec interrompre les autres du lot.
                         report($e);
                         Log::error('Échec de l\'archivage automatique', [
                             'courrier_id' => $courrier->id,

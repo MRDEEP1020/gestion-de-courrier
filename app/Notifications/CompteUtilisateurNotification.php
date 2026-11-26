@@ -5,25 +5,24 @@ namespace App\Notifications;
 use App\Concerns\NotificationTempsReel;
 use App\Services\NotificationPreferenceService;
 use App\Models\User;
+use App\Notifications\Messages\MessageGec;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-// Module 7 étendu (2026-10-09, audit "list me all") — UserList::
-// enregistrerEdition() (profil/privilège/confidentialité/service changés)
-// et basculerActif() : l'utilisateur concerné ne l'apprenait jusqu'ici
-// jamais — risque réel pour un compte désactivé, qui ne comprendrait pas
-// pourquoi il ne peut plus se connecter.
+// Prévient un utilisateur que son compte a été modifié, activé ou désactivé.
 class CompteUtilisateurNotification extends Notification implements ShouldQueue
 {
     use NotificationTempsReel, Queueable;
 
+    // Abandonne sans échec si le courrier, le dossier ou la personne n'existe plus.
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
-        // 'modifie' (profil/privilège/confidentialité/service) ou
-        // 'active'/'desactive' (statut du compte).
+        // Indique si le compte est modifié, activé ou désactivé.
         public string $action,
-        // 2026-10-12 — voir CourrierNotification pour le contexte complet.
+        // Voir la notification des courriers pour le contexte.
         public ?User $envoyePar = null,
     ) {}
 
@@ -63,10 +62,19 @@ class CompteUtilisateurNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        $message = (new MessageGec)
+            ->etiquette(__('Votre compte GEC'), match ($this->action) { 'active' => 'succes', 'desactive' => 'danger', default => 'info' })
+            ->apercu($this->libelle().'.')
             ->subject(__('[GEC] :libelle', ['libelle' => $this->libelle()]))
             ->greeting(__('Bonjour :nom,', ['nom' => $notifiable->name]))
-            ->line($this->libelle())
-            ->action(__('Voir mon compte'), route('profile.edit'));
+            ->line($this->libelle());
+
+        // Compte désactivé : aucun bouton, la personne ne peut plus se connecter.
+        if ($this->action === 'desactive') {
+            return $message->line(__('Vous ne pouvez plus vous connecter à GEC. Pour toute question, contactez l\'administrateur de la plateforme.'));
+        }
+
+        // Lien simple : la connexion habituelle est demandée (seuls les courriers ont un accès limité sans connexion).
+        return $message->action(__('Voir mon compte'), route('profile.edit'));
     }
 }

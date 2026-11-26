@@ -1,0 +1,2 @@
+@props(['ton' => 'info'])
+[{{ $slot }}]

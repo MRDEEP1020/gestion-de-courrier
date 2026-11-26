@@ -1,9 +1,6 @@
 <?php
 
-/**
- * This script adds the Livewire ⚡ emoji prefix to blade files.
- * Run after composer create-project to add emojis to filenames.
- */
+/** Ajoute le préfixe éclair ⚡ aux fichiers Blade, à lancer après la création du projet. */
 $basePath = __DIR__.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views';
 
 $files = [];

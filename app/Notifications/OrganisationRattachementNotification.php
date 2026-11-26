@@ -5,27 +5,26 @@ namespace App\Notifications;
 use App\Concerns\NotificationTempsReel;
 use App\Models\OrganizationUnit;
 use App\Models\User;
+use App\Notifications\Messages\MessageGec;
 use App\Services\NotificationPreferenceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-// Module 7 étendu (2026-10-09, audit "list me all") — OrganisationIndex::
-// ajouterUtilisateur()/definirCommeResponsable() : un utilisateur rattaché
-// à une entité de l'organigramme, ou désigné responsable, ne l'apprenait
-// jusqu'ici que s'il consultait lui-même la page Organisation.
+// Prévient un utilisateur rattaché à une entité de l'organigramme, ou désigné responsable.
 class OrganisationRattachementNotification extends Notification implements ShouldQueue
 {
     use NotificationTempsReel, Queueable;
 
+    // Abandonne sans échec si le courrier, le dossier ou la personne n'existe plus.
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
         public OrganizationUnit $unite,
-        // 'rattache' (membre de travail) ou 'responsable' (désigné responsable).
+        // Indique s'il est rattaché ou désigné responsable.
         public string $action,
-        // 2026-10-12 — voir CourrierNotification pour le contexte complet
-        // (demande utilisateur "who send it"). Auth::user() au moment de
-        // l'appel, nullable pour compat avec un job déjà en file.
+        // Indique l'auteur de l'action, facultatif pour les anciennes notifications en file.
         public ?User $envoyePar = null,
     ) {}
 
@@ -46,7 +45,7 @@ class OrganisationRattachementNotification extends Notification implements Shoul
         return [
             'libelle' => $this->libelle(),
             'sous_libelle' => null,
-            'lien' => route('admin.organisation', ['noeudId' => $this->unite->id]),
+            'lien' => $this->lienCible($notifiable),
             'icone' => $this->action === 'responsable' ? 'star' : 'building-office-2',
             'couleur' => 'blue',
             'envoye_par' => $this->envoyePar?->name,
@@ -55,10 +54,27 @@ class OrganisationRattachementNotification extends Notification implements Shoul
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        return (new MessageGec)
+            ->etiquette($this->action === 'responsable' ? __('Responsable désigné') : __('Nouveau rattachement'))
+            ->apercu($this->libelle().'.')
             ->subject(__('[GEC] :libelle', ['libelle' => $this->libelle()]))
             ->greeting(__('Bonjour :nom,', ['nom' => $notifiable->name]))
-            ->line($this->libelle())
-            ->action(__('Voir l\'organisation'), route('admin.organisation', ['noeudId' => $this->unite->id]));
+            ->line($this->libelle().'.')
+            ->details([__('Unité') => $this->unite->name])
+            ->action($this->peutVoirLOrganisation($notifiable) ? __('Voir l\'organisation') : __('Ouvrir GEC'),
+                $this->lienCible($notifiable));
+    }
+
+    // L'unité dans l'organigramme pour qui peut ouvrir cette page ; sinon le tableau de bord, jamais une page refusée.
+    private function lienCible(object $notifiable): string
+    {
+        return $this->peutVoirLOrganisation($notifiable)
+            ? route('admin.organisation', ['noeudId' => $this->unite->id])
+            : route('dashboard');
+    }
+
+    private function peutVoirLOrganisation(object $notifiable): bool
+    {
+        return $notifiable instanceof User && $notifiable->can('viewAny', OrganizationUnit::class);
     }
 }

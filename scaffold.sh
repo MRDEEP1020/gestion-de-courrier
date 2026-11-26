@@ -1,7 +1,5 @@
 #!/bin/bash
-# scaffold.sh — Crée le squelette de dossiers/fichiers du projet GEC
-# Structure volontairement à plat (MVC Laravel classique) — pas de sous-dossiers
-# par module. À lancer une seule fois, à la racine du projet Laravel.
+# Cree le squelette de dossiers et de fichiers du projet, a plat, a lancer une seule fois a la racine.
 
 set -e
 
@@ -33,8 +31,7 @@ class Profil extends Model
 }
 EOF
 
-# --- Fichiers presque vides (skeleton avec juste namespace + classe) ---
-# Structure à plat : le nom du fichier identifie le module (voir commentaire).
+# --- Fichiers presque vides, avec seulement l'espace de noms et la classe ---
 
 cat > app/Livewire/EnregistrementForm.php << 'EOF'
 <?php

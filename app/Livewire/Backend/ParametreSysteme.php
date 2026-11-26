@@ -16,33 +16,13 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-// Module 1/5/7 — "Paramètres système" (2026-09-23, voir DECISIONS.md
-// "Paramètres système configurables") : demande explicite de l'utilisateur
-// — "those small things that usually need to be coded has to [be] done
-// through the UI now", format du numéro de référence donné en exemple.
-// Remplace config/gec.php (fichier) par App\Models\Parametre (ligne
-// singleton en base, éditable ici). Gardé par le privilège
-// `administration.sla` déjà existant (repurpose de l'entrée sidebar
-// "SLA & Alertes", jusque-là "Bientôt disponible") : même privilège,
-// mêmes profils par défaut (Administrateur seul) — pas de nouvelle clé.
-//
-// "Group A / Group B" (2026-09-24, voir DECISIONS.md "Paramètres système
-// configurables — Groupe A/B") : Group A = 5 réglages numériques
-// supplémentaires (ex-`const` codées en dur) ; Group B = gestion complète
-// (ajout/renommage/activation/ordre) des 3 listes de référence Module 1
-// (type de document, mode de réception, priorité), sur App\Models\ListeReference.
-// Les actions Group B prennent effet immédiatement (comme UserList::ajouter()),
-// contrairement aux réglages numériques ci-dessus qui restent groupés
-// derrière le bouton "Enregistrer" unique.
+// Page de réglage du système (numéros, délais, listes de référence) qui remplace l'ancien fichier de configuration.
 #[Title('Paramètres système')]
 class ParametreSysteme extends Component
 {
     public string $numeroReferencePrefixe = '';
 
-    // Chaîne et non int (2026-10-28, erreur réelle « Property [...] not found
-    // on component ») : champ lié en wire:model.live — vidé pendant la saisie,
-    // un int faisait retirer la propriété par Livewire et l'aperçu plantait.
-    // Validé comme entier à l'enregistrement.
+    // Texte et non entier, car Livewire retire un entier vidé du formulaire.
     public string $numeroReferenceChiffresSequence = '6';
 
     public string $slaJoursDefaut = '10';
@@ -51,27 +31,16 @@ class ParametreSysteme extends Component
 
     public string $slaRelanceJours = '2';
 
-    // Nullable = escalade désactivée (2026-10-05, Module 7, "escalade...
-    // configurable selon le niveau de retard") — contrairement aux 3
-    // réglages SLA ci-dessus, obligatoires, celui-ci est un champ vide
-    // valide (Rule n°2 — primitif, jamais un objet, une chaîne vide reste
-    // un primitif comme les autres).
+    // Laisser vide désactive l'escalade.
     public string $slaEscaladeJours = '';
 
-    // Un champ par type de document RÉEL (CourrierForm::typesDocument(),
-    // Group B ci-dessous — désormais une vraie liste gérée depuis cette
-    // page, plus une constante figée). Valeur vide = pas de délai
-    // spécifique pour ce type, repli sur slaJoursDefaut (voir
-    // Parametre::delaiSlaPour()). Uniquement des primitifs (Règle n°2) :
-    // tableau [type => chaîne numérique|''].
+    // Un champ par type de document, vide quand le délai par défaut s'applique.
     public array $slaParType = [];
 
     public array $notificationsDefaut = [];
 
-    // ===== Group A — anciennes public const codées en dur =====
-    // Réglages numériques en chaînes (2026-10-28) : un int vidé dans le
-    // formulaire était retiré par Livewire puis revenait à sa valeur par
-    // défaut du code, enregistrée sans erreur ; validés comme entiers.
+    // ===== Groupe A — anciennes constantes codées en dur =====
+    // Réglages numériques gardés sous forme de texte, puis validés comme entiers.
     public string $niveauConfidentialiteMax = '5';
 
     public string $scanResolutionMinimale = '600';
@@ -82,29 +51,26 @@ class ParametreSysteme extends Component
 
     public string $dashboardDelaiMoyenPeriodeJours = '90';
 
-    // 2026-11-11 — validité d'un mot de passe en jours, 0 = jamais
-    // (User::doitRenouvelerMotDePasse()). Chaîne pour la même raison que ci-dessus.
+    // Durée de validité d'un mot de passe en jours, 0 pour ne jamais l'expirer.
     public string $motDePasseExpirationJours = '90';
 
-    // ===== Modèle de décharge (2026-10-28) — [champ => texte], voir
-    // Parametre::modeleDechargeParDefaut() ; enregistré avec le reste. =====
+    // ===== Modèle de décharge =====
     public array $modeleDecharge = [];
 
-    // Format du numéro de décharge (2026-10-28) — même principe que le
-    // numéro de référence ; les numéros déjà émis ne changent jamais.
+    // Format du numéro de décharge, sans effet sur ceux déjà émis.
     public string $dechargeNumeroPrefixe = 'ACC';
 
-    // Chaîne pour la même raison que $numeroReferenceChiffresSequence.
+    // Texte pour la même raison que plus haut.
     public string $dechargeNumeroChiffres = '6';
 
-    // ===== Group B — ajout d'une nouvelle valeur par liste =====
+    // ===== Groupe B — ajout d'une valeur à une liste =====
     public string $nouveauTypeDocument = '';
 
     public string $nouveauModeReception = '';
 
     public string $nouvellePriorite = '';
 
-    // ===== Group B — renommage en ligne (une seule ligne à la fois) =====
+    // ===== Groupe B — renommage en ligne =====
     public ?int $renommageListeId = null;
 
     public string $renommageListeValeur = '';
@@ -131,6 +97,7 @@ class ParametreSysteme extends Component
         $this->dechargeNumeroPrefixe = $parametres->decharge_numero_prefixe ?? 'ACC';
         $this->dechargeNumeroChiffres = (string) ($parametres->decharge_numero_chiffres ?? 6);
         $this->notificationsDefaut = app(NotificationPreferenceService::class)->preferencesParDefaut();
+        $this->chargerModelesDocuments();
 
         $parType = $parametres->sla_par_type ?? [];
         foreach (CourrierForm::typesDocument() as $type) {
@@ -138,19 +105,13 @@ class ParametreSysteme extends Component
         }
     }
 
-    // Règle n°6 — mount() n'est PAS rappelé entre deux actions Livewire sur
-    // le même composant monté : chaque action mutante doit revérifier le
-    // privilège elle-même plutôt que de compter sur le contrôle fait à mount().
+    // Revérifie le privilège à chaque action, car le montage n'est pas rejoué entre deux actions.
     private function verifierAcces(): void
     {
         abort_unless(Auth::user()->hasPrivilege('administration.sla'), 403);
     }
 
-    // Aperçu du PROCHAIN numéro réel — lecture seule de la séquence de
-    // l'année en cours (jamais incrémentée ici, voir NumeroSequence,
-    // consommée uniquement par NumeroReferenceGenerator::generer()) —
-    // recalculé à chaque frappe grâce à wire:model.live sur les 2 champs
-    // concernés, sans toucher à la vraie séquence.
+    // Montre le prochain numéro de référence sans toucher à la séquence réelle.
     #[Computed]
     public function apercuProchainNumero(): string
     {
@@ -159,14 +120,13 @@ class ParametreSysteme extends Component
         $prochain = $dernier + 1;
 
         $prefixe = trim($this->numeroReferencePrefixe) ?: 'GEC';
-        // Champ vide ou incomplet pendant la saisie : 6 chiffres en attendant.
+        // Utilise 6 chiffres tant que la saisie est vide ou incomplète.
         $chiffres = max(1, min(10, (int) $this->numeroReferenceChiffresSequence ?: 6));
 
         return sprintf('%s-%d-%0'.$chiffres.'d', $prefixe, $annee, $prochain);
     }
 
-    // Exemple du prochain numéro de décharge au format saisi — la séquence
-    // suit l'ordre des transferts (id), recalculé à chaque frappe.
+    // Montre le prochain numéro de décharge au format saisi.
     #[Computed]
     public function apercuNumeroDecharge(): string
     {
@@ -252,9 +212,7 @@ class ParametreSysteme extends Component
             'modeleDecharge.cadre_recu' => __('cadre « reçu par »'),
         ]);
 
-        // Lignes vides retirées — un type sans valeur saisie retombe sur le
-        // délai par défaut (voir Parametre::delaiSlaPour()), jamais stocké
-        // comme 0 ou une chaîne vide.
+        // Retire les lignes vides pour qu'un type sans valeur retombe sur le délai par défaut.
         $parType = collect($data['slaParType'])
             ->filter(fn ($valeur) => $valeur !== null && $valeur !== '')
             ->map(fn ($valeur) => (int) $valeur)
@@ -285,10 +243,7 @@ class ParametreSysteme extends Component
                 ->all(),
         ]);
 
-        // Le numéro de référence déjà généré NE CHANGE JAMAIS
-        // (specifications-modules-GEC.md, "une fois confirmé ne changera
-        // plus jamais") — seul l'AFFICHAGE du prochain numéro change,
-        // jamais la séquence déjà consommée en base.
+        // Ne change que l'affichage du prochain numéro, jamais ceux déjà générés.
         Parametre::invaliderCache();
 
         $this->numeroReferencePrefixe = strtoupper($data['numeroReferencePrefixe']);
@@ -298,8 +253,7 @@ class ParametreSysteme extends Component
         Flux::toast(variant: 'success', text: __('Paramètres enregistrés.'));
     }
 
-    // Remet les textes d'origine dans le formulaire — appliqués seulement
-    // après « Enregistrer », comme les autres réglages.
+    // Remet les textes d'origine dans le formulaire, sans les enregistrer.
     public function retablirModeleDecharge(): void
     {
         $this->verifierAcces();
@@ -307,24 +261,95 @@ class ParametreSysteme extends Component
         $this->modeleDecharge = Parametre::modeleDechargeParDefaut();
         $this->resetErrorBag();
 
-        Flux::toast(text: __('Modèle par défaut rétabli dans le formulaire — cliquez sur « Enregistrer » pour l\'appliquer.'));
+        Flux::toast(variant: 'warning', text: __('Modèle par défaut rétabli dans le formulaire - cliquez sur « Enregistrer » pour l\'appliquer.'));
     }
 
-    // ===== Group B — actions sur les listes de référence =====
+    // ===== Modèles de documents (bordereau, accusé de réception, rapports) =====
+
+    // Textes enregistrés par document (vides = texte par défaut) : [document => [champ => texte]].
+    public array $modelesDocuments = [];
+
+    // Document en cours de modification dans la fenêtre.
+    public string $modeleEdite = '';
+
+    private function chargerModelesDocuments(): void
+    {
+        $enregistres = Parametre::actuel()->modeles_documents ?? [];
+
+        $this->modelesDocuments = collect(Parametre::MODELES_DOCUMENTS)->map(
+            fn (array $modele, string $cle) => collect($modele['champs'])->map(
+                fn (array $champ, string $nom) => (string) ($enregistres[$cle][$nom] ?? '')
+            )->all()
+        )->all();
+    }
+
+    public function ouvrirModeleDocument(string $cle): void
+    {
+        $this->verifierAcces();
+        abort_unless(isset(Parametre::MODELES_DOCUMENTS[$cle]), 404);
+
+        $this->chargerModelesDocuments();
+        $this->modeleEdite = $cle;
+        $this->resetErrorBag();
+
+        Flux::modal('modele-document')->show();
+    }
+
+    public function enregistrerModeleDocument(): void
+    {
+        $this->verifierAcces();
+        abort_unless(isset(Parametre::MODELES_DOCUMENTS[$this->modeleEdite]), 404);
+
+        $cle = $this->modeleEdite;
+        $regles = [];
+        foreach (Parametre::MODELES_DOCUMENTS[$cle]['champs'] as $nom => [, , $max]) {
+            $regles["modelesDocuments.{$cle}.{$nom}"] = ['nullable', 'string', 'max:'.$max];
+        }
+        $this->validate($regles);
+
+        // Ne garde que ce qui diffère du texte par défaut : un champ vidé retrouve le texte d'origine.
+        $enregistres = Parametre::actuel()->modeles_documents ?? [];
+        $enregistres[$cle] = collect(Parametre::MODELES_DOCUMENTS[$cle]['champs'])->mapWithKeys(fn (array $champ, string $nom) => [
+            $nom => trim((string) ($this->modelesDocuments[$cle][$nom] ?? '')),
+        ])->filter(fn (string $texte, string $nom) => $texte !== '' && $texte !== Parametre::MODELES_DOCUMENTS[$cle]['champs'][$nom][1])->all();
+
+        Parametre::actuel()->update(['modeles_documents' => $enregistres]);
+        Parametre::invaliderCache();
+
+        Flux::modal('modele-document')->close();
+        Flux::toast(variant: 'success', text: __('Modèle du document enregistré : il s\'applique aux prochains PDF.'));
+    }
+
+    // Remet les textes d'origine du document en cours de modification.
+    public function retablirModeleDocument(): void
+    {
+        $this->verifierAcces();
+        abort_unless(isset(Parametre::MODELES_DOCUMENTS[$this->modeleEdite]), 404);
+
+        foreach (array_keys(Parametre::MODELES_DOCUMENTS[$this->modeleEdite]['champs']) as $nom) {
+            $this->modelesDocuments[$this->modeleEdite][$nom] = '';
+        }
+
+        Flux::toast(variant: 'warning', text: __('Textes d\'origine rétablis dans le formulaire - cliquez sur « Enregistrer » pour l\'appliquer.'));
+    }
+
+    // ===== Groupe B — actions sur les listes de référence =====
 
     private function creerValeurListe(string $type, string $valeur, string $proprieteAReinitialiser): void
     {
         $this->verifierAcces();
 
+        // Valide sous le nom du champ saisi, pour que l'erreur s'affiche sous lui.
         $data = Validator::make(
-            ['valeur' => trim($valeur)],
-            ['valeur' => [
+            [$proprieteAReinitialiser => trim($valeur)],
+            [$proprieteAReinitialiser => [
                 'required', 'string', 'max:255',
                 Rule::unique('listes_reference', 'valeur')->where('type', $type),
             ]],
             [],
-            ['valeur' => __('valeur')],
+            [$proprieteAReinitialiser => __('valeur')],
         )->validate();
+        $data['valeur'] = $data[$proprieteAReinitialiser];
 
         $ordreMax = ListeReference::where('type', $type)->max('ordre');
 
@@ -381,21 +406,19 @@ class ParametreSysteme extends Component
 
         $liste = ListeReference::findOrFail($this->renommageListeId);
 
-        // Défense en profondeur : le bouton "Renommer" est déjà masqué côté
-        // vue pour une valeur `protege` (ex. "Sinistre", "email", "fax") —
-        // une logique métier par chaîne exacte en dépend ailleurs
-        // (CourrierForm::estUnSinistre(), OCR, flux confidentiel).
+        // Refuse de renommer une valeur protégée, déjà masquée dans la vue.
         abort_if($liste->protege, 403);
 
         $data = Validator::make(
-            ['valeur' => trim($this->renommageListeValeur)],
-            ['valeur' => [
+            ['renommageListeValeur' => trim($this->renommageListeValeur)],
+            ['renommageListeValeur' => [
                 'required', 'string', 'max:255',
                 Rule::unique('listes_reference', 'valeur')->where('type', $liste->type)->ignore($liste->id),
             ]],
             [],
-            ['valeur' => __('valeur')],
+            ['renommageListeValeur' => __('valeur')],
         )->validate();
+        $data['valeur'] = $data['renommageListeValeur'];
 
         $liste->update(['valeur' => $data['valeur']]);
 
@@ -404,10 +427,7 @@ class ParametreSysteme extends Component
         Flux::toast(variant: 'success', text: __('Valeur renommée.'));
     }
 
-    // Désactivation = retirée des NOUVEAUX formulaires uniquement, jamais
-    // des courriers déjà enregistrés avec cette valeur (voir DECISIONS.md) —
-    // mais jamais la DERNIÈRE valeur active d'une liste, sous peine de
-    // Rule::in([]) qui rejetterait tout nouvel enregistrement.
+    // Retire la valeur des nouveaux formulaires sans toucher aux courriers existants, et garde toujours une valeur active par liste.
     public function basculerActif(int $id): void
     {
         $this->verifierAcces();

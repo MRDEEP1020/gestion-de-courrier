@@ -1,30 +1,15 @@
-{{-- Actions du circuit de traitement dans l'en-tête de la fiche, à côté de
-     « Télécharger » / « Imprimer » (2026-10-29, « Circuit de traitement :
-     bouton au niveau de « téléchargement » avec condition à chaque étape du
-     circuit », précisé : « i wanted the circuit to appear beside those
-     buttons rather than in the tab since they are hidden there ») —
-     auparavant dans l'onglet « Circuit de traitement », que les utilisateurs
-     ne voyaient pas. Chaque bouton garde EXACTEMENT sa condition d'avant
-     (étape du courrier + droit de l'utilisateur, Policy côté serveur) : on
-     ne voit que les actions de l'étape en cours qu'on a le droit de faire.
-     Actions principales en boutons ; secondaires (délai, réaffectation,
-     attente, rejet) dans le menu « Autres actions ». Chaque bouton ouvre sa
-     modale (partials/circuit-modales.blade.php, hors des onglets).
-     2026-10-29 (« it should appear only when a condition is met not all of
-     it like that ») — une étape à la fois après l'acceptation : remise de
-     l'original (accueil) → signature de la réception (service) →
-     « Affecter » (un seul bouton, « Me l'affecter et commencer » dans sa
-     modale) ; « Autres actions » attend aussi la fin de la décharge. --}}
+{{-- Affiche dans l'en-tête de la fiche les actions du circuit de traitement. --}}
+{{-- Accès limité (lien d'e-mail sans connexion) : seulement accepter / refuser, remise et signature de l'original, --}}
+{{-- transmission et affectation (voir App\Services\AccesRestreint::ACTIONS, contrôlé aussi côté serveur). --}}
 @php
+    $restreint = $this->accesRestreint;
     $dechargeEnAttente = $courrier->statut === 'enregistre' && ! $courrier->dechargeTerminee();
     $transfertCircuit = $courrier->dernierTransfert;
     $actionDelai = $courrier->statut !== 'enregistre' && $this->peutFixerDelai;
     $actionReaffecter = $this->droits['reaffecter'] && $courrier->affectationCourante && in_array($courrier->statut, ['affecte', 'en_traitement', 'en_validation', 'en_attente_information']);
     $actionAttente = $this->droits['mettreEnAttente'] && in_array($courrier->statut, ['affecte', 'en_traitement', 'en_validation'], true);
     $actionRejeter = $this->droits['rejeter'] && ! in_array($courrier->statut, ['traite', 'archive', 'rejete'], true);
-    // 2026-10-30 (capture : collaborateur avec « Autres actions » ne contenant
-    // que « Mettre en attente », choix « bouton direct, pas de menu ») — une
-    // seule action secondaire : bouton direct ; deux ou plus : menu.
+    // Affiche un bouton direct pour une seule action secondaire, un menu pour deux ou plus.
     $actionsSecondaires = $dechargeEnAttente ? [] : array_values(array_filter([
         $actionDelai ? ['modale' => 'delai-modal', 'icone' => 'clock', 'libelle' => __('Modifier le délai'), 'danger' => false] : null,
         $actionReaffecter ? ['modale' => 'reaffecter-modal', 'icone' => 'arrow-path', 'libelle' => __('Réaffecter'), 'danger' => false] : null,
@@ -33,14 +18,21 @@
     ]));
 @endphp
 
-{{-- Module 1/4 — l'accueil transfère au service. --}}
-@if ($courrier->statut === 'en_attente_de_transfert' && $this->peutTransferer)
+{{-- Permet à l'accueil de transférer au service. --}}
+@if (! $restreint && $courrier->statut === 'en_attente_de_transfert' && $this->peutTransferer)
     <flux:modal.trigger name="transferer-modal">
         <flux:button variant="primary" icon="arrow-right-circle">{{ __('Transférer au service') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- Le responsable du service destinataire accepte ou refuse. --}}
+{{-- Permet à la personne affectée d'un service de suivi d'envoyer au service concerné. --}}
+@if (! $restreint && $this->peutOrienter)
+    <flux:modal.trigger name="orienter-modal">
+        <flux:button variant="primary" icon="arrow-right-circle">{{ __('Envoyer au service concerné') }}</flux:button>
+    </flux:modal.trigger>
+@endif
+
+{{-- Permet au responsable du service destinataire d'accepter ou de refuser. --}}
 @if ($courrier->statut === 'en_cours_de_transfert' && $this->peutDeciderTransfert)
     <flux:modal.trigger name="accepter-transfert-modal">
         <flux:button variant="primary" icon="check">{{ __('Accepter le courrier') }}</flux:button>
@@ -50,7 +42,7 @@
     </flux:modal.trigger>
 @endif
 
-{{-- Décharge : remise de l'original (accueil), signature de la réception (service). --}}
+{{-- Gère la décharge : remise de l'original par l'accueil, signature de la réception par le service. --}}
 @if ($transfertCircuit?->estAccepte() && $this->peutMarquerOriginalRemis)
     <flux:modal.trigger name="remise-original-modal">
         <flux:button variant="primary" icon="document-check">{{ __('Marquer l\'original comme remis') }}</flux:button>
@@ -62,28 +54,30 @@
     </flux:modal.trigger>
 @endif
 
-{{-- Module 1/9 — pli confidentiel remis directement à son destinataire. --}}
-@if ($this->peutCloturerConfidentiel)
+{{-- Permet de remettre un pli confidentiel à son destinataire. --}}
+@if (! $restreint && $this->peutCloturerConfidentiel)
     <flux:modal.trigger name="confidentiel-remis-modal">
         <flux:button variant="primary" icon="lock-closed">{{ __('Marquer comme remis') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- 2026-10-23 — transmission à une unité placée sous l'entité. --}}
+{{-- Permet de transmettre à une unité placée sous l'entité. --}}
 @if ($this->peutTransmettre && $this->unitesSubordonnees->isNotEmpty())
     <flux:modal.trigger name="transmettre-modal">
         <flux:button variant="primary" icon="arrow-down-right">{{ __('Transmettre à une unité') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- Module 6 — première affectation, une fois la décharge remise et signée. --}}
+{{-- Permet la première affectation, une fois la décharge remise et signée. --}}
 @if ($this->peutAffecterPremiere)
     <flux:modal.trigger name="affecter-modal">
         <flux:button variant="primary" icon="user-plus">{{ __('Affecter') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- Module 4 — collaborateur affecté : démarrer / soumettre. --}}
+{{-- La suite du circuit (traitement, validation, signature DG, trésorerie, relances…) demande de se connecter. --}}
+@unless ($restreint)
+{{-- Permet au collaborateur affecté de démarrer et de soumettre. --}}
 @if ($this->peutTraiter && $courrier->statut === 'affecte')
     <flux:modal.trigger name="demarrer-modal">
         <flux:button variant="primary" icon="play">{{ __('Démarrer le traitement') }}</flux:button>
@@ -94,7 +88,7 @@
             <flux:button variant="primary" icon="check-badge">{{ __('Valider directement') }}</flux:button>
         </flux:modal.trigger>
     @endif
-    {{-- 2026-10-29 — absent pour le chef qui traite lui-même (CourrierPolicy::traiteLuiMeme()). --}}
+    {{-- Masque l'action pour le chef qui traite lui-même. --}}
     @if ($this->droits['soumettreValidation'])
         <flux:modal.trigger name="soumettre-modal">
             <flux:button :variant="$this->droits['validerDirectement'] ? 'outline' : 'primary'" icon="paper-airplane">{{ __('Soumettre pour validation') }}</flux:button>
@@ -102,7 +96,7 @@
     @endif
 @endif
 
-{{-- Module 4 — responsable de service : valider, signature DG, renvoyer. --}}
+{{-- Permet au responsable de valider, d'envoyer en signature DG ou de renvoyer. --}}
 @if ($courrier->statut === 'en_validation' && $this->peutValider)
     <flux:modal.trigger name="valider-modal">
         <flux:button variant="primary" icon="check-badge">{{ __('Valider') }}</flux:button>
@@ -119,7 +113,7 @@
     @endif
 @endif
 
-{{-- 2026-10-09 — DG : signe et clôture, ou signe et transmet à la trésorerie. --}}
+{{-- Permet à la DG de signer et clôturer, ou de signer et transmettre à la trésorerie. --}}
 @if ($courrier->statut === 'en_attente_signature_dg' && $this->peutSignerDg)
     <flux:modal.trigger name="signer-cloturer-modal">
         <flux:button variant="primary" icon="identification">{{ __('Signer et clôturer') }}</flux:button>
@@ -129,30 +123,28 @@
     </flux:modal.trigger>
 @endif
 
-{{-- 2026-10-09 — Trésorerie : clôture après le décaissement. --}}
+{{-- Permet à la trésorerie de clôturer après le décaissement. --}}
 @if ($courrier->statut === 'en_attente_tresorerie' && $this->peutTraiterTresorerie)
     <flux:modal.trigger name="tresorerie-modal">
         <flux:button variant="primary" icon="banknotes">{{ __('Marquer comme traité') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- Reprise après une mise en attente. --}}
+{{-- Permet de reprendre après une mise en attente. --}}
 @if ($this->droits['reprendre'] && $courrier->statut === 'en_attente_information')
     <flux:modal.trigger name="reprendre-modal">
         <flux:button variant="primary" icon="play">{{ __('Reprendre le traitement') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- 2026-10-30 (Module 7, « on doit pouvoir les relancer manuellement ») —
-     bouton visible, pas dans « Autres actions » : le chef suit un courrier
-     affecté à quelqu'un d'autre (CourrierPolicy::relancer()). --}}
+{{-- Rend visible le bouton de relance, que le chef peut utiliser sur un courrier affecté à un autre. --}}
 @if ($this->droits['relancer'])
     <flux:modal.trigger name="relancer-modal">
         <flux:button variant="outline" icon="bell-alert">{{ __('Relancer') }}</flux:button>
     </flux:modal.trigger>
 @endif
 
-{{-- Actions secondaires, mêmes conditions qu'avant. --}}
+{{-- Regroupe les actions secondaires. --}}
 @if (count($actionsSecondaires) === 1)
     @php $seule = $actionsSecondaires[0]; @endphp
     <flux:modal.trigger :name="$seule['modale']">
@@ -175,3 +167,4 @@
         </flux:menu>
     </flux:dropdown>
 @endif
+@endunless

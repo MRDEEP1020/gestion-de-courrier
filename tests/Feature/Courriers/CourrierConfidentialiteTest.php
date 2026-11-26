@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// "Confidentialité numérique hiérarchique" (2026-09-21, voir DECISIONS.md) —
+// "Confidentialité numérique hiérarchique" —
 // le niveau MAXIMUM de l'utilisateur (User::niveau_confidentialite, 1-5) est
 // comparé numériquement au niveau du courrier (Courrier::confidentialite,
 // entier 1-5), CUMULATIF avec le système de privilèges existant
@@ -80,13 +80,12 @@ class CourrierConfidentialiteTest extends TestCase
         $this->assertTrue($admin->can('view', $courrier));
     }
 
-    // 2026-09-21 — correction explicite de l'utilisateur : contrairement à
-    // Administrateur (garde-fou anti-verrouillage volontaire), la DGA n'a
-    // PAS de bypass caché dans le code — "the dga profile will have ...
-    // niveau elevated" : c'est une donnée réelle (niveau_confidentialite)
-    // que l'administrateur configure, pas une exception basée sur le nom
-    // du profil. Une DGA jamais configurée reste donc bloquée, exactement
-    // comme n'importe quel autre profil.
+    // correction explicite de l'utilisateur : contrairement à Administrateur
+    // (garde-fou anti-verrouillage volontaire), la DGA n'a PAS de bypass caché
+    // dans le code — "the dga profile will have... niveau elevated" : c'est une
+    // donnée réelle (niveau_confidentialite) que l'administrateur configure,
+    // pas une exception basée sur le nom du profil. Une DGA jamais configurée
+    // reste donc bloquée, exactement comme n'importe quel autre profil.
     public function test_une_dga_non_configuree_reste_bloquee_comme_nimporte_qui(): void
     {
         $service = Service::factory()->create();
@@ -100,15 +99,13 @@ class CourrierConfidentialiteTest extends TestCase
         $this->assertFalse($dga->can('view', $courrier));
     }
 
-    // Une DGA correctement CONFIGURÉE (niveau réellement élevé en base, pas
-    // un bypass caché) peut consulter n'importe quel courrier — nécessaire
-    // pour qu'elle puisse ouvrir un courrier et en CONFIRMER/CORRIGER le
-    // niveau (WorkflowService::validerService()).
-    // 2026-10-23 — plus de DGA dans le circuit d'entrée (voir DECISIONS.md
-    // "Transfert direct au service et acceptation") : c'est le responsable du
-    // service destinataire, correctement configuré (niveau élevé), qui voit
-    // un courrier confidentiel transféré à son service — mais pas encore son
-    // contenu tant qu'il ne l'a pas accepté.
+    // Une DGA correctement CONFIGURÉE (niveau réellement élevé en base, pas un
+    // bypass caché) peut consulter n'importe quel courrier — nécessaire pour
+    // qu'elle puisse ouvrir un courrier et en CONFIRMER/CORRIGER le niveau
+    // (WorkflowService::validerService()). plus de DGA dans le circuit d'entrée
+    // : c'est le responsable du service destinataire, correctement configuré
+    // (niveau élevé), qui voit un courrier confidentiel transféré à son service
+    // — mais pas encore son contenu tant qu'il ne l'a pas accepté.
     public function test_un_responsable_correctement_configure_voit_le_courrier_transfere_a_son_service(): void
     {
         $responsable = User::factory()->create([
@@ -141,7 +138,7 @@ class CourrierConfidentialiteTest extends TestCase
     }
 
     // Doit bloquer même un accès par lien direct, pas seulement filtrer les
-    // listes (voir DECISIONS.md) — vérifié ici via ShowCourrier plutôt que
+    // listes — vérifié ici via ShowCourrier plutôt que
     // le seul appel Policy, pour prouver que la page réelle refuse aussi.
     public function test_laccess_direct_a_la_fiche_est_bloque_pas_seulement_les_listes(): void
     {

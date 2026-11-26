@@ -1,8 +1,7 @@
-{{-- Tableau d'archives de Sécurité & Audit (2026-10-30) — échues ou sous gel
-     juridique ; actions réservées à archives.gerer_conservation. --}}
+{{-- Affiche le tableau des archives échues ou sous gel juridique, aux actions réservées à la gestion de la conservation. --}}
 <div class="overflow-x-auto">
     <table class="w-full text-sm">
-        <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+        <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
             <tr>
                 <th class="py-3 pl-4 pr-3">{{ __('Référence') }}</th>
                 <th class="py-3 pr-3">{{ __('Objet') }}</th>
@@ -20,8 +19,8 @@
                     </td>
                     <td class="max-w-72 truncate py-4 pr-3" title="{{ $archive->objet }}">{{ $archive->objet }}</td>
                     <td class="py-4 pr-3">{{ $archive->type_document }}</td>
-                    <td class="whitespace-nowrap py-4 pr-3 tabular-nums">{{ $archive->archive_le?->format('d/m/Y') ?? '—' }}</td>
-                    <td class="whitespace-nowrap py-4 pr-3 tabular-nums">{{ $archive->conserver_jusqua?->format('d/m/Y') ?? '—' }}</td>
+                    <td class="whitespace-nowrap py-4 pr-3 tabular-nums">{{ $archive->archive_le?->format('d/m/Y') ?? '-' }}</td>
+                    <td class="whitespace-nowrap py-4 pr-3 tabular-nums">{{ $archive->conserver_jusqua?->format('d/m/Y') ?? '-' }}</td>
                     <td class="py-4 pr-4 text-center">
                         @can('gererConservation', App\Models\Courrier::class)
                             <flux:dropdown position="bottom" align="end">

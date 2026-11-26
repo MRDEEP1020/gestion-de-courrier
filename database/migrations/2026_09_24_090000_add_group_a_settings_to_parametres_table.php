@@ -5,26 +5,21 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// "Group A" (2026-09-24, voir DECISIONS.md "Paramètres système
-// configurables — Groupe A/B") : 5 réglages numériques supplémentaires,
-// tous jusqu'ici des `public const` codées en dur, tous déjà lus
-// dynamiquement partout où ils comptent (jamais de "5"/"600"/"90" recopié
-// ailleurs) — mêmes valeurs par défaut que les constantes remplacées,
-// aucun changement de comportement au déploiement.
+// Ajoute cinq réglages numériques, d'anciennes constantes, avec les mêmes valeurs par défaut.
 return new class extends Migration
 {
     public function up(): void
     {
         Schema::table('parametres', function (Blueprint $table) {
-            // Module 9 — User::NIVEAU_CONFIDENTIALITE_MAX (échelle de confidentialité).
+            // Échelle de confidentialité.
             $table->unsignedTinyInteger('niveau_confidentialite_max')->default(5);
-            // Module 2 — ScanForm::RESOLUTION_MINIMALE (px, côté le plus court).
+            // Résolution minimale d'une image, en pixels.
             $table->unsignedSmallInteger('scan_resolution_minimale')->default(600);
-            // Module 2 — ProcessDocumentOcr::CONFIANCE_MINIMALE (%).
+            // Confiance minimale de l'OCR, en pourcentage.
             $table->unsignedTinyInteger('ocr_confiance_minimale')->default(55);
-            // Module 2 — ProcessDocumentOcr::LONGUEUR_MINIMALE_TEXTE (caractères).
+            // Longueur minimale du texte OCR, en caractères.
             $table->unsignedSmallInteger('ocr_longueur_minimale_texte')->default(20);
-            // Module 10 — RefreshDashboardStatsJob::PERIODE_JOURS ("délai moyen").
+            // Période du délai moyen, en jours.
             $table->unsignedSmallInteger('dashboard_delai_moyen_periode_jours')->default(90);
         });
 

@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 // Module 1 — numéro de référence, format configurable depuis "Paramètres
-// système" (2026-09-23, voir DECISIONS.md "Paramètres système configurables").
+// système".
 class NumeroReferenceGeneratorTest extends TestCase
 {
     use RefreshDatabase;

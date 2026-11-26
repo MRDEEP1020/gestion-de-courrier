@@ -10,18 +10,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FilesystemException;
 
-// Module 9 — intégrité des fichiers archivés (2026-10-30, conformité de
-// l'archivage, voir DECISIONS.md) : empreinte SHA-256 scellée au premier
-// passage puis revérifiée (VerifierIntegriteFichiersJob). Toujours appelé
-// depuis un job (Règle n°1) : lire un fichier sur le stockage n'a pas sa
-// place dans une requête.
+// Scelle l'empreinte des fichiers archivés puis la revérifie, toujours depuis une tâche en arrière-plan.
 class IntegriteFichiers
 {
-    // Contenu présent mais indéchiffrable : ne correspond à aucune empreinte.
+    // Traite un contenu indéchiffrable comme ne correspondant à aucune empreinte.
     private const ILLISIBLE = '';
 
-    // SHA-256 calculé en flux (mémoire constante, même pour un gros PDF) ;
-    // null si le fichier est absent du stockage.
+    // Calcule l'empreinte SHA-256 en flux, ou rien si le fichier est absent du stockage.
     public function empreinteDe(string $chemin): ?string
     {
         $disque = Storage::disk('s3');
@@ -41,13 +36,7 @@ class IntegriteFichiers
         return hash_final($contexte);
     }
 
-    // Scelle l'empreinte d'un fichier (premier passage), ou, s'il a changé de
-    // chemin (déplacement à l'acceptation par le service), vérifie que son
-    // contenu est resté le même. Fichier pas encore présent : rien (repris
-    // par la vérification quotidienne), jamais une fausse alerte.
-    // `$remplacement` : le document a été légitimement remplacé (nouvelle
-    // numérisation, tracée dans l'historique) — nouvelle empreinte, jamais
-    // une alerte « modifié » (2026-11-09).
+    // Scelle l'empreinte d'un fichier, ou vérifie qu'un fichier déplacé a gardé le même contenu, sans fausse alerte.
     public function sceller(string $type, int $id, string $chemin, bool $remplacement = false): ?EmpreinteFichier
     {
         $existante = EmpreinteFichier::where('fichier_type', $type)->where('fichier_id', $id)->first();
@@ -55,14 +44,12 @@ class IntegriteFichiers
         try {
             $empreinte = $this->empreinteDe($chemin);
         } catch (FilesystemException $e) {
-            // Stockage injoignable : jamais une fausse alerte, la
-            // vérification quotidienne reprendra ce fichier.
+            // Ne lève pas d'alerte si le stockage est injoignable, la vérification quotidienne reprendra.
             Log::warning('Empreinte non scellée : stockage injoignable', compact('type', 'id', 'chemin') + ['erreur' => $e->getMessage()]);
 
             return null;
         } catch (FichierChiffreInvalide $e) {
-            // Contenu chiffré illisible (modifié sur le stockage, ou clé
-            // inconnue) : altéré s'il avait déjà une empreinte.
+            // Considère le fichier altéré si son contenu chiffré est illisible alors qu'il avait une empreinte.
             Log::error('Empreinte non scellée : fichier chiffré illisible', compact('type', 'id', 'chemin') + ['erreur' => $e->getMessage()]);
 
             if ($existante === null || $remplacement) {
@@ -109,8 +96,7 @@ class IntegriteFichiers
         return $this->appliquerResultat($existante, $empreinte);
     }
 
-    // Chemin actuel du fichier d'après son enregistrement (courrier, copie
-    // PDF/A ou pièce jointe), null si l'enregistrement n'en a plus.
+    // Donne le chemin actuel du fichier d'après son enregistrement.
     public function cheminActuel(string $type, int $id): ?string
     {
         return match ($type) {
@@ -121,11 +107,7 @@ class IntegriteFichiers
         };
     }
 
-    // Vérifie le fichier là où il se trouve AUJOURD'HUI : un fichier déplacé
-    // depuis son scellement (ex. pièces jointes rangées dans le dossier du
-    // service à l'acceptation) est relu à son nouveau chemin et comparé à la
-    // même empreinte — jamais signalé introuvable à tort (constaté le
-    // 2026-11-05 sur la vraie base, GEC-2026-000012).
+    // Vérifie le fichier à son emplacement actuel, pour ne pas signaler à tort un fichier déplacé.
     public function verifier(EmpreinteFichier $empreinte): EmpreinteFichier
     {
         $chemin = $this->cheminActuel($empreinte->fichier_type, $empreinte->fichier_id);
@@ -137,8 +119,7 @@ class IntegriteFichiers
         try {
             $calculee = $this->empreinteDe($empreinte->chemin);
         } catch (FichierChiffreInvalide) {
-            // Le stockage a bien rendu un contenu, mais il ne se déchiffre
-            // plus : modifié (l'authentification AES-GCM échoue), donc altéré.
+            // Signale un fichier modifié quand le contenu ne se déchiffre plus.
             $calculee = self::ILLISIBLE;
         }
 
@@ -165,9 +146,7 @@ class IntegriteFichiers
             $this->alerter($empreinte);
         }
 
-        // Une alerte levée reste dans l'historique (Règle n°5) : son
-        // dénouement y est inscrit aussi, pour qu'un lecteur sache qu'elle
-        // est close et pourquoi.
+        // Inscrit aussi la clôture d'une alerte dans l'historique.
         if ($retabli) {
             $this->tracer($empreinte, 'integrite_retablie', "Fichier conforme à son empreinte scellée : {$empreinte->chemin}");
         }
@@ -175,8 +154,7 @@ class IntegriteFichiers
         return $empreinte;
     }
 
-    // Une alerte par changement d'état (jamais répétée chaque jour) :
-    // journal d'erreurs + entrée dans l'historique du courrier (Règle n°5).
+    // Lève une seule alerte par changement d'état, dans le journal d'erreurs et l'historique du courrier.
     private function alerter(EmpreinteFichier $empreinte): void
     {
         Log::critical('Intégrité d\'un fichier compromise', [

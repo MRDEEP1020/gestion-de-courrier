@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Régression du bug réel du 2026-09-18 : `:expanded="... ? 'true' : 'false'"`
+// Régression du bug réel du `:expanded="... ? 'true' : 'false'"`
 // passait une CHAÎNE au composant Flux <flux:sidebar.group>, dont le stub
 // (vendor/livewire/flux/stubs/.../sidebar/group.blade.php) compare avec
 // `$expanded === true` (comparaison STRICTE) — une chaîne "true"/"false"
@@ -80,7 +80,7 @@ class SidebarTest extends TestCase
         $this->assertStringNotContainsString('open', $this->blocDisclosure($html, 'Configuration'));
     }
 
-    // Module 3/9 — "Dossiers & Archives" (2026-09-21) : les 3 placeholders
+    // Module 3/9 — "Dossiers & Archives" : les 3 placeholders
     // <x-sidebar-item-a-venir> sont remplacés par de vrais liens.
     public function test_le_groupe_dossiers_et_archives_affiche_de_vrais_liens(): void
     {

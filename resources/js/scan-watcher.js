@@ -1,25 +1,9 @@
-// Module 1/2 — dossier surveillé (2026-09-09, voir DECISIONS.md "Import
-// automatique depuis un dossier surveillé") : fonctions utilitaires pures
-// exposées sur window.ScanWatcher, consommées par le bloc Alpine x-data de
-// resources/views/livewire/frontend/scanPremier.blade.php — même
-// découpage que resources/js/passkeys.js (JS = fonctions sans état,
-// l'état/la boucle de sondage vivent dans x-data).
-//
-// API navigateur : File System Access (showDirectoryPicker) + IndexedDB.
-// Chromium uniquement (Chrome/Edge) — pas de repli pour Firefox/Safari, la
-// vue affiche un message explicatif dans ce cas plutôt que de planter.
+// Fournit les fonctions du dossier surveillé, sans état, avec les API du navigateur File System Access et IndexedDB, Chrome et Edge seulement.
 
 const EXTENSIONS_ACCEPTEES = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff'];
-// Filtre côté client volontairement un peu plus large que la règle serveur
-// (`mimes:pdf,jpg,jpeg,png,tiff`, qui sniffe le contenu réel du fichier,
-// pas son extension) — le serveur reste seul juge final (Règle n°6),
-// ce filtre n'est qu'une aide pour ignorer le bruit évident (.ds_store,
-// fichiers temporaires du scanner, etc.).
+// Filtre un peu plus large que le serveur, qui reste seul juge, pour ignorer le bruit évident.
 
-// 2026-11-09 (voir DECISIONS.md « Scans conservés et rangés sur le poste de
-// numérisation ») : sous-dossier où chaque scan enregistré est rangé, dans
-// le dossier surveillé lui-même. listerEntrees() ne lit que le premier
-// niveau : un fichier rangé n'est jamais réimporté.
+// Range chaque scan enregistré dans un sous-dossier, que la lecture du premier niveau ne réimporte jamais.
 const DOSSIER_RANGEMENT = 'Courriers enregistrés';
 
 const DB_NOM = 'gec-scan-watcher';
@@ -87,24 +71,12 @@ async function oublierDossier(db) {
     signalerChangement();
 }
 
-// 2026-10-08 (retour utilisateur : "reset the app so those olds ones can
-// be new again") — vide UNIQUEMENT le suivi "déjà traité" (STORE_FICHIERS,
-// voir fichierTraite()/marquerFichierTraite()), jamais la configuration du
-// dossier (STORE_DOSSIER) elle-même : un fichier déjà présent dans le
-// dossier surveillé, auparavant importé (ou rejeté), redevient éligible à
-// un nouvel import au prochain cycle — utile en test/démo, sans devoir
-// re-choisir le dossier ni couper la surveillance. signalerChangement()
-// n'est PAS appelé ici : contrairement à oublierDossier()/definirActif(),
-// vider ce store ne change ni l'état affiché (etat/actif/permission) ni
-// rien que les autres onglets auraient besoin de resynchroniser.
+// Vide le suivi des fichiers déjà traités, sans toucher à la configuration du dossier, pour qu'ils redeviennent importables.
 async function viderFichiersTraites(db) {
     await demande(transaction(db, STORE_FICHIERS, 'readwrite').clear());
 }
 
-// 2026-10-30 (« can we have the option to choose which too ») — même
-// principe que viderFichiersTraites(), limité aux fichiers cochés sur la
-// page Administration › Dossier surveillé : liste du suivi (le plus récent
-// d'abord), puis oubli des seules clés choisies.
+// Oublie seulement les fichiers cochés dans la liste du suivi, du plus récent au plus ancien.
 async function listerFichiersTraites(db) {
     const tous = await demande(transaction(db, STORE_FICHIERS, 'readonly').getAll());
 
@@ -117,11 +89,7 @@ async function oublierFichiersTraites(db, cles) {
     await Promise.all(cles.map((cle) => demande(store.delete(cle))));
 }
 
-// 2026-09-24 (voir DECISIONS.md "Dossier surveillé : configuration dans
-// l'administration") — activation/désactivation PERSISTANTE de l'import
-// automatique sur ce poste, pilotée depuis la page d'administration.
-// Un enregistrement antérieur sans champ `actif` est considéré actif
-// (comportement d'avant ce changement).
+// Active ou désactive l'import automatique de ce poste, un ancien enregistrement sans champ étant considéré actif.
 function estActif(enregistrement) {
     return enregistrement !== null && enregistrement.actif !== false;
 }
@@ -137,16 +105,14 @@ async function definirActif(db, actif) {
     signalerChangement();
 }
 
-// Prévient les autres onglets du même navigateur (page Numérisation /
-// Nouveau courrier déjà ouvertes) qu'une configuration a changé : ils
-// démarrent ou arrêtent l'import sans rechargement.
+// Prévient les autres onglets qu'une configuration a changé, pour qu'ils démarrent ou arrêtent l'import sans rechargement.
 const CANAL = 'BroadcastChannel' in window ? new BroadcastChannel('gec-scan-watcher') : null;
 
 function signalerChangement() {
     CANAL?.postMessage('configuration');
 }
 
-// Renvoie la fonction de désabonnement (appelée par destroy() du composant).
+// Renvoie la fonction de désabonnement, appelée à la destruction du composant.
 function surChangement(rappel) {
     CANAL?.addEventListener('message', rappel);
 
@@ -167,8 +133,7 @@ async function marquerFichierTraite(db, entree) {
     await demande(transaction(db, STORE_FICHIERS, 'readwrite').put(entree));
 }
 
-// Housekeeping — appelé une fois à l'ouverture : évite une croissance
-// illimitée du store 'fichiers' sur un poste utilisé pendant des mois.
+// Nettoie le suivi à l'ouverture, pour éviter qu'il grossisse sans fin.
 async function purgerFichiersAnciens(db) {
     const store = transaction(db, STORE_FICHIERS, 'readwrite');
     const seuil = Date.now() - PURGE_APRES_JOURS * 24 * 60 * 60 * 1000;
@@ -201,14 +166,7 @@ async function listerEntrees(handle) {
     return entrees;
 }
 
-// $wire.upload() appelé directement depuis ce composant Alpine ne produit
-// jamais de requête réseau (constaté en conditions réelles, cause identique
-// à celle documentée sur creerBrouillon() ci-dessous — voir DECISIONS.md
-// 2026-09-09). Le scan manuel (input réel + clic) fonctionne, lui,
-// parfaitement, via le même mécanisme Livewire déclenché par un vrai
-// évènement natif. On reproduit ce chemin : un <input type="file"> caché
-// (voir scanPremier.blade.php, wire:model="document"), rempli via
-// DataTransfer et un vrai évènement "change".
+// Passe par un champ de fichier caché rempli par programme, car l'envoi direct n'atteint jamais le réseau.
 function televerser(inputCache, file) {
     return new Promise((resolve, reject) => {
         let etabli = false;
@@ -248,7 +206,7 @@ function televerser(inputCache, file) {
             etabli = true;
             clearTimeout(delai);
             nettoyer();
-            reject({ type: 'televersement' }); // Livewire ne transmet aucun détail d'erreur exploitable ici
+            reject({ type: 'televersement' }); // Livewire ne transmet aucun détail exploitable de l'erreur.
         }
 
         inputCache.addEventListener('livewire-upload-finish', surFin);
@@ -261,19 +219,7 @@ function televerser(inputCache, file) {
     });
 }
 
-// Root cause trouvée le 2026-09-09 (voir DECISIONS.md) : this.$wire (magic
-// Alpine, vendor/livewire/livewire/dist/livewire.esm.js:13592) résout le
-// composant via findComponentByEl(el) à CHAQUE accès, avec un catch
-// silencieux qui renvoie un no-op () => {} si el n'est plus rattaché à un
-// composant suivi (ex. après un morph Livewire qui remplace le nœud DOM
-// d'origine) — typeof "function" mais renvoie undefined à l'appel. C'est
-// aussi ce qui a très probablement bloqué $wire.upload() ci-dessus.
-// window.Livewire.find(id) interroge un registre global par id STABLE,
-// sans dépendre d'un élément DOM mis en cache : cet id est capturé une
-// seule fois dans init() (là où $wire est confirmé fiable) et réutilisé
-// pour toute la durée de la surveillance — ne jamais garder this.$wire
-// au-delà de l'appel immédiat qui l'a résolu depuis ce genre de contexte
-// (boucle setInterval, callback asynchrone tardif).
+// Retrouve le composant par son identifiant stable, car la référence Alpine devient inutilisable après une mise à jour de la page.
 function creerBrouillon(wireId) {
     return new Promise((resolve, reject) => {
         let etabli = false;
@@ -319,7 +265,7 @@ function creerBrouillon(wireId) {
     });
 }
 
-// Premier nom libre dans `dossier` : « base.ext », sinon « base (2).ext »…
+// Donne le premier nom libre dans le dossier, avec un numéro en cas de collision.
 async function nomLibre(dossier, base, extension) {
     for (let n = 1; ; n++) {
         const nom = n === 1 ? `${base}.${extension}` : `${base} (${n}).${extension}`;
@@ -336,13 +282,7 @@ async function nomLibre(dossier, base, extension) {
     }
 }
 
-// Range un scan déjà enregistré comme courrier (2026-11-09) :
-// « Courriers enregistrés/{année}/{mois}/{référence}.{ext} » (pièce jointe :
-// « {référence}-annexe-{n° de scan} »). Copie puis vérification de la
-// taille AVANT de supprimer l'original — jamais un scan perdu en route
-// (FileSystemFileHandle.move() n'est pas garanti hors du stockage privé du
-// navigateur). Refuse de toucher un fichier qui n'est plus celui importé
-// (même nom, autre contenu).
+// Range un scan enregistré par année, mois et référence, en vérifiant la copie avant de supprimer l'original.
 async function rangerFichier(dossier, entree, info) {
     let source;
 
@@ -406,32 +346,10 @@ window.ScanWatcher = {
     creerBrouillon,
 };
 
-// Composant Alpine enregistré ici plutôt qu'inline dans le Blade
-// (x-data="{ ... }") : les messages traduits (__()) contiennent des
-// apostrophes, et @js() les encode en JSON avec des guillemets doubles —
-// incompatible avec un attribut HTML x-data lui-même délimité par des
-// guillemets doubles. Les traductions arrivent donc en attributs data-*
-// (échappement HTML normal, aucun conflit), lus une fois dans init().
-// 2026-10-30 — bug réel (capture : carte « Configuration sur ce poste »
-// vide) : enregistré seulement sur 'alpine:init', qui ne se déclenche qu'au
-// chargement complet d'une page. Arrivé par la barre latérale
-// (wire:navigate), ce script se charge APRÈS le démarrage d'Alpine : le
-// composant n'était jamais enregistré, ni sur Administration › Dossier
-// surveillé ni sur Numérisation / Nouveau courrier (import automatique
-// arrêté sans erreur visible). Enregistré tout de suite si Alpine tourne
-// déjà (voir la fin du fichier).
+// Enregistre le composant ici plutôt que dans la page, car les traductions contiennent des apostrophes, et même si Alpine tourne déjà.
 const enregistrerSurveillanceDossier = () => {
     window.Alpine.data('surveillanceDossier', () => ({
-        // Deux modes (2026-09-24, voir DECISIONS.md "Dossier surveillé :
-        // configuration dans l'administration"), lus sur data-mode :
-        //   - 'config' (page Administration › Dossier surveillé) : choisir le
-        //     dossier, activer/désactiver, autoriser l'accès — n'importe
-        //     jamais rien lui-même ;
-        //   - 'execution' (Numérisation, Nouveau courrier) : importe
-        //     automatiquement, sans aucun bouton de configuration.
-        // États : chargement | non_pris_en_charge
-        //   config    : a_choisir | configure
-        //   execution : non_configure | a_reprendre | en_surveillance | en_pause_erreur
+        // Gère deux modes : la configuration, qui choisit et active le dossier, et l'exécution, qui importe sans configuration.
         mode: 'execution',
         etat: 'chargement',
         actif: false,
@@ -441,17 +359,12 @@ const enregistrerSurveillanceDossier = () => {
         nomDossier: '',
         totalImportes: 0,
         totalRejetes: 0,
-        // Objet {nomFichier: {statut, raison}} — reflète l'état COURANT de
-        // chaque fichier détecté dans le dossier, affiché dès la détection
-        // (pas seulement une fois importé) : demande explicite de
-        // l'utilisateur (2026-09-09), voir DECISIONS.md.
+        // Garde l'état actuel de chaque fichier détecté dans le dossier, dès sa détection.
         journal: {},
         messageErreur: '',
-        // 2026-10-08 — confirmation après reinitialiserFichiersTraites(),
-        // distincte de messageErreur (pas une erreur).
+        // Garde le message de confirmation après une réinitialisation, distinct des erreurs.
         messageConfirmation: '',
-        // 2026-10-30 — mode config : fichiers déjà traités de ce poste, et
-        // clés cochées pour les rendre importables à nouveau.
+        // Garde les fichiers déjà traités de ce poste et ceux cochés pour redevenir importables.
         fichiersTraites: [],
         selectionFichiers: [],
         messages: {},
@@ -459,17 +372,12 @@ const enregistrerSurveillanceDossier = () => {
         desabonner: null,
         enCoursDeTraitement: false,
         tailleVues: {},
-        // 2026-11-09 — rangement des scans enregistrés sur ce poste :
-        // null (pas encore vérifié) | 'actif' | 'a_autoriser' (écriture
-        // dans le dossier pas encore accordée par Chrome).
+        // Indique si le rangement des scans est actif, ou si l'écriture n'a pas encore été accordée.
         rangement: null,
         rangementEnCours: false,
         totalRanges: 0,
         surEnregistrement: null,
-        // Id Livewire stable du composant (this.$wire.$id), capturé une
-        // seule fois ici pendant que $wire est fiable — voir creerBrouillon()
-        // dans scan-watcher.js pour pourquoi on ne réaccède plus jamais à
-        // this.$wire directement après ce point.
+        // Garde l'identifiant stable du composant, capturé une seule fois.
         wireId: null,
 
         async init() {
@@ -490,20 +398,17 @@ const enregistrerSurveillanceDossier = () => {
 
             await this.charger();
 
-            // Configuration changée dans un autre onglet (page
-            // d'administration) : appliquée ici sans rechargement.
+            // Applique sans rechargement une configuration changée dans un autre onglet.
             this.desabonner = window.ScanWatcher.surChangement(() => this.charger());
 
-            // 2026-11-09 — un courrier vient d'être enregistré (évènement
-            // Livewire de RegistrationForm) : son scan est rangé sur le poste.
+            // Range sur le poste le scan d'un courrier qui vient d'être enregistré.
             if (this.mode === 'execution') {
                 this.surEnregistrement = () => this.rangerScans();
                 window.addEventListener('courrier-enregistre', this.surEnregistrement);
             }
         },
 
-        // Navigation wire:navigate : le composant est détruit mais un
-        // setInterval continuerait de sonder le dossier en arrière-plan.
+        // Arrête le sondage du dossier quand le composant est détruit par la navigation.
         destroy() {
             this.arreterBoucle();
             this.desabonner?.();
@@ -513,8 +418,7 @@ const enregistrerSurveillanceDossier = () => {
             }
         },
 
-        // (Re)lit la configuration de CE poste et en déduit l'état affiché —
-        // appelé au chargement et à chaque changement de configuration.
+        // Relit la configuration de ce poste et en déduit l'état affiché.
         async charger() {
             this.messageConfirmation = '';
 
@@ -540,11 +444,7 @@ const enregistrerSurveillanceDossier = () => {
                 return;
             }
 
-            // Reprise automatique sans clic (2026-09-09) : queryPermission()
-            // ne fait que LIRE l'état de la permission, sans geste
-            // utilisateur. Sinon (jamais accordé sur ce profil, ou révoqué),
-            // 'a_reprendre' : un vrai clic est incontournable
-            // (requestPermission() l'exige).
+            // Reprend automatiquement sans clic quand l'autorisation est déjà accordée, sinon demande un clic.
             const permission = await this.handle.queryPermission({ mode: 'read' });
 
             if (permission === 'granted') {
@@ -554,18 +454,17 @@ const enregistrerSurveillanceDossier = () => {
             }
         },
 
-        // ===== Mode config (Administration › Dossier surveillé) =====
+        // ===== Mode configuration =====
 
         async choisirDossier() {
             try {
-                // Lecture ET écriture (2026-11-09) : l'écriture sert au
-                // rangement des scans enregistrés sur ce poste.
+                // Demande la lecture et l'écriture, pour ranger les scans enregistrés.
                 const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
 
                 await window.ScanWatcher.enregistrerDossier(this.db, handle);
                 await this.charger();
             } catch (erreur) {
-                // AbortError : l'utilisateur a fermé le sélecteur sans choisir — pas une vraie erreur.
+                // Ignore la fermeture du sélecteur sans choix, qui n'est pas une vraie erreur.
                 if (erreur.name !== 'AbortError') {
                     this.messageErreur = this.messages.msgErreurAcces;
                 }
@@ -593,18 +492,14 @@ const enregistrerSurveillanceDossier = () => {
             await this.charger();
         },
 
-        // 2026-10-08 — voir viderFichiersTraites() ci-dessus. messageConfirmation
-        // distinct de messageErreur (pas une erreur) ; effacé au prochain
-        // changement d'état réel (charger()) pour ne jamais rester affiché
-        // après une action qui le rend obsolète (ex. changer de dossier).
+        // Efface le message de confirmation au prochain changement d'état, pour ne pas le laisser obsolète.
         async reinitialiserFichiersTraites() {
             await window.ScanWatcher.viderFichiersTraites(this.db);
             await this.chargerFichiersTraites();
             this.messageConfirmation = this.messages.msgFichiersReinitialises;
         },
 
-        // 2026-10-30 — choisir les fichiers à rendre importables (voir
-        // listerFichiersTraites()/oublierFichiersTraites() ci-dessus).
+        // Permet de choisir les fichiers à rendre importables.
         async chargerFichiersTraites() {
             this.fichiersTraites = this.db ? await window.ScanWatcher.listerFichiersTraites(this.db) : [];
             this.selectionFichiers = [];
@@ -630,10 +525,7 @@ const enregistrerSurveillanceDossier = () => {
             return new Date(horodatage).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         },
 
-        // requestPermission() exige un vrai geste utilisateur : toujours
-        // appelée depuis un clic. Lecture et écriture en une seule demande
-        // (2026-11-09, rangement des scans) ; refusée, la lecture seule
-        // suffit encore à l'import.
+        // Demande l'autorisation depuis un clic, en lecture et écriture, la lecture seule suffisant à l'import.
         async autoriserAcces() {
             let permission = await this.handle.queryPermission({ mode: 'readwrite' });
 
@@ -656,10 +548,9 @@ const enregistrerSurveillanceDossier = () => {
             return true;
         },
 
-        // ===== Mode execution (Numérisation, Nouveau courrier) =====
+        // ===== Mode exécution =====
 
-        // Repli quand charger() n'a pas pu reprendre silencieusement : la
-        // réceptionniste réautorise l'accès d'un clic, sans rien reconfigurer.
+        // Permet de réautoriser l'accès d'un clic quand la reprise silencieuse a échoué.
         async reprendre() {
             if (!(await this.autoriserAcces())) {
                 this.etat = 'en_pause_erreur';
@@ -675,17 +566,13 @@ const enregistrerSurveillanceDossier = () => {
             this.etat = 'en_surveillance';
             this.cycleDeSurveillance();
             this.intervalId = setInterval(() => this.cycleDeSurveillance(), 4000);
-            // Rattrapage : scans enregistrés depuis le dernier passage (y
-            // compris par un collègue, sur un autre poste).
+            // Rattrape les scans enregistrés depuis le dernier passage, même par un collègue.
             this.rangerScans();
         },
 
-        // ===== Rangement des scans enregistrés (2026-11-09) =====
+        // ===== Rangement des scans enregistrés =====
 
-        // Demande au serveur quel courrier chaque scan importé par ce poste
-        // est devenu (App\Concerns\RangementScansLocaux), puis range les
-        // fichiers correspondants. Jamais en boucle : au démarrage de
-        // l'import et après chaque enregistrement.
+        // Demande au serveur quel courrier chaque scan est devenu, puis range les fichiers, au démarrage et après chaque enregistrement.
         async rangerScans() {
             if (this.mode !== 'execution' || !this.handle || this.rangementEnCours) {
                 return;
@@ -720,8 +607,7 @@ const enregistrerSurveillanceDossier = () => {
 
                     const resultat = await window.ScanWatcher.rangerFichier(this.handle, entree, info);
 
-                    // Marqué dans tous les cas (rangé, introuvable, remplacé)
-                    // pour ne jamais retenter indéfiniment.
+                    // Marque le scan dans tous les cas pour ne jamais réessayer sans fin.
                     await window.ScanWatcher.marquerFichierTraite(this.db, {
                         ...entree,
                         rangeLe: Date.now(),
@@ -740,8 +626,7 @@ const enregistrerSurveillanceDossier = () => {
             }
         },
 
-        // Clic de la réceptionniste : Chrome demande l'autorisation de
-        // modifier les fichiers du dossier.
+        // Demande à Chrome l'autorisation de modifier les fichiers du dossier.
         async autoriserRangement() {
             const permission = await this.handle.requestPermission({ mode: 'readwrite' });
             this.rangement = permission === 'granted' ? 'actif' : 'a_autoriser';
@@ -777,42 +662,31 @@ const enregistrerSurveillanceDossier = () => {
                     }
                 }
 
-                // Affiche immédiatement tout fichier détecté dans le
-                // dossier, avant même la vérification de stabilité —
-                // "chercher et afficher" plutôt que de rester muet jusqu'à
-                // ce qu'un import réussisse.
+                // Affiche tout de suite chaque fichier détecté, avant la vérification de stabilité.
                 for (const entree of entrees) {
                     if (!(entree.nom in this.journal)) {
                         this.majJournal(entree.nom, 'en_attente');
                     }
                 }
 
-                // Séquentiel, un fichier à la fois : document est une
-                // propriété unique côté serveur, jamais un tableau.
+                // Traite un fichier à la fois, le document étant une propriété unique côté serveur.
                 for (const entree of entrees) {
                     await this.traiterEntree(entree);
                 }
             } catch (erreur) {
-                // Sans ce catch, une exception ici serait une "unhandled
-                // promise rejection" silencieuse (déclenché par setInterval,
-                // pas par une action utilisateur directe).
+                // Attrape l'erreur, qui serait sinon un rejet silencieux.
                 console.error('[scan-watcher] erreur dans le cycle de surveillance :', erreur);
             } finally {
                 this.enCoursDeTraitement = false;
             }
         },
 
-        // Un fichier n'est éligible que si sa taille est identique sur 2
-        // cycles consécutifs (évite d'uploader un PDF que le scanner est
-        // encore en train d'écrire).
+        // Ne retient un fichier que si sa taille est identique sur deux cycles, pour ne pas envoyer un PDF encore en écriture.
         async traiterEntree(entree) {
             const fichier = await entree.handle.getFile();
             const cle = window.ScanWatcher.cleFichier(fichier);
 
-            // Déjà traité lors d'un chargement de page précédent (le journal
-            // ci-dessus, lui, repart à vide à chaque rechargement — sans ce
-            // contrôle un fichier resterait affiché "en attente" pour
-            // toujours alors qu'il a déjà été importé/rejeté par le passé).
+            // Écarte un fichier déjà traité lors d'un chargement précédent.
             const connu = await window.ScanWatcher.fichierTraite(this.db, cle);
 
             if (connu) {
@@ -839,28 +713,12 @@ const enregistrerSurveillanceDossier = () => {
                 return;
             }
 
-            // id plutôt que x-ref : $refs restait undefined en conditions
-            // réelles (2026-09-09, cause probablement identique à celle de
-            // this.$wire documentée sur creerBrouillon() — un DOM morph qui
-            // invalide une référence mise en cache), un id est sans
-            // ambiguïté et fonctionne de façon fiable.
+            // Utilise un identifiant plutôt qu'une référence, qui restait indéfinie.
             const inputCache = document.getElementById('scan-watcher-entree-cachee');
 
-            // Verrou inter-onglets (2026-09-10, revue de code) : sans lui,
-            // deux onglets surveillant le même dossier (ex. ScanPremier +
-            // RegistrationForm ouverts en même temps) peuvent chacun
-            // constater indépendamment "pas encore traité" ci-dessus avant
-            // que l'un des deux n'écrive sa marque via
-            // marquerFichierTraite() — uploadant alors le même scan deux
-            // fois (deux CourrierBrouillon, deux OCR pour un seul document).
-            // Web Locks API : verrou inter-onglets natif du navigateur,
-            // disponible sur Chrome/Edge depuis bien plus longtemps que
-            // l'API File System Access déjà exigée par cette fonctionnalité
-            // — aucune détection de compatibilité supplémentaire nécessaire.
+            // Verrouille entre onglets pour ne pas envoyer deux fois le même scan, avec l'API native des verrous du navigateur.
             await navigator.locks.request(`gec-scan-watcher:${cle}`, async () => {
-                // Second contrôle, À L'INTÉRIEUR du verrou cette fois : un
-                // autre onglet a pu traiter ce même fichier entre le premier
-                // contrôle ci-dessus et l'obtention du verrou.
+                // Revérifie à l'intérieur du verrou, un autre onglet ayant pu traiter le fichier entre-temps.
                 if (await window.ScanWatcher.fichierTraite(this.db, cle)) {
                     return;
                 }
@@ -885,8 +743,7 @@ const enregistrerSurveillanceDossier = () => {
 
         async gererEchec(fichier, cle, erreur) {
             if (erreur.status === 403) {
-                // Droits perdus : probablement tout le dossier concerné, pas
-                // seulement ce fichier — pause plutôt que de marteler le serveur.
+                // Met en pause plutôt que de marteler le serveur, quand les droits sont perdus.
                 this.etat = 'en_pause_erreur';
                 this.messageErreur = this.messages.msgDroitsPerdus;
                 this.arreterBoucle();
@@ -895,8 +752,7 @@ const enregistrerSurveillanceDossier = () => {
             }
 
             if (erreur.status === 422) {
-                // Fichier réellement invalide (résolution trop faible, etc.)
-                // — marqué "traité" pour ne JAMAIS le retenter en boucle.
+                // Marque comme traité un fichier réellement invalide, pour ne jamais le retenter en boucle.
                 const raison = Object.values(erreur.errors?.document ?? {}).flat().join(' ');
 
                 await window.ScanWatcher.marquerFichierTraite(this.db, {
@@ -911,13 +767,8 @@ const enregistrerSurveillanceDossier = () => {
                 return;
             }
 
-            // Panne réseau ou échec opaque (upload, ou composant Livewire
-            // introuvable) : PAS marqué "traité" en base — retenté au cycle
-            // suivant. Logué explicitement (Règle n°1, esprit "échec
-            // exploitable, pas de catch silencieux") — une vraie exception
-            // JS inattendue ici serait sinon classée à tort "temporaire"
-            // sans jamais montrer son vrai message.
-            console.error('[scan-watcher]', fichier.name, ': échec, nouvel essai au prochain cycle —', erreur);
+            // Retente au cycle suivant après une panne réseau ou un échec opaque, en journalisant l'erreur.
+            console.error('[scan-watcher]', fichier.name, ': échec, nouvel essai au prochain cycle -', erreur);
             this.majJournal(fichier.name, 'erreur_temporaire', this.messages.msgErreurTemporaire);
         },
     }));

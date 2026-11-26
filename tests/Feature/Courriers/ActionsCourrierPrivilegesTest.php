@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Actions sur un courrier séparées de la consultation (2026-09-23) :
+// Actions sur un courrier séparées de la consultation :
 // courriers.imprimer_bordereau, courriers.supprimer (courriers.telecharger
-// retiré le 2026-11-09 : aperçu sécurisé seulement).
+// retiré le aperçu sécurisé seulement).
 class ActionsCourrierPrivilegesTest extends TestCase
 {
     use RefreshDatabase;
@@ -48,9 +48,8 @@ class ActionsCourrierPrivilegesTest extends TestCase
         return User::find($user->id);
     }
 
-    // 2026-11-09 — plus aucun téléchargement pour personne (voir DECISIONS.md
-    // « Fichiers : chiffrement, aperçu sécurisé, aucun téléchargement ») :
-    // consulter = aperçu sécurisé ; imprimer = bordereau seulement.
+    // plus aucun téléchargement pour personne : consulter = aperçu sécurisé;
+    // imprimer = bordereau seulement.
     public function test_voir_sans_imprimer_et_sans_aucun_telechargement(): void
     {
         Storage::fake('s3');
@@ -106,7 +105,7 @@ class ActionsCourrierPrivilegesTest extends TestCase
         $this->actingAs($this->avecPrivileges([]))->get(route('apercus.manifeste', ['brouillon', $brouillon->id]))->assertForbidden();
     }
 
-    // Règle n°5 : suppression logique, motif tracé, jamais un archivé.
+    // Suppression logique, motif tracé, jamais un archivé.
     public function test_ladministrateur_supprime_logiquement_avec_motif(): void
     {
         Storage::fake('s3');

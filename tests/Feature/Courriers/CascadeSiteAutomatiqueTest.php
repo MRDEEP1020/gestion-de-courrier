@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-30 (« la direction doit être automatique selon où se trouve
+// (« la direction doit être automatique selon où se trouve
 // l'utilisateur dans le site… il ne va plus choisir que les autres niveaux »,
 // précisé : le Site) — voir ChoixServiceCascade::siteAutomatique().
 //
@@ -87,7 +87,7 @@ class CascadeSiteAutomatiqueTest extends TestCase
         $courrier = $this->courrierATransferer();
         $this->actingAs($this->agent);
 
-        // 2026-10-30 (« instead of displaying it to them, remove it ») — le
+        // (« instead of displaying it to them, remove it ») — le
         // Site n'est plus affiché du tout : ni menu, ni ligne « Site : … ».
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->assertSet('siteSelectionneId', $this->siteA->id)
@@ -100,8 +100,8 @@ class CascadeSiteAutomatiqueTest extends TestCase
         $this->assertSame($this->sinistres->service_id, $courrier->refresh()->service_id);
     }
 
-    // Règle n°6 — une requête modifiée qui vise un autre Site est ramenée au
-    // Site de la personne : le département de l'autre Site est refusé.
+    // Une requête modifiée qui vise un autre Site est ramenée au Site de la
+    // personne : le département de l'autre Site est refusé.
     public function test_un_autre_site_poste_a_la_main_est_refuse(): void
     {
         $this->agent->organizationUnits()->attach($this->siteA->id, ['is_primary' => true]);

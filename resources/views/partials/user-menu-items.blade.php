@@ -1,11 +1,4 @@
-{{-- Contenu du menu profil, partagé entre la navbar mobile (flux:header
-     lg:hidden) et la navbar desktop (flux:header hidden lg:flex) — voir
-     DECISIONS.md "Navigation (navbar + sidebar)". Extrait le 2026-09-16
-     pour éviter de dupliquer ce bloc une troisième fois.
-     2026-10-26 — refonte demandée par l'utilisateur (« redesign this ») :
-     carte d'identité (photo, profil, entité), langue en sélecteur segmenté
-     (langue active visible), accès direct aux pages de paramètres (Sécurité retirée le 2026-10-26),
-     déconnexion en rouge ; libellés en français (traduits via en.json). --}}
+{{-- Partage le menu du profil entre la barre mobile et la barre de bureau. --}}
 @php
     $utilisateur = auth()->user();
     $entite = $utilisateur->entitePrincipale();
@@ -41,8 +34,7 @@
 
 <flux:menu.separator />
 
-{{-- Lien simple (rechargement complet) : la langue est lue en session au
-     début de chaque requête (middleware SetLocale). --}}
+{{-- Utilise un lien simple, la langue étant lue en session à chaque requête. --}}
 <div class="flex items-center justify-between gap-3 px-2 py-1.5">
     <span class="flex items-center gap-2 text-sm text-brand-text-secondary dark:text-zinc-300">
         <flux:icon.language variant="mini" class="size-4 text-zinc-400" />

@@ -13,28 +13,17 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
-// Module 1/2 — OCR d'un brouillon (flux scan-first, voir DECISIONS.md "Flux
-// scan-first"). Volontairement un Job À PART de ProcessDocumentOcr plutôt
-// qu'une généralisation : ProcessDocumentOcr est typé sur Courrier, écrit un
-// CourrierHistorique (FK NOT NULL — un brouillon n'en a pas encore) et
-// diffuse sur courrier.{id}. Réutilise en revanche telles quelles les
-// méthodes statiques de ProcessDocumentOcr, déjà indépendantes de Courrier —
-// aucune logique Tesseract/EXIF/contrôle qualité dupliquée.
+// Lit par OCR un brouillon, dans un job à part, en réutilisant les méthodes de celui des courriers.
 class ProcessBrouillonOcr implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
 
-    // Même raison que ProcessDocumentOcr::$timeout (2026-09-18) : ocrFichier()
-    // est partagé, donc soumis au même besoin de délai plus long depuis le
-    // rendu Ghostscript à 600 dpi et le double passage Tesseract par page.
+    // Laisse le même long délai que l'OCR des courriers.
     public int $timeout = 300;
 
-    // 2026-10-23 — un document scanné joint à un courrier comme document
-    // supplémentaire (PieceJointeService::attacherDepuisBrouillon()) peut
-    // l'être avant même que son OCR démarre : son brouillon n'existe plus,
-    // le texte ne servirait plus à rien — job abandonné sans échec.
+    // Abandonne sans échec si le brouillon a déjà été joint à un courrier.
     public $deleteWhenMissingModels = true;
 
     public function __construct(public CourrierBrouillon $brouillon) {}
@@ -72,9 +61,7 @@ class ProcessBrouillonOcr implements ShouldQueue
         }
     }
 
-    // Règle n°1 — échec loggé de façon exploitable. Pas de CourrierHistorique
-    // possible ici (pas encore un Courrier) : le log serveur fait foi, et
-    // l'agent voit le brouillon rester en "echec" dans sa liste "en attente".
+    // Journalise l'échec, le brouillon restant en échec dans la liste en attente.
     public function failed(?Throwable $exception): void
     {
         Log::error('Échec du traitement OCR d\'un brouillon', [

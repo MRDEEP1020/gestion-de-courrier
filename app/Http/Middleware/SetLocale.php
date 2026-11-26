@@ -9,11 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SetLocale
 {
-    // Bascule FR/EN demandée par l'utilisateur (2026-09-07) : le choix est
-    // gardé en session (pas de colonne "locale" sur users — un seul poste
-    // partagé par plusieurs profils au pilote, la session suffit et évite
-    // une migration). Français par défaut (APP_LOCALE, voir DECISIONS.md) si
-    // rien n'est encore choisi.
+    // Applique la langue choisie, gardée en session, avec le français par défaut.
     public const LOCALES_DISPONIBLES = ['fr', 'en'];
 
     public function handle(Request $request, Closure $next): Response

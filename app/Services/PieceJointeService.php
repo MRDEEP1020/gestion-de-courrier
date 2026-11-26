@@ -16,24 +16,14 @@ use Throwable;
 
 class PieceJointeService
 {
-    // Module 1 — attache un fichier déjà numérique à un courrier (ex. pièce
-    // jointe d'un email). Distinct du document principal scanné (Module 2,
-    // `courriers.fichier_path`) : un courrier peut avoir 0 à N pièces jointes
-    // (voir ARCHITECTURE.md — table `pieces_jointes`).
-    // Utilisé aussi bien par RegistrationForm que EditForm pour ne pas
-    // dupliquer la logique de nommage/stockage/traçabilité.
+    // Attache un fichier déjà numérique à un courrier, en gardant le nommage, le stockage et la traçabilité à un seul endroit.
     public function attacher(Courrier $courrier, UploadedFile $fichier, int $auteurId): PieceJointe
     {
         $courrier->loadMissing('service');
 
         $extension = $fichier->getClientOriginalExtension();
 
-        // Règle n°4 — disque S3-compatible uniquement, nommage prévisible par
-        // année/service/numéro de référence (segmentClassement() replie sur
-        // "_en_attente" tant qu'un courrier entrant n'a pas encore de service,
-        // voir Courrier::segmentClassement() et DECISIONS.md). Un identifiant
-        // unique différencie plusieurs pièces jointes d'un même courrier ; le
-        // nom d'origine est conservé dans `nom_original` pour l'affichage.
+        // Nomme le fichier par année, service et numéro de référence, avec un identifiant unique et le nom d'origine conservé.
         $chemin = sprintf(
             'courriers/%d/%s/%s/%s.%s',
             now()->year,
@@ -49,8 +39,7 @@ class PieceJointeService
             basename($chemin),
         );
 
-        // Règle n°4 (complétée) — copie de secours asynchrone, jamais dans ce
-        // cycle requête/réponse (Règle n°1) ; voir DECISIONS.md "Stockage hybride".
+        // Lance la copie de secours en arrière-plan.
         ReplicateFichierJob::dispatch($chemin)->onQueue('replication');
 
         $pieceJointe = $courrier->piecesJointes()->create([
@@ -60,7 +49,7 @@ class PieceJointeService
             'taille' => $fichier->getSize(),
         ]);
 
-        // Règle n°5 — traçabilité immuable de l'ajout.
+        // Trace l'ajout dans l'historique.
         CourrierHistorique::create([
             'courrier_id' => $courrier->id,
             'auteur_id' => $auteurId,
@@ -71,16 +60,7 @@ class PieceJointeService
         return $pieceJointe;
     }
 
-    // Module 1/2 (2026-10-23, demande explicite de l'utilisateur : plusieurs
-    // documents scannés pour un même courrier, ex. la lettre ET la facture) —
-    // un document scanné en attente (brouillon) devient une pièce jointe du
-    // courrier : même chemin que attacher() (Règle n°4), même trace
-    // d'historique, même copie de secours. Ligne verrouillée et marquée
-    // finalisée AVANT la copie (même principe que
-    // RegistrationForm::finaliserBrouillon()) : jamais rattaché deux fois.
-    // En cas d'échec, le brouillon redevient "en attente" (il réapparaît dans
-    // la liste des documents scannés) et l'exception remonte à l'appelant.
-    // Retourne null si le brouillon a déjà été utilisé entre-temps.
+    // Transforme un document scanné en attente en pièce jointe, et le remet en attente si la copie échoue.
     public function attacherDepuisBrouillon(Courrier $courrier, CourrierBrouillon $brouillon, int $auteurId): ?PieceJointe
     {
         $verrouille = DB::transaction(function () use ($brouillon) {
@@ -139,8 +119,7 @@ class PieceJointeService
 
         ReplicateFichierJob::dispatch($chemin)->onQueue('replication');
 
-        // Fichier déjà copié à son emplacement définitif : le brouillon et son
-        // fichier provisoire disparaissent (même nettoyage que finaliserBrouillon()).
+        // Supprime le brouillon et son fichier provisoire une fois le fichier copié.
         Storage::disk('s3')->delete($verrouille->fichier_path);
 
         if (filled(config('filesystems.disks.s3_backup.bucket')) && Storage::disk('s3_backup')->exists($verrouille->fichier_path)) {

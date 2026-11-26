@@ -1,25 +1,8 @@
-// Visionneuse de documents (brouillon, courrier, pièce jointe) — aperçu
-// SÉCURISÉ depuis le 2026-11-09 (demande « on ne doit pas copier ou
-// télécharger un fichier », voir DECISIONS.md « Fichiers : chiffrement,
-// aperçu sécurisé, aucun téléchargement »). Le navigateur ne reçoit plus
-// jamais le PDF original (l'ancienne version le chargeait entier dans
-// pdf.js, donc enregistrable) : seulement des images de pages filigranées
-// au nom de la personne par le serveur (App\Services\ApercuSecurise). Ni
-// texte à sélectionner, ni clic droit, ni glisser-déposer, ni impression
-// (règle @media print de app.css sur [data-document-protege]).
+// Affiche un document en pages images filigranées reçues du serveur, sans texte à sélectionner, clic droit, glisser-déposer ni impression.
 //
-// Même contrat qu'avant pour les pages qui l'utilisent (show, edit, liste,
-// enregistrement) : DocumentPreview.obtenir(cle) puis charger(url, boite,
-// conteneur, avecTexte, limiterHauteur), zoomer(), pageSuivante(),
-// pagePrecedente() ; `url` désigne désormais la route apercus.manifeste.
+// Garde le même contrat pour toutes les pages : obtenir la visionneuse, charger, zoomer et changer de page.
 //
-// IMPORTANT côté appelant (Blade/Alpine) : tout le code qui utilise ce
-// module doit vivre dans une MÉTHODE d'un objet x-data, jamais inliné
-// directement comme valeur d'un attribut x-init/x-on — l'évaluateur
-// d'expressions d'Alpine n'accepte pas un bloc `try { ... } catch { ... }`
-// comme expression brute (« Unexpected token 'try' », vu en conditions
-// réelles). Toujours : `x-data="{ async init() { try {...} catch {...} } }"`
-// puis `x-init="init()"`.
+// Impose que le code appelant vive dans une méthode de l'objet Alpine, car une expression brute avec try et catch n'est pas acceptée.
 
 class ApercuDocument {
     constructor() {
@@ -29,30 +12,19 @@ class ApercuDocument {
         this.conteneur = null;
         this.limiterHauteur = false;
         this.echelle = 1;
-        // Échelle correspondant à « 100 % » : la page entière tient dans la
-        // boîte visible (demande explicite de l'utilisateur : « i don't want
-        // scrolling »), calculée sur la première page.
+        // Calcule l'échelle « 100 % » pour que la page entière tienne dans la zone visible.
         this.echelleBase = 1;
-        // Une page à la fois, avec navigation (demande explicite).
+        // Affiche une page à la fois, avec navigation.
         this.pageActuelle = 1;
         this.numPages = 1;
-        // Images déjà reçues, par numéro de page : un zoom ne redemande pas
-        // la page au serveur (elle n'est jamais mise en cache par le
-        // navigateur, Cache-Control: no-store).
+        // Garde les images déjà reçues, pour qu'un zoom ne redemande pas la page au serveur.
         this.images = new Map();
-        // Compteur anti-course (bug réel : deux rendus qui se chevauchent
-        // empilaient deux fois la même page).
+        // Compte les rendus pour éviter que deux rendus qui se chevauchent empilent la même page.
         this.idRendu = 0;
         this.attente = null;
     }
 
-    // `boite` : élément dont on lit clientWidth (et clientHeight si
-    // `limiterHauteur`) pour l'échelle « 100 % » ; `conteneur` : où la page
-    // est dessinée. `limiterHauteur` : false dans les panneaux latéraux (la
-    // boîte épouse la hauteur de la page), true dans les modales
-    // « Agrandir » (hauteur plafonnée, la page tient dans les deux sens).
-    // `avecTexte` n'a plus d'effet (aucune couche de texte : rien à copier),
-    // gardé pour ne pas toucher les appelants.
+    // Dessine la page dans le conteneur, en limitant la hauteur dans les fenêtres agrandies.
     async charger(url, boite, conteneur, avecTexte = true, limiterHauteur = false) {
         if (! boite || ! conteneur) {
             throw new Error('Conteneur d’aperçu introuvable dans la page.');
@@ -64,8 +36,7 @@ class ApercuDocument {
         this.limiterHauteur = limiterHauteur;
         proteger(boite);
 
-        // Instance déjà chargée (Livewire a recréé l'élément hôte) : on
-        // redessine à la page et au zoom où en était l'utilisateur.
+        // Redessine à la page et au zoom où en était l'utilisateur quand l'élément est recréé.
         if (this.manifeste) {
             await this.rendre();
             this.signaler();
@@ -80,7 +51,7 @@ class ApercuDocument {
         }
 
         if (reponse.status === 404) {
-            throw new Error('Document introuvable sur le stockage — signalez-le à un administrateur.');
+            throw new Error('Document introuvable sur le stockage - signalez-le à un administrateur.');
         }
 
         if (! reponse.ok) {
@@ -106,8 +77,7 @@ class ApercuDocument {
         this.pageActuelle = 1;
         this.images.clear();
 
-        // Marge de 2 à 4 % : sans elle, un écart d'arrondi suffit à faire
-        // apparaître une barre de défilement.
+        // Laisse une marge de 2 à 4 % pour qu'un arrondi n'ajoute pas de barre de défilement.
         const premiere = donnees.pages[0];
         this.echelleBase = limiterHauteur
             ? Math.min(boite.clientWidth / premiere.largeur, boite.clientHeight / premiere.hauteur) * 0.96
@@ -118,7 +88,7 @@ class ApercuDocument {
         this.signaler();
     }
 
-    // `pourcentage` : 100 = échelle de base, 200 = deux fois plus grand.
+    // Prend 100 pour l'échelle de base et 200 pour deux fois plus grand.
     async zoomer(pourcentage) {
         this.echelle = this.echelleBase * (pourcentage / 100);
 
@@ -148,7 +118,7 @@ class ApercuDocument {
                 console.error('[document-preview] page indisponible', numero, erreur);
 
                 if (idRendu === this.idRendu) {
-                    this.afficherMessage('Page indisponible — réessayez dans un instant.');
+                    this.afficherMessage('Page indisponible - réessayez dans un instant.');
                 }
 
                 return;
@@ -164,9 +134,7 @@ class ApercuDocument {
         const largeur = Math.round(page.largeur * this.echelle);
         const hauteur = Math.round(page.hauteur * this.echelle);
 
-        // Taille d'affichage en style inline : priorité sur toute règle
-        // globale (reset Tailwind) qui étirerait l'image et rendrait le zoom
-        // invisible.
+        // Fixe la taille d'affichage en style direct, pour qu'aucune règle globale n'étire l'image.
         image.style.width = `${largeur}px`;
         image.style.height = `${hauteur}px`;
 
@@ -200,11 +168,7 @@ class ApercuDocument {
         await this.rendre();
     }
 
-    // Pages pas encore prêtes (document tout juste déposé, ou ancien
-    // document jamais affiché) : le serveur les prépare en file d'attente et
-    // annonce la fin par l'événement temps réel apercu.pret — la visionneuse
-    // se recharge alors d'elle-même, sans interroger le serveur en boucle.
-    // Bouton « Réessayer » si le temps réel est indisponible.
+    // Attend en temps réel les pages pas encore prêtes, avec un bouton « Réessayer » si le temps réel est indisponible.
     attendre(donnees) {
         this.afficherMessage(donnees.message, true);
 
@@ -255,16 +219,14 @@ class ApercuDocument {
         this.ajusterHauteur();
     }
 
-    // La boîte épouse exactement le contenu (jamais de bande vide ni de
-    // défilement), sauf dans une modale à hauteur plafonnée.
+    // Ajuste la zone au contenu, sans bande vide ni défilement, sauf dans une fenêtre à hauteur plafonnée.
     ajusterHauteur() {
         if (this.boite && ! this.limiterHauteur) {
             this.boite.style.height = `${this.conteneur.scrollHeight}px`;
         }
     }
 
-    // Prévient le x-data Alpine (écouteur dans visionneuse.blade.php) quand
-    // le document arrive après coup : nombre de pages, page courante.
+    // Prévient l'objet Alpine quand le document arrive après coup, avec le nombre de pages et la page courante.
     signaler() {
         this.boite?.dispatchEvent(new CustomEvent('apercu-charge', {
             bubbles: true,
@@ -273,8 +235,7 @@ class ApercuDocument {
     }
 }
 
-// Clic droit, glisser-déposer et copie désactivés sur la zone du document.
-// Idempotent (conteneurs wire:ignore, le même nœud persiste).
+// Désactive le clic droit, le glisser-déposer et la copie sur la zone du document.
 function proteger(element) {
     if (! element || element._protege) {
         return;
@@ -287,16 +248,10 @@ function proteger(element) {
     }
 }
 
-// Registre PAR CLÉ : la miniature et la modale « Agrandir » d'un même
-// document vivent en même temps sur la page, chacune avec son état. Au
-// niveau du module (jamais sur un nœud DOM, qu'un remorphage Livewire peut
-// recréer) : `obtenir(cle)` renvoie l'instance existante, et charger() la
-// redessine simplement dans le nouveau conteneur.
+// Garde une visionneuse par clé, pour que la miniature et la fenêtre agrandie d'un même document aient chacune leur état.
 const registre = new Map();
 
-// Cliquer-glisser (2026-09-24, retour utilisateur : « why can i move it like
-// click move without having to schrolling ») — Pointer Events avec
-// setPointerCapture. Idempotent (élément marqué via _panActif).
+// Permet de faire glisser le document avec la souris.
 function activerDeplacement(element) {
     if (! element || element._panActif) {
         return;
@@ -309,7 +264,7 @@ function activerDeplacement(element) {
     let depart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
 
     element.addEventListener('pointerdown', (e) => {
-        // Bouton principal uniquement ; jamais sur un bouton/lien.
+        // Ne réagit qu'au bouton principal, jamais sur un bouton ou un lien.
         if (e.button !== 0 || e.target.closest('button, a')) {
             return;
         }
@@ -338,9 +293,7 @@ function activerDeplacement(element) {
     element.addEventListener('pointercancel', relacher);
 }
 
-// Ctrl/Cmd + molette pour zoomer (2026-09-24, retour utilisateur : « why
-// can[t] [i] zoom without the + sign ») ; la molette seule fait défiler.
-// `onZoom(pas)` est fourni par le x-data appelant. Idempotent.
+// Zoome avec Ctrl ou Cmd et la molette, la molette seule faisant défiler.
 function activerZoomMolette(element, onZoom) {
     if (! element || element._zoomMoletteActif) {
         return;
@@ -353,7 +306,7 @@ function activerZoomMolette(element, onZoom) {
             return;
         }
 
-        // Sinon Ctrl+molette zoome aussi la page entière du navigateur.
+        // Empêche Ctrl et la molette de zoomer aussi toute la page du navigateur.
         e.preventDefault();
         onZoom(e.deltaY < 0 ? 10 : -10);
     }, { passive: false });

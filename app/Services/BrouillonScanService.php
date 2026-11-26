@@ -11,22 +11,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-// Module 1/2 — création d'un CourrierBrouillon à partir d'un document
-// uploadé, partagée entre tous les points d'entrée "scan d'abord"
-// (ScanPremier::numeriser()/numeriserAutomatique(), RegistrationForm::
-// numeriserAutomatique() pour le dossier surveillé — voir DECISIONS.md
-// "Watcher automatique sur le formulaire d'enregistrement", 2026-09-09).
-// authorize()/validate() restent dans CHAQUE composant Livewire appelant
-// (Règle n°6 — ce service n'est pas un point d'entrée qui contournerait
-// ces contrôles), mais les règles de validation (reglesValidation()) et le
-// stockage/la création (creer()) sont partagés pour ne jamais diverger
-// entre points d'entrée.
+// Crée un brouillon à partir d'un document envoyé, avec des règles de validation partagées entre les points d'entrée.
 class BrouillonScanService
 {
     public static function reglesValidation(int $resolutionMinimale): array
     {
         return [
-            'required', 'file', 'mimes:pdf,jpg,jpeg,png,tiff', 'max:20480',
+            'required', 'file', 'mimes:pdf,jpg,jpeg,png,tiff', 'extensions:pdf,jpg,jpeg,png,tiff,tif', 'max:20480',
             function (string $attribute, mixed $fichier, Closure $fail) use ($resolutionMinimale) {
                 if (! str_starts_with((string) $fichier->getMimeType(), 'image/')) {
                     return;
@@ -43,22 +34,17 @@ class BrouillonScanService
         ];
     }
 
-    // $source distingue un import manuel d'un import automatique via le
-    // dossier surveillé (2026-09-22, demande explicite de l'utilisateur) —
-    // défaut 'manuel' pour que les appelants existants qui ne le précisent
-    // pas restent inchangés.
+    // Distingue un import manuel d'un import par le dossier surveillé, manuel par défaut.
     public function creer(UploadedFile $document, string $source = CourrierBrouillon::SOURCE_MANUEL): CourrierBrouillon
     {
         $extension = $document->getClientOriginalExtension();
 
-        // Chemin temporaire distinct de la convention courriers/{annee}/{service}/...
-        // (service/numéro pas encore connus tant que le Courrier n'existe pas).
+        // Utilise un chemin temporaire, car le service et le numéro ne sont pas encore connus.
         $chemin = sprintf('brouillons/%s.%s', Str::uuid(), $extension);
 
         Storage::disk('s3')->putFileAs(dirname($chemin), $document, basename($chemin));
 
-        // Règle n°4 (complétée) — copie de secours asynchrone dès le dépôt,
-        // comme n'importe quel autre document (voir DECISIONS.md "Stockage hybride").
+        // Lance la copie de secours en arrière-plan dès le dépôt.
         ReplicateFichierJob::dispatch($chemin)->onQueue('replication');
 
         $brouillon = CourrierBrouillon::create([
@@ -70,7 +56,7 @@ class BrouillonScanService
             'source' => $source,
         ]);
 
-        // Règle n°1 — jamais de traitement OCR synchrone.
+        // Ne lance jamais l'OCR pendant la requête.
         ProcessBrouillonOcr::dispatch($brouillon)->onQueue('ocr');
 
         return $brouillon;

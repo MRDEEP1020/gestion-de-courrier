@@ -4,17 +4,12 @@ use App\Models\Courrier;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
-// Canal privé par utilisateur (convention Laravel par défaut) — réutilisé par
-// BrouillonOcrTermine (voir DECISIONS.md "Watcher automatique sur le
-// formulaire d'enregistrement") pour notifier UN agent de la fin d'OCR de
-// n'importe lequel de SES brouillons, pas seulement le "sien" via un canal
-// séparé par brouillon.
+// Ouvre à chaque utilisateur son canal privé, utilisé aussi pour la fin de l'OCR de ses brouillons.
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
-// Module 2 (et à venir : Modules 4/6/7) — canal privé d'un courrier : mêmes
-// droits que sa consultation (Règle n°6, jamais un simple contrôle côté client).
+// Ouvre le canal d'un courrier à qui peut le consulter.
 Broadcast::channel('courrier.{courrierId}', function (User $user, int $courrierId) {
     $courrier = Courrier::with('service')->find($courrierId);
 

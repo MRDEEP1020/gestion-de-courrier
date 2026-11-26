@@ -1,8 +1,4 @@
-{{-- Module 1 (2026-10-23) — ajout de PLUSIEURS pièces jointes (ex. une
-     facture et une lettre du même expéditeur), à l'enregistrement comme à la
-     modification. Propriétés et actions fournies par
-     App\Concerns\AjoutPiecesJointes ; le choix peut se faire en plusieurs
-     fois, chaque fichier reste retirable avant l'enregistrement. --}}
+{{-- Permet d'ajouter plusieurs pièces jointes, à l'enregistrement comme à la modification. --}}
 <input type="file" wire:model="nouvellesPiecesJointes" multiple accept=".pdf,.jpg,.jpeg,.png"
     class="block w-full text-sm text-zinc-600 file:mr-4 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-4 file:py-2 file:text-sm file:font-medium hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-700 dark:hover:file:bg-zinc-600" />
 <div wire:loading wire:target="nouvellesPiecesJointes" class="mt-1 text-sm text-zinc-500">{{ __('Envoi en cours…') }}</div>

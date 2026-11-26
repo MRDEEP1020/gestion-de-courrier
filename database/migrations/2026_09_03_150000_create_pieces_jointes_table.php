@@ -8,9 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // ARCHITECTURE.md — relation un-à-plusieurs avec `courriers`, distincte du
-        // document principal scanné (`courriers.fichier_path`, réservé au Module 2).
-        // Écriture unique (Règle n°4 CONVENTIONS.md) : pas d'updated_at, jamais de update en place.
+        // Crée les pièces jointes, liées au courrier mais distinctes du document principal, sans jamais être modifiées.
         Schema::create('pieces_jointes', function (Blueprint $table) {
             $table->id();
             $table->foreignId('courrier_id')->constrained('courriers')->cascadeOnDelete();

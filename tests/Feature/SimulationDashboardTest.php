@@ -138,19 +138,18 @@ class SimulationDashboardTest extends TestCase
         $this->ok('orderBy(chrono_fin_le) précède bien limit(5) — corrigé et verrouillé par ce test.');
 
         $this->section('Constat n°2 (CORRIGÉ) — "En retard" est désormais cohérent avec le chronomètre');
-        // Trouvé : le badge chronomètre de C6 (délai fixé par le
-        // responsable, échéance il y a 3 h) affichait "En retard", mais
-        // Courrier::scopeEnRetard() — seule source de la carte KPI "En
-        // retard" ET de SendMailAlertJob (Module 7) — comparait
+        // Trouvé : le badge chronomètre de C6 (délai fixé par le responsable,
+        // échéance il y a 3 h) affichait "En retard", mais
+        // Courrier::scopeEnRetard() — seule source de la carte KPI "En retard"
+        // ET de SendMailAlertJob (Module 7) — comparait
         // whereDate('date_limite', '<', today()) : date_limite reste
         // "aujourd'hui" (recalculée à la JOURNÉE près), donc C6 n'était PAS
-        // compté avant le lendemain minuit, contredisant son propre
-        // chronomètre sur la même page. Corrigé ("fixed all as you see
-        // fit", 2026-09-24, voir DECISIONS.md) : scopeEnRetard() compare
-        // désormais chrono_fin_le à la minute près quand il est fixé —
-        // STRICTEMENT AUCUN changement pour un courrier sans délai fixé
-        // (C5, ci-dessous), où l'ancienne comparaison à la journée équivaut
-        // déjà exactement au nouveau calcul.
+        // compté avant le lendemain minuit, contredisant son propre chronomètre
+        // sur la même page. Corrigé : scopeEnRetard() compare désormais
+        // chrono_fin_le à la minute près quand il est fixé — STRICTEMENT AUCUN
+        // changement pour un courrier sans délai fixé (C5, ci-dessous), où
+        // l'ancienne comparaison à la journée équivaut déjà exactement au
+        // nouveau calcul.
         $this->actingAs($responsable);
         $enRetardKpi = Livewire::test(Dashboard::class)->get('courriersEnRetard');
         $c6EstEnRetardSelonLeChrono = $c6->fresh()->chronoFin()->isPast();

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Parametre;
 use App\Models\User;
 use InvalidArgumentException;
+use App\Notifications\CanalPush;
 
 class NotificationPreferenceService
 {
@@ -33,10 +34,7 @@ class NotificationPreferenceService
 
     public const CANAUX = ['email', 'application'];
 
-    // 2026-11-10 (« the notif for mail and app only the admin can see and
-    // modify it but everybody can do it Rappels de courrier en retard ») —
-    // choisir ses canaux est un privilège (Administrateur par défaut) ; le
-    // rythme des rappels de retard reste réglable par tous.
+    // Réserve le choix des canaux au privilège dédié, le rythme des rappels de retard restant réglable par tous.
     public const PRIVILEGE_CANAUX = 'general.choisir_canaux_notification';
 
     public function preferencesParDefaut(): array
@@ -61,12 +59,7 @@ class NotificationPreferenceService
         return $preferences;
     }
 
-    /**
-     * Réglage appliqué à l'utilisateur, par catégorie et canal : son propre
-     * choix quand il en a fait un, sinon la valeur par défaut administrateur.
-     * Sans le privilège PRIVILEGE_CANAUX, toujours celle de l'administrateur :
-     * un choix enregistré avant le 2026-11-10 est ignoré (pas effacé).
-     */
+    /** Donne le réglage appliqué à l'utilisateur par catégorie et canal : le sien, ou celui de l'administrateur sans le privilège. */
     public function preferencesDe(User $user): array
     {
         $preferences = $this->preferencesParDefaut();
@@ -109,6 +102,11 @@ class NotificationPreferenceService
         if ($application) {
             $canaux[] = 'database';
             $canaux[] = 'broadcast';
+
+            // Notification système sur les appareils où la personne a autorisé le push.
+            if ($notifiable->pushSubscriptions()->exists()) {
+                $canaux[] = CanalPush::class;
+            }
         }
 
         return $canaux;

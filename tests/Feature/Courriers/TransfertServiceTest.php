@@ -20,10 +20,9 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service et
-// acceptation") — plus de routage par la DGA : l'accueil transfère au
-// service, qui accepte (décharge numérotée) ou refuse avec motif ; le
-// contenu reste masqué au service tant qu'il n'a pas accepté.
+// Module 1/4 — plus de routage par la DGA : l'accueil transfère au service, qui
+// accepte (décharge numérotée) ou refuse avec motif; le contenu reste masqué au
+// service tant qu'il n'a pas accepté.
 class TransfertServiceTest extends TestCase
 {
     use RefreshDatabase;
@@ -148,6 +147,40 @@ class TransfertServiceTest extends TestCase
         $this->assertSame(1, substr_count($html, e('n\'a pas de responsable désigné')));
     }
 
+    // Demande du 2026-11-25 : depuis le lien d'un e-mail, sans être connecté (accès limité à ce seul courrier),
+    // on accepte le courrier, on confirme la remise de l'original, on signe la décharge et on affecte.
+    public function test_le_circuit_jusqu_a_l_affectation_marche_en_acces_limite_depuis_le_lien_d_e_mail(): void
+    {
+        Notification::fake();
+        $agent = $this->utilisateur('Agent');
+        [$service, $responsable] = $this->serviceAvecResponsable();
+        $collaborateur = $this->utilisateur('Collaborateur', $service);
+        $courrier = $this->courrierEnregistrePar($agent);
+        app(WorkflowService::class)->transfererAuService($courrier, $service, $agent);
+        $limiter = fn () => \App\Services\AccesRestreint::ouvrir($courrier->id);
+
+        $this->actingAs($responsable);
+        $limiter();
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call('accepterTransfert')->assertOk()->assertHasNoErrors();
+        $this->assertSame('enregistre', $courrier->refresh()->statut);
+
+        $this->actingAs($agent);
+        $limiter();
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call('marquerOriginalRemis')->assertOk()->assertHasNoErrors();
+
+        $this->actingAs($responsable);
+        $limiter();
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call('signerReceptionOriginal')->assertOk()->assertHasNoErrors();
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->set('collaborateurSelectionne', $collaborateur->id)
+            ->call('affecter')
+            ->assertOk()
+            ->assertHasNoErrors();
+
+        $this->assertSame('affecte', $courrier->refresh()->statut);
+        $this->assertTrue(\App\Services\AccesRestreint::actif());
+    }
+
     public function test_le_responsable_accepte_le_courrier_et_lagent_est_prevenu(): void
     {
         Notification::fake();
@@ -187,8 +220,8 @@ class TransfertServiceTest extends TestCase
             ->assertDontSee('Accepter ce courrier pour votre service ?');
     }
 
-    // Droits refusés (Règle n°7) : voir le courrier (voir_tout) ne suffit
-    // pas, seul le responsable du service destinataire décide.
+    // Droits refusés : voir le courrier (voir_tout) ne suffit pas, seul le
+    // responsable du service destinataire décide.
     public function test_seul_le_responsable_du_service_destinataire_peut_accepter(): void
     {
         $agent = $this->utilisateur('Agent');
@@ -242,9 +275,9 @@ class TransfertServiceTest extends TestCase
     }
 
     // Le contenu est masqué CÔTÉ SERVEUR au responsable avant acceptation
-    // (aperçu, texte OCR, pièces jointes), visible ensuite ; l'agent qui a
-    // enregistré le courrier le garde ; le document rejoint le dossier du
-    // service à l'acceptation (Règle n°4).
+    // (aperçu, texte OCR, pièces jointes), visible ensuite; l'agent qui a
+    // enregistré le courrier le garde; le document rejoint le dossier du
+    // service à l'acceptation.
     public function test_le_contenu_est_masque_au_service_tant_quil_na_pas_accepte(): void
     {
         Storage::fake('s3');

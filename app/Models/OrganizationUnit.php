@@ -10,19 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
-// Module "Organisation" v2 (2026-09-22, spec technique complète fournie par
-// l'utilisateur) — hiérarchie dynamique Company → Site → Department →
-// Service → Sub-service (Service est OPTIONNEL, spec §1). Même patron
-// auto-référencé que DossierClassement (premier modèle de ce genre du
-// projet) : parent()/enfants(), compterXDescendants()/estDescendantDe()/
-// cheminComplet() opèrent sur une Collection déjà chargée, jamais de requête
-// récursive.
-//
-// `service()` est un PONT vers la table `services` EXISTANTE (voir la
-// migration) — pas remplacée, seulement reliée : un nœud type=service (ou
-// department) peut être ponté à l'un des 14 services réels pour que la
-// cascade de transfert de courrier (Phase 3) puisse résoudre un vrai
-// `courriers.service_id` sans toucher au reste de la chaîne existante.
+// Entité de l'organigramme, organisée en arbre, avec un lien facultatif vers un service réel pour le transfert des courriers.
 class OrganizationUnit extends Model
 {
     use HasFactory, SoftDeletes;
@@ -31,17 +19,7 @@ class OrganizationUnit extends Model
 
     public const TYPE_SITE = 'site';
 
-    // 2026-10-09 — retour utilisateur direct sur un vrai organigramme
-    // (NSIA Assurances Cameroun) : "direction is not a department it is a
-    // direction and a direction has a department under it". Le modèle à 5
-    // niveaux ne distinguait pas "Direction" de "Département" (les deux
-    // tombaient sur TYPE_DEPARTMENT) — une vraie Direction (ex. "Direction
-    // Corporate") NE PEUT PAS avoir un Département comme enfant tant que
-    // les deux partagent le même rang dans ORDRE_TYPES (la validation de
-    // enregistrerNoeud() exige un rang STRICTEMENT croissant). Ajouté comme
-    // 6ème niveau, entre Site et Département. 2026-10-23 — ponté à un service
-    // réel comme un Département (voir ServiceReelSynchroniseur::TYPES_SYNCHRONISES) :
-    // une Direction peut recevoir un courrier et le transmettre à ses unités.
+    // Direction, placée entre le site et le département, et reliée à un service réel comme un département.
     public const TYPE_DIRECTION = 'direction';
 
     public const TYPE_DEPARTMENT = 'department';
@@ -50,9 +28,7 @@ class OrganizationUnit extends Model
 
     public const TYPE_SUB_SERVICE = 'sub_service';
 
-    // Ordre de la hiérarchie — utilisé pour proposer le type par défaut d'un
-    // enfant selon le type du parent (spec §7/§8 : "le type doit être
-    // automatiquement proposé selon le parent").
+    // Ordre de la hiérarchie, pour proposer le type d'un enfant selon son parent.
     public const ORDRE_TYPES = [
         self::TYPE_COMPANY,
         self::TYPE_SITE,
@@ -66,9 +42,7 @@ class OrganizationUnit extends Model
 
     public const STATUT_INACTIF = 'inactive';
 
-    // Même piège que Courrier/User/DossierClassement/Service (voir leurs
-    // commentaires respectifs) : Model::create() ne relit pas le DEFAULT SQL
-    // sur l'instance en mémoire.
+    // Charge la valeur par défaut de la base, que create() ne relit pas.
     protected $attributes = [
         'status' => self::STATUT_ACTIF,
         'sort_order' => 0,
@@ -96,7 +70,7 @@ class OrganizationUnit extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
-    // Pont vers le service réel existant (voir commentaire de classe).
+    // Lien vers le service réel.
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
@@ -107,8 +81,7 @@ class OrganizationUnit extends Model
         return $this->belongsTo(User::class, 'responsible_user_id');
     }
 
-    // Rattachement de TRAVAIL (spec §5) — distinct du périmètre de
-    // visibilité ci-dessous (spec §19).
+    // Rattachement de travail, distinct du périmètre de visibilité.
     public function utilisateurs(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'organization_unit_user')
@@ -116,9 +89,7 @@ class OrganizationUnit extends Model
             ->withTimestamps();
     }
 
-    // Périmètre de VISIBILITÉ pour les courriers (spec §19) — un utilisateur
-    // peut travailler dans une Sous-service mais avoir un périmètre élargi à
-    // toute l'Agence. Distinct de utilisateurs() ci-dessus.
+    // Périmètre de visibilité des courriers, parfois plus large que le lieu de travail.
     public function utilisateursPerimetre(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'organization_unit_perimetre_user');
@@ -129,11 +100,7 @@ class OrganizationUnit extends Model
         return $this->status === self::STATUT_ACTIF;
     }
 
-    // 2026-10-26 (notes de l'utilisateur : « Directeur → Direction, Chef de
-    // département → Département, Responsable → Service ») — titre du chef
-    // d'une entité selon son niveau, partout où l'application nomme ce chef
-    // (Organisation, transfert, transmission). Les données ne changent pas :
-    // c'est toujours responsible_user_id / services.responsable_id.
+    // Donne le titre du chef d'une entité selon son niveau.
     public static function titreChef(?string $type): string
     {
         return match ($type) {
@@ -149,11 +116,7 @@ class OrganizationUnit extends Model
         return self::titreChef($this->type);
     }
 
-    // Cascade de choix d'une entité (transfert, service d'un sortant,
-    // rattachement d'un utilisateur) — 2026-10-26 : un Service peut dépendre
-    // DIRECTEMENT d'une Direction ou du Site, sans Département (ex. « Service
-    // Juridique et Contentieux » sous la Direction Générale). Le niveau
-    // « Département / Service » liste donc les deux types sous le parent choisi.
+    // Liste les choix de la cascade, où un service peut dépendre directement d'une direction ou du site.
     public static function niveauDepartementSous(?int $parentId)
     {
         return self::query()
@@ -165,8 +128,7 @@ class OrganizationUnit extends Model
             ->get();
     }
 
-    // Dernier niveau de la cascade : services et sous-services placés sous
-    // l'entité choisie au niveau « Département / Service ».
+    // Liste les services et sous-services placés sous l'entité choisie.
     public static function unitesSous(?int $parentId)
     {
         if ($parentId === null) {
@@ -181,10 +143,7 @@ class OrganizationUnit extends Model
             ->get();
     }
 
-    // Positions [site, direction, departement, unite] de la cascade pour
-    // $noeud, en remontant ses ancêtres. La cascade n'affiche que deux
-    // niveaux sous la Direction : un niveau plus profond (ex. sous-service
-    // d'un service d'un département) est ignoré, comme avant.
+    // Donne la position de chaque niveau de la cascade en remontant les ancêtres de l'entité.
     public static function selectionCascade(?self $noeud): array
     {
         $chaine = [];
@@ -213,10 +172,7 @@ class OrganizationUnit extends Model
         return $selection;
     }
 
-    // Même principe que DossierClassement::compterDocumentsDescendants() :
-    // parcourt une Collection déjà chargée (voir
-    // OrganisationIndex::tousLesNoeuds(), ->withCount('utilisateurs')),
-    // jamais de requête récursive.
+    // Compte les utilisateurs de l'entité et de ses descendants à partir d'une collection déjà chargée.
     public function compterUtilisateursDescendants(Collection $tousLesNoeuds): int
     {
         $total = $this->utilisateurs_count ?? 0;
@@ -228,10 +184,7 @@ class OrganizationUnit extends Model
         return $total;
     }
 
-    // Compte via le pont service_id (courriers_count chargé sur le Service
-    // ponté, voir OrganisationIndex::tousLesNoeuds() ->with('service' =>
-    // withCount('courriers'))) — un nœud sans pont contribue 0 directement,
-    // mais ses descendants comptent quand même.
+    // Compte les courriers de l'entité et de ses descendants par le service relié.
     public function compterCourriersDescendants(Collection $tousLesNoeuds): int
     {
         $total = $this->service?->courriers_count ?? 0;
@@ -243,8 +196,7 @@ class OrganizationUnit extends Model
         return $total;
     }
 
-    // Anti-cycle pour "Déplacer" — un nœud ne doit jamais pouvoir devenir son
-    // propre descendant (même principe que DossierClassement::estDescendantDe()).
+    // Empêche de déplacer une entité dans l'un de ses propres descendants.
     public function estDescendantDe(int $cibleId, Collection $tousLesNoeuds): bool
     {
         foreach ($tousLesNoeuds->where('parent_id', $this->id) as $enfant) {
@@ -256,8 +208,7 @@ class OrganizationUnit extends Model
         return false;
     }
 
-    // Fil d'Ariane — pour le panneau de détails ET pour la recherche globale
-    // (spec §12 : "afficher le chemin hiérarchique du résultat").
+    // Donne le chemin de l'entité dans l'organigramme, pour le panneau de détails et la recherche.
     public function cheminComplet(Collection $tousLesNoeuds): string
     {
         $segments = [$this->name];
@@ -276,9 +227,7 @@ class OrganizationUnit extends Model
         return implode(' / ', $segments);
     }
 
-    // Type par défaut du PROCHAIN niveau sous ce nœud — spec §7/§8 : "le
-    // type doit être automatiquement proposé selon le parent". Si ce nœud
-    // est déjà au dernier niveau (sub_service), pas de niveau suivant.
+    // Propose le type du niveau suivant, sauf au dernier niveau.
     public function typeEnfantPropose(): ?string
     {
         $index = array_search($this->type, self::ORDRE_TYPES, true);
@@ -286,10 +235,7 @@ class OrganizationUnit extends Model
         return $index !== false ? (self::ORDRE_TYPES[$index + 1] ?? null) : null;
     }
 
-    // Périmètre de visibilité (spec §19/§18 "jamais seulement le frontend") —
-    // aplatit tous les service_id pontés du sous-arbre de CHAQUE nœud
-    // accordé, pour un usage dans un whereIn('service_id', ...) en une seule
-    // requête (voir Courrier::estDansLePerimetreDe()).
+    // Liste les services réels du sous-arbre de chaque entité accordée, pour filtrer les courriers en une requête.
     public static function idsServicesReelsSousArbre(Collection $noeudsAccordes): array
     {
         $tousLesNoeuds = self::query()->get(['id', 'parent_id', 'service_id']);
@@ -313,11 +259,7 @@ class OrganizationUnit extends Model
         return $noeudsAccordes->flatMap(fn (self $noeud) => $collecter($noeud->id))->unique()->values()->all();
     }
 
-    // Même principe qu'idsServicesReelsSousArbre() ci-dessus, mais aplatit
-    // les IDS DES NŒUDS eux-mêmes (pas leur service ponté) — utilisé par le
-    // filtre "Département" d'UserList pour matcher un rattachement de
-    // travail direct (organization_unit_user) n'importe où dans le
-    // sous-arbre, pas seulement un pont service_id.
+    // Liste les identifiants des entités du sous-arbre, pour le filtre par département des utilisateurs.
     public static function idsSousArbre(Collection $noeudsAccordes): array
     {
         $tousLesNoeuds = self::query()->get(['id', 'parent_id']);
@@ -335,16 +277,7 @@ class OrganizationUnit extends Model
         return $noeudsAccordes->flatMap(fn (self $noeud) => $collecter($noeud->id))->unique()->values()->all();
     }
 
-    // Page "Utilisateurs & Accès" (2026-09-23, demande explicite de
-    // l'utilisateur : "on the table... it should be now department...
-    // since we assign them in a department first before service") — un
-    // utilisateur reste rattaché à un `services.id` RÉEL (users.service_id,
-    // colonne inchangée, toujours utilisée par tout le reste de
-    // l'application — affectation, scopeVisiblePar, etc.), mais l'AFFICHAGE
-    // remonte désormais jusqu'au Département ancêtre (ou lui-même s'il est
-    // déjà Département) dans l'organigramme, plutôt que le nom brut du
-    // service. Remonte les ancêtres sur une Collection déjà chargée (même
-    // principe que cheminComplet()), jamais de requête récursive.
+    // Remonte au département d'un utilisateur dans l'organigramme plutôt que d'afficher le nom brut de son service.
     public function departementOuAncetreDepartement(Collection $tousLesNoeuds): ?self
     {
         $courant = $this;
@@ -360,12 +293,7 @@ class OrganizationUnit extends Model
         return null;
     }
 
-    // Carte service_id → nom du Département ancêtre, pour afficher la
-    // colonne "Département" de la table utilisateurs sans requête par ligne
-    // (Règle n°3). Un service réel non encore rattaché à l'organigramme
-    // (la plupart, à ce jour — seuls Sinistres/Informatique existent) n'a
-    // simplement pas d'entrée ici, affiché "—" côté vue plutôt qu'une
-    // valeur fabriquée.
+    // Associe chaque service à son département, sans requête par ligne.
     public static function departementLabelParServiceId(Collection $tousLesNoeuds): array
     {
         $carte = [];
@@ -385,9 +313,7 @@ class OrganizationUnit extends Model
         return $carte;
     }
 
-    // Enfants actifs d'un nœud (ou racines si $parentId est null), pour la
-    // cascade de transfert de courrier (Phase 3) — optionnellement filtrés
-    // par type.
+    // Liste les enfants actifs d'une entité, ou les racines, éventuellement filtrés par type.
     public static function enfantsActifsDe(?int $parentId, ?string $type = null)
     {
         return self::query()

@@ -2,12 +2,12 @@
     <div class="flex flex-col gap-6">
         <x-auth-header :title="__('Create an account')" :description="__('Enter your details below to create your account')" />
 
-        <!-- Session Status -->
+        <!-- Statut de la session -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
             @csrf
-            <!-- Name -->
+            <!-- Nom -->
             <flux:input
                 name="name"
                 :label="__('Name')"
@@ -19,7 +19,7 @@
                 :placeholder="__('Full name')"
             />
 
-            <!-- Email Address -->
+            <!-- Adresse e-mail -->
             <flux:input
                 name="email"
                 :label="__('Email address')"
@@ -30,7 +30,7 @@
                 placeholder="email@example.com"
             />
 
-            <!-- Password -->
+            <!-- Mot de passe -->
             <flux:input
                 name="password"
                 :label="__('Password')"
@@ -42,7 +42,7 @@
                 viewable
             />
 
-            <!-- Confirm Password -->
+            <!-- Confirmation du mot de passe -->
             <flux:input
                 name="password_confirmation"
                 :label="__('Confirm password')"

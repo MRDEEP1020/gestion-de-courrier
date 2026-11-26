@@ -15,15 +15,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-// Module "Organisation" v2 (2026-09-22, spec technique complète fournie par
-// l'utilisateur) — remplace la page "Services" du tour précédent. Hiérarchie
-// dynamique Company → Site → Department → Service → Sub-service (Service
-// est OPTIONNEL, spec §1). UN seul composant Livewire (pas la répartition en
-// 5 composants suggérée par la spec §21 — ce projet n'a jamais imbriqué de
-// composants Livewire, Règle n°2 ; même patron que ServiceList/
-// DossierClassementList/UserList : un composant + des composants Blade
-// simples pour les parties récursives). Voir OrganizationUnit::estGerePar()
-// pour le patron auto-référencé (copié de DossierClassement).
+// Gère l'organigramme de l'entreprise (sites, directions, départements, services) depuis un seul composant.
 #[Title('Organisation')]
 class OrganisationIndex extends Component
 {
@@ -38,10 +30,10 @@ class OrganisationIndex extends Component
 
     public string $filtreStatut = '';
 
-    // Onglet du panneau central pour le nœud sélectionné (spec §10).
+    // Onglet affiché pour l'entité sélectionnée.
     public string $ongletDetail = 'utilisateurs';
 
-    // ===== Modale "Ajouter/Modifier une entité" =====
+    // ===== Fenêtre « Ajouter/Modifier une entité » =====
     public ?int $noeudEnEditionId = null;
 
     public ?int $parentPourCreationId = null;
@@ -58,17 +50,17 @@ class OrganisationIndex extends Component
 
     public ?int $servicePontNoeud = null;
 
-    // ===== Modale "Déplacer" =====
+    // ===== Fenêtre « Déplacer » =====
     public ?int $noeudADeplacerId = null;
 
     public ?int $nouveauParentId = null;
 
-    // ===== Onglet "Utilisateurs" du panneau central =====
+    // ===== Onglet « Utilisateurs » =====
     public ?int $utilisateurAAjouterId = null;
 
     public string $roleUtilisateurAAjouter = '';
 
-    // Édition en ligne de la fonction d'un membre (voir modifierFonction()).
+    // Permet de modifier la fonction d'un membre directement dans le tableau.
     public ?int $membreFonctionEditionId = null;
 
     public string $fonctionEdition = '';
@@ -87,9 +79,7 @@ class OrganisationIndex extends Component
 
     // ===== Arborescence =====
 
-    // 'organisation.view' est global (pas de périmètre par branche pour la
-    // gestion de la structure elle-même, non demandé) — quiconque peut ouvrir
-    // la page voit tout l'arbre.
+    // Montre tout l'arbre à quiconque peut ouvrir la page.
     #[Computed]
     public function tousLesNoeuds(): Collection
     {
@@ -116,9 +106,7 @@ class OrganisationIndex extends Component
         return $construire(null);
     }
 
-    // Recherche globale (spec §12) — dans le nom/code/description des
-    // entités ET dans le nom des utilisateurs rattachés, avec le chemin
-    // hiérarchique de chaque résultat.
+    // Cherche dans les entités et les utilisateurs rattachés, en indiquant le chemin de chaque résultat.
     #[Computed]
     public function resultatsRecherche(): Collection
     {
@@ -163,7 +151,7 @@ class OrganisationIndex extends Component
         return OrganizationUnit::with(['responsable', 'service'])->find($this->noeudId);
     }
 
-    // ===== Onglet "Utilisateurs" (spec §10) =====
+    // ===== Onglet « Utilisateurs » =====
 
     #[Computed]
     public function utilisateursDuNoeud()
@@ -204,8 +192,7 @@ class OrganisationIndex extends Component
             $this->utilisateurAAjouterId => ['role_in_unit' => $this->roleUtilisateurAAjouter ?: null],
         ]);
 
-        // 2026-10-09 (audit "list me all") — l'utilisateur rattaché ne
-        // l'apprenait jusqu'ici jamais.
+        // Prévient l'utilisateur rattaché.
         User::find($this->utilisateurAAjouterId)
             ?->notify(new OrganisationRattachementNotification($noeud, 'rattache', envoyePar: auth()->user()));
 
@@ -214,10 +201,7 @@ class OrganisationIndex extends Component
         Flux::toast(variant: 'success', text: __('Utilisateur rattaché.'));
     }
 
-    // 2026-09-24 (retour de l'utilisateur pendant la simulation manuelle) —
-    // la fonction d'un membre n'était saisissable qu'au rattachement, jamais
-    // corrigeable ensuite. Édition en ligne dans la table, ids revérifiés
-    // (Règle n°6 : le membre doit réellement appartenir au nœud).
+    // Corrige la fonction d'un membre après son rattachement, en vérifiant qu'il appartient bien à l'entité.
     public function modifierFonction(int $userId): void
     {
         $noeud = $this->noeudSelectionne;
@@ -259,7 +243,7 @@ class OrganisationIndex extends Component
         $noeud->utilisateurs()->detach($userId);
 
         unset($this->utilisateursDuNoeud, $this->utilisateursDisponiblesPourAjout, $this->tousLesNoeuds, $this->arbre, $this->noeudSelectionne);
-        Flux::toast(text: __('Utilisateur retiré de l\'unité.'));
+        Flux::toast(variant: 'success', text: __('Utilisateur retiré de l\'unité.'));
     }
 
     public function definirCommeResponsable(int $userId, ServiceReelSynchroniseur $synchroniseur): void
@@ -270,28 +254,21 @@ class OrganisationIndex extends Component
         $avant = $noeud->only(['name', 'responsible_user_id']);
         $noeud->update(['responsible_user_id' => $userId]);
 
-        // Le responsable du service réel suit (c'est lui qui reçoit les
-        // courriers du service et les alertes SLA).
+        // Fait suivre le responsable du service réel, qui reçoit les courriers et les alertes de délai.
         $synchroniseur->synchroniser($noeud, $avant);
 
-        // 2026-10-09 (audit "list me all") — idem : le nouveau responsable
-        // ne l'apprenait jusqu'ici jamais.
+        // Prévient le nouveau responsable.
         if ($avant['responsible_user_id'] !== $userId) {
             User::find($userId)?->notify(new OrganisationRattachementNotification($noeud, 'responsable', envoyePar: auth()->user()));
         }
 
         unset($this->tousLesNoeuds, $this->arbre, $this->noeudSelectionne);
-        Flux::toast(text: __('Responsable défini.'));
+        Flux::toast(variant: 'success', text: __('Responsable défini.'));
     }
 
     // ===== Créer / Modifier =====
 
-    // 2026-10-06 ("seperate the site modal, department,service and sou
-    // service modal") — un type = une modale dédiée, plus de sélecteur
-    // "Type" dans l'UI : le type est toujours déterminé par le contexte
-    // (typeEnfantPropose() du parent, ou le type du nœud en édition), jamais
-    // choisi librement, donc le sélecteur n'offrait que des choix déjà
-    // cohérents et faisait doublon avec le garde-fou serveur ci-dessous.
+    // Le type de l'entité découle toujours de son contexte, il n'est jamais choisi librement.
     private function modalPourType(string $type): string
     {
         return match ($type) {
@@ -303,13 +280,7 @@ class OrganisationIndex extends Component
         };
     }
 
-    // Le type proposé par défaut découle du type du parent (spec §7/§8).
-    // $typeForce : 2026-10-09 — un Site a DEUX enfants directs valides
-    // (Direction, le cas courant proposé par typeEnfantPropose(), OU un
-    // Département directement, pour une unité qui ne dépend d'aucune
-    // Direction — ex. "Département Informatique") ; jamais un sélecteur de
-    // type libre (décision du 2026-10-06 maintenue), seulement ce second
-    // bouton explicite "Ajouter un département directement" sur un Site.
+    // Propose par défaut le type d'enfant qui correspond au parent, avec un bouton à part pour ajouter un département directement sous un site.
     public function ouvrirCreation(?int $parentId = null, ?string $typeForce = null): void
     {
         $parent = $parentId ? OrganizationUnit::findOrFail($parentId) : null;
@@ -348,10 +319,7 @@ class OrganisationIndex extends Component
 
         $this->authorize($noeud ? 'update' : 'create', $noeud ?? [OrganizationUnit::class, $parent]);
 
-        // Ne pas permettre des relations incohérentes (spec §7/§8) — vérifié
-        // côté serveur, pas seulement dans l'UI (le sélecteur de type
-        // n'affiche déjà que des choix cohérents, ceci est le filet de
-        // sécurité réel).
+        // Refuse les relations incohérentes, côté serveur et pas seulement dans l'interface.
         $typesValides = OrganizationUnit::ORDRE_TYPES;
         $indexParent = $parent ? array_search($parent->type, $typesValides, true) : -1;
 
@@ -384,8 +352,7 @@ class OrganisationIndex extends Component
 
         $noeud ? $noeud->update($attributs) : $noeud = OrganizationUnit::create($attributs);
 
-        // Service / sous-service : crée ou relie le service réel (routage
-        // des courriers) et y reporte nom/responsable/statut (2026-09-23).
+        // Crée ou relie le service réel pour le routage des courriers, et lui reporte nom, responsable et statut.
         $synchroniseur->synchroniser($noeud, $avant);
 
         Flux::modal($this->modalPourType($data['typeNoeud']))->close();
@@ -425,10 +392,10 @@ class OrganisationIndex extends Component
 
         Flux::modal('organisation-deplacement')->close();
         unset($this->tousLesNoeuds, $this->arbre, $this->noeudSelectionne);
-        Flux::toast(text: __('Entité déplacée.'));
+        Flux::toast(variant: 'success', text: __('Entité déplacée.'));
     }
 
-    // ===== Activer / Désactiver (spec §15 — jamais de suppression) =====
+    // ===== Activer / Désactiver =====
 
     public function basculerStatut(int $id, ServiceReelSynchroniseur $synchroniseur): void
     {
@@ -437,11 +404,11 @@ class OrganisationIndex extends Component
 
         $noeud->update(['status' => $noeud->estActif() ? OrganizationUnit::STATUT_INACTIF : OrganizationUnit::STATUT_ACTIF]);
 
-        // Le service réel suit (désactivé seulement si aucun autre nœud actif ne l'utilise).
+        // Désactive le service réel seulement si aucune autre entité active ne l'utilise.
         $synchroniseur->synchroniser($noeud, $noeud->only(['name', 'responsible_user_id']));
 
         unset($this->tousLesNoeuds, $this->arbre, $this->noeudSelectionne);
-        Flux::toast(text: $noeud->estActif() ? __('Entité activée.') : __('Entité désactivée.'));
+        Flux::toast(variant: 'success', text: $noeud->estActif() ? __('Entité activée.') : __('Entité désactivée.'));
     }
 
     #[Computed]

@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Services créés depuis l'Organisation (2026-09-23, voir DECISIONS.md) : un
+// Services créés depuis l'Organisation : un
 // Service / Sous-service de l'organigramme crée ou relie automatiquement son
 // service réel (table `services`, utilisée par le routage des courriers).
 class ServiceReelSynchroniseurTest extends TestCase
@@ -60,7 +60,7 @@ class ServiceReelSynchroniseurTest extends TestCase
         $this->assertTrue($service->actif);
     }
 
-    // 2026-10-05 (multi-site, voir DECISIONS.md) — comportement INVERSÉ par
+    // comportement INVERSÉ par
     // rapport à l'ancienne version de ce test : un `Service` existant mais
     // JAMAIS relié à aucun nœud de l'organigramme (créé hors Organisation,
     // ex. un reliquat d'avant le multi-site) n'est PLUS réutilisé par
@@ -81,7 +81,7 @@ class ServiceReelSynchroniseurTest extends TestCase
 
     // Deux nœuds de même nom, chacun sous un Site différent, doivent chacun
     // avoir leur PROPRE service réel — jamais le même (demande explicite de
-    // l'utilisateur, 2026-10-05 : "EACH CITY HAS HIS OWN DEPARTMENTS...
+    // l'utilisateur, "EACH CITY HAS HIS OWN DEPARTMENTS...
     // USERS ON IT SHOULD SEE THE DATAS OF THAT SITE NOT THE OTHERS").
     public function test_meme_nom_sous_deux_sites_differents_cree_deux_services_distincts(): void
     {
@@ -140,10 +140,9 @@ class ServiceReelSynchroniseurTest extends TestCase
         $this->assertSame('RC-2', Service::where('nom', 'Recouvrement Contentieux')->value('code'));
     }
 
-    // 2026-10-23 (voir DECISIONS.md "Transmission descendante par la
-    // Direction") — comportement INVERSÉ : une Direction reçoit désormais du
-    // courrier (son responsable l'accepte puis le transmet à ses
-    // départements), elle a donc son service réel, responsable compris.
+    // — comportement INVERSÉ : une Direction reçoit désormais du courrier (son
+    // responsable l'accepte puis le transmet à ses départements), elle a donc
+    // son service réel, responsable compris.
     public function test_une_direction_cree_aussi_un_service(): void
     {
         $chef = User::factory()->create();
@@ -162,9 +161,8 @@ class ServiceReelSynchroniseurTest extends TestCase
         $this->assertSame($chef->id, $direction->service->responsable_id);
     }
 
-    // 2026-10-26 (voir DECISIONS.md "Titres des chefs et Direction
-    // Générale") — le Site est ponté à son tour (la Direction Générale reçoit
-    // des courriers) ; seule Company reste purement structurelle.
+    // — le Site est ponté à son tour (la Direction Générale reçoit des
+    // courriers); seule Company reste purement structurelle.
     public function test_un_site_cree_aussi_son_service(): void
     {
         $avant = Service::count();

@@ -1,13 +1,14 @@
-<x-layouts::auth :title="__('Confirm password')">
+{{-- Demande le mot de passe avant une action sensible. --}}
+<x-layouts::auth :title="__('Confirmer votre mot de passe')">
     <div class="flex flex-col gap-6">
         <x-auth-header
-            :title="__('Confirm password')"
-            :description="__('This is a secure area of the application. Please confirm your password before continuing.')"
+            :title="__('Confirmer votre mot de passe')"
+            :description="__('Cette partie de GEC est protégée. Saisissez votre mot de passe pour continuer.')"
         />
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        {{-- Clés d'accès désactivées le 2026-10-26 (page Sécurité retirée). --}}
+        {{-- Désactive les clés d'accès, la page de sécurité étant retirée. --}}
         @if (Laravel\Fortify\Features::canManagePasskeys())
             <x-passkey-verify
                 options-route="passkey.confirm-options"
@@ -23,17 +24,17 @@
 
             <flux:input
                 name="password"
-                :label="__('Password')"
+                :label="__('Mot de passe')"
                 type="password"
                 required
                 autocomplete="current-password"
-                :placeholder="__('Password')"
+                :placeholder="__('Votre mot de passe')"
                 viewable
             />
 
-            <flux:button variant="primary" type="submit" class="w-full" data-test="confirm-password-button">
-                {{ __('Confirm') }}
-            </flux:button>
+            <x-bouton-envoi class="w-full" data-test="confirm-password-button" :chargement="__('Vérification…')">
+                {{ __('Confirmer') }}
+            </x-bouton-envoi>
         </form>
     </div>
 </x-layouts::auth>

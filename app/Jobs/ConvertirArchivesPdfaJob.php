@@ -9,10 +9,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-// Module 9 — rattrapage des copies PDF/A (2026-10-30, conformité de
-// l'archivage) : archives antérieures à cette fonctionnalité, ou conversion
-// échouée. Chaque heure, au plus PAR_PASSAGE conversions mises en file
-// (jamais toutes d'un coup, pour ne pas saturer la file).
+// Rattrape chaque heure les copies PDF/A manquantes, par petits lots.
 class ConvertirArchivesPdfaJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;

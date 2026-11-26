@@ -11,21 +11,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('courriers', function (Blueprint $table) {
-            // Module 5/7 (2026-09-23, voir DECISIONS.md "SLA et alertes") —
-            // date limite STOCKÉE (et indexée, Règle n°3) plutôt que
-            // recalculée en SQL à chaque requête : "en retard" devient un
-            // simple `date_limite < aujourd'hui` sur les listes, le tableau
-            // de bord et le job d'alertes. Recalculée par Courrier::booted()
-            // quand echeance/sla_jours/type_document/date_mouvement changent.
+            // Stocke et indexe la date limite, recalculée quand l'une de ses sources change.
             $table->date('date_limite')->nullable()->after('echeance')->index();
-            // Anti-doublon des alertes (Module 7) : une alerte "bientôt en
-            // retard" par date limite, puis une relance au plus tous les
-            // config('gec.sla.relance_jours') tant que le retard dure.
+            // Évite les alertes en double : une avant l'échéance, puis des relances tant que le retard dure.
             $table->timestamp('alerte_risque_le')->nullable()->after('date_limite');
             $table->timestamp('alerte_retard_le')->nullable()->after('alerte_risque_le');
         });
 
-        // Rattrapage des courriers existants — mêmes règles que Courrier::booted().
+        // Rattrape les courriers existants avec les mêmes règles.
         DB::table('courriers')->orderBy('id')->chunkById(500, function ($courriers) {
             foreach ($courriers as $courrier) {
                 $dateLimite = SlaCalculatorService::calculerDateLimite(
@@ -43,7 +36,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('courriers', function (Blueprint $table) {
-            // SQLite : l'index doit disparaître avant la colonne indexée.
+            // Retire l'index avant la colonne, comme SQLite l'exige.
             $table->dropIndex(['date_limite']);
             $table->dropColumn(['date_limite', 'alerte_risque_le', 'alerte_retard_le']);
         });

@@ -12,13 +12,11 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
+    /** Garde le mot de passe utilisé par la fabrique. */
     protected static ?string $password;
 
     /**
-     * Define the model's default state.
+     * Définit l'état par défaut du modèle.
      *
      * @return array<string, mixed>
      */
@@ -29,9 +27,7 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            // 2026-11-11 — mot de passe déjà choisi par la personne : pas de
-            // renouvellement imposé (ExigerMotDePasseAJour) dans les tests
-            // qui n'en parlent pas.
+            // Évite d'imposer le renouvellement du mot de passe dans les tests.
             'mot_de_passe_change_le' => now(),
             'remember_token' => Str::random(10),
             'two_factor_secret' => null,
@@ -40,9 +36,7 @@ class UserFactory extends Factory
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
+    /** Indique que l'adresse e-mail n'est pas vérifiée. */
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -50,9 +44,7 @@ class UserFactory extends Factory
         ]);
     }
 
-    /**
-     * Indicate that the model has two-factor authentication configured.
-     */
+    /** Indique que la double authentification est configurée. */
     public function withTwoFactor(): static
     {
         return $this->state(fn (array $attributes) => [

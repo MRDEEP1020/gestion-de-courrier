@@ -4,9 +4,7 @@
     'label' => __('Sign in with a passkey'),
     'loadingLabel' => __('Authenticating...'),
     'separator' => __('Or continue with email'),
-    // 'before' : séparateur AU-DESSUS du bouton, pour placer la clé d'accès
-    // en option secondaire sous le formulaire principal (page de connexion,
-    // 2026-10-14). 'after' (défaut) = comportement d'origine.
+    // Place le séparateur au-dessus du bouton avec « before », ou en dessous par défaut.
     'separatorPosition' => 'after',
 ])
 

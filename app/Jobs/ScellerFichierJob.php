@@ -11,19 +11,14 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — scelle l'empreinte SHA-256 d'un fichier juste après son
-// enregistrement (ou la vérifie s'il vient d'être déplacé), 2026-10-30 :
-// déclenché par les modèles (Courrier::booted(), PieceJointe::booted()) pour
-// couvrir tous les points d'écriture sans en oublier un. Règle n°1 : en file
-// d'attente, jamais dans la requête.
+// Scelle l'empreinte d'un fichier après son enregistrement, ou la vérifie s'il vient d'être déplacé.
 class ScellerFichierJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
 
-    // `$remplacement` : nouvelle numérisation du même document (2026-11-09),
-    // voir IntegriteFichiers::sceller().
+    // Indique une nouvelle numérisation du même document.
     public function __construct(public string $type, public int $id, public bool $remplacement = false) {}
 
     public function handle(IntegriteFichiers $integrite): void

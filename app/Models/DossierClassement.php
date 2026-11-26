@@ -9,17 +9,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
-// Module 3 — "Dossiers de classement" (specifications-modules-GEC.md) :
-// PREMIER modèle auto-référencé (parent_id) de ce projet. Voir
-// DECISIONS.md "Module 3 — dossiers de classement" (2026-09-16).
+// Dossier de classement, organisé en arbre grâce à son dossier parent.
 class DossierClassement extends Model
 {
     use SoftDeletes;
 
     protected $table = 'dossiers_classement';
 
-    // Même piège que Courrier/User (voir leurs commentaires respectifs) :
-    // Model::create() ne relit pas le DEFAULT SQL sur l'instance en mémoire.
+    // Charge la valeur par défaut de la base, que create() ne relit pas.
     protected $attributes = [
         'statut' => 'actif',
     ];
@@ -65,26 +62,19 @@ class DossierClassement extends Model
         return $this->belongsTo(User::class, 'cree_par_id');
     }
 
-    // Module 3/9 — partage par utilisateur précis, PAS un privilège (voir
-    // PrivilegeSeeder.php, commentaire au-dessus de dossiers_classement.creer).
+    // Partage le dossier avec des utilisateurs précis, sans passer par un privilège.
     public function utilisateursAutorises(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'dossier_classement_user');
     }
 
-    // Module 5 — historique append-only, même principe que Courrier::historiques().
+    // Historique du dossier, en écriture seule.
     public function historiques(): HasMany
     {
         return $this->hasMany(DossierClassementHistorique::class)->latest('created_at');
     }
 
-    // Compte les documents de ce dossier ET de tous ses descendants, sans
-    // requête supplémentaire — parcourt une Collection déjà chargée en
-    // mémoire (voir DossierClassementList::tousLesDossiersAccessibles(),
-    // chargée avec ->withCount('courriers')). Jamais de requête récursive :
-    // le volume attendu (dossiers créés à la main par service) reste petit,
-    // et charger l'arbre entier une fois est toujours moins coûteux qu'une
-    // requête par nœud affiché.
+    // Compte les documents du dossier et de ses sous-dossiers à partir d'une collection déjà chargée.
     public function compterDocumentsDescendants(Collection $tousLesDossiers): int
     {
         $total = $this->courriers_count ?? 0;
@@ -96,10 +86,7 @@ class DossierClassement extends Model
         return $total;
     }
 
-    // Anti-cycle pour "Déplacer" — un dossier ne doit jamais pouvoir devenir
-    // son propre sous-dossier. Règle métier vérifiée par le composant avant
-    // le déplacement, pas une question d'autorisation (voir
-    // DossierClassementPolicy::deplacer()).
+    // Empêche de déplacer un dossier dans l'un de ses propres sous-dossiers.
     public function estDescendantDe(int $cibleId, Collection $tousLesDossiers): bool
     {
         foreach ($tousLesDossiers->where('parent_id', $this->id) as $enfant) {
@@ -111,8 +98,7 @@ class DossierClassement extends Model
         return false;
     }
 
-    // Fil d'Ariane pour le panneau "Détails du dossier" — même principe,
-    // aucune requête supplémentaire.
+    // Donne le fil d'Ariane du dossier sans requête supplémentaire.
     public function cheminComplet(Collection $tousLesDossiers): string
     {
         $segments = [$this->nom];

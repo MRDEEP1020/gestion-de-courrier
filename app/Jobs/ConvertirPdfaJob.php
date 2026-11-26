@@ -12,10 +12,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — produit la copie d'archive PDF/A d'un courrier archivé
-// (2026-10-30, conformité de l'archivage). Déclenché à l'archivage
-// (WorkflowService::archiverAutomatiquement()) et repris pour les archives
-// antérieures par ConvertirArchivesPdfaJob. Règle n°1 : en file d'attente.
+// Produit en arrière-plan la copie PDF/A d'un courrier archivé.
 class ConvertirPdfaJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -40,11 +37,10 @@ class ConvertirPdfaJob implements ShouldQueue
             return;
         }
 
-        // Enregistrement normal (pas saveQuietly) : déclenche le scellement
-        // de l'empreinte de la copie (Courrier::booted()).
+        // Enregistre normalement pour déclencher le scellement de l'empreinte de la copie.
         $courrier->update(['fichier_pdfa_path' => $chemin]);
 
-        // Règle n°4 (complétée) — même copie de secours que tout fichier.
+        // Prévoit la copie de secours comme pour tout fichier.
         ReplicateFichierJob::dispatch($chemin);
     }
 

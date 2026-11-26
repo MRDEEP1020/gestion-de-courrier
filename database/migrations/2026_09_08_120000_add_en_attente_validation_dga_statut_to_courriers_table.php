@@ -6,11 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // Module 1/4 — demande explicite de l'utilisateur (2026-09-08) : un
-    // courrier entrant non-sinistre passe par une validation DGA/ADJ (voir
-    // WorkflowService::validerService()) avant de rejoindre la file du
-    // responsable de service — nouveau statut intermédiaire. Voir
-    // DECISIONS.md "Circuit courrier entrant : validation DGA/ADJ".
+    // Ajoute un statut intermédiaire de validation par la DGA pour les courriers entrants hors sinistre.
     public function up(): void
     {
         Schema::table('courriers', function (Blueprint $table) {

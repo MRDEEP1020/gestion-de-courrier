@@ -12,7 +12,7 @@ class ResetUserPassword implements ResetsUserPasswords
     use PasswordValidationRules;
 
     /**
-     * Validate and reset the user's forgotten password.
+     * Valide et réinitialise le mot de passe oublié d'un utilisateur.
      *
      * @param  array<string, string>  $input
      */
@@ -22,8 +22,7 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        // 2026-11-11 — choisi par la personne : le délai d'expiration repart
-        // d'ici (voir App\Http\Middleware\ExigerMotDePasseAJour).
+        // Fait repartir le délai d'expiration à partir du mot de passe choisi.
         $user->forceFill([
             'password' => $input['password'],
             'mot_de_passe_change_le' => now(),

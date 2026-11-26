@@ -16,28 +16,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 10 étendu — « Dashboard statistiques » façon Power BI (2026-10-30,
-// demandes utilisateur « now the statistic », puis « shouldn't it be like a
-// Power BI dashboard showing essential info », toutes les sections et le
-// filtrage au clic retenus — voir DECISIONS.md). Règle n°1 : TOUT le calcul
-// lourd est ici (jointures historique/affectations/transferts, délais,
-// étape, ancienneté), jamais à l'affichage. Reconstruit la table de faits
-// statistiques_courriers (une ligne par courrier : reçus sur 24 mois + tous
-// ceux encore en cours) ; la page n'y fait que des totaux indexés.
-// Planifié toutes les 15 minutes (bootstrap/app.php), demandé une fois si
-// aucun calcul n'a encore eu lieu (voir Statistiques::calculeLe()).
+// Reconstruit en arrière-plan la table des faits utilisée par la page des statistiques, planifiée toutes les 15 minutes.
 class RefreshStatistiquesJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // Date du dernier calcul (petite valeur, seule chose mise en cache).
+    // Garde la date du dernier calcul.
     public const CLE_CACHE = 'gec.statistiques.calcule_le';
 
     public const MOIS_CONSERVES = 24;
 
-    // Toute action qui amène un courrier au statut 'traite' (voir
-    // WorkflowService::valider()/cloturerConfidentiel()/signerEtCloturer()/
-    // traiterTresorerie()).
+    // Liste les actions qui amènent un courrier au statut « traité ».
     public const ACTIONS_CLOTURE = ['validation_acceptee', 'confidentiel_remis', 'signe_dg_cloture', 'traite_tresorerie'];
 
     public int $tries = 3;
@@ -49,9 +38,7 @@ class RefreshStatistiquesJob implements ShouldQueue
         $rejets = $this->premieresDates(['rejet']);
         $actifs = WorkflowService::statutsActifs();
 
-        // Remplacement complet et atomique (la page ne voit jamais une table
-        // à moitié reconstruite), inséré par paquets de 500 : mémoire
-        // constante quel que soit le volume.
+        // Remplace la table d'un coup, par paquets de 500.
         DB::transaction(function () use ($debut, $clotures, $rejets, $actifs) {
             DB::table('statistiques_courriers')->delete();
 
@@ -71,8 +58,7 @@ class RefreshStatistiquesJob implements ShouldQueue
         Cache::forever(self::CLE_CACHE, now()->toIso8601String());
     }
 
-    // Première date de chaque courrier pour ces actions de l'historique
-    // (append-only, Règle n°5).
+    // Donne la première date de chaque courrier pour ces actions.
     private function premieresDates(array $actions): array
     {
         return DB::table('courrier_historiques')
@@ -88,8 +74,7 @@ class RefreshStatistiquesJob implements ShouldQueue
         $cloture = $clotureLe ? Carbon::parse($clotureLe) : null;
         $reception = $courrier->date_mouvement;
 
-        // Même échéance que Courrier::scopeEnRetard() : le délai fixé par le
-        // responsable s'il existe, sinon la date limite SLA.
+        // Utilise la même échéance que la liste des courriers en retard.
         $dansLesDelais = match (true) {
             $cloture === null => null,
             $courrier->chrono_fin_le !== null => $cloture->lte($courrier->chrono_fin_le),
@@ -129,9 +114,7 @@ class RefreshStatistiquesJob implements ShouldQueue
         ];
     }
 
-    // Étape du circuit d'un courrier en cours — 'enregistre' est découpé
-    // comme sur la fiche : remise de l'original, signature de la réception,
-    // puis « à affecter » (ordre remise → signature → affectation, 2026-10-29).
+    // Donne l'étape d'un courrier en cours, en séparant remise, signature et affectation.
     private function etape(Courrier $courrier): string
     {
         if ($courrier->statut === 'enregistre') {

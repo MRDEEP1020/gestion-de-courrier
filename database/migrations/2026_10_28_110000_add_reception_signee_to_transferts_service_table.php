@@ -4,10 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// 2026-10-28 (« la possibilité de mettre le nom comme signature au cas où on
-// ne veut pas imprimer ») — signature électronique de la réception de
-// l'original par le service. La signature de la remise par l'accueil reste
-// original_remis_par_id / original_remis_le (déjà existants).
+// Ajoute la signature électronique de la réception de l'original par le service.
 return new class extends Migration
 {
     public function up(): void

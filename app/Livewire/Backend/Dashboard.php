@@ -4,9 +4,12 @@ namespace App\Livewire\Backend;
 
 use App\Jobs\RefreshDashboardStatsJob;
 use App\Models\Courrier;
+use App\Models\Parametre;
 use App\Models\Service;
 use App\Services\WorkflowService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
@@ -14,18 +17,21 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-// Module 10 — tableau de bord (specifications-modules-GEC.md, maquette GPT
-// fournie par l'utilisateur le 2026-09-16) : UNE seule mise en page pour
-// tous les profils — le contenu (cartes, actions rapides, tableau) est
-// filtré par privilège dans la vue (même principe que la sidebar, @can),
-// pas un tableau de bord différent codé en dur par profil.
+// Affiche le tableau de bord, dont les cartes et le tableau sont filtrés selon les privilèges de l'utilisateur.
 #[Title('Tableau de bord')]
 class Dashboard extends Component
 {
-    // dashboard.voir (2026-09-23, menus pilotés par privilège). Page
-    // d'atterrissage après connexion (Fortify "home") : sans le privilège,
-    // redirection vers les paramètres du compte (toujours accessibles)
-    // plutôt qu'un 403 dès la connexion.
+    // Périodes rapides du délai moyen, en jours.
+    public const DELAI_PRESETS = ['semaine' => 7, '2_semaines' => 14, 'mois' => 30];
+
+    // Période choisie pour le délai moyen : par défaut, un préréglage ou une plage personnalisée.
+    public string $delaiPeriode = '';
+
+    public string $delaiDebut = '';
+
+    public string $delaiFin = '';
+
+    // Redirige vers les paramètres du compte si l'utilisateur n'a pas le privilège du tableau de bord.
     public function mount(): void
     {
         if (! Auth::user()->hasPrivilege('dashboard.voir')) {
@@ -33,26 +39,13 @@ class Dashboard extends Component
         }
     }
 
-    // Même périmètre que CourrierPolicy::view() : ce que l'utilisateur
-    // pourrait ouvrir individuellement, appliqué ici au niveau requête pour
-    // les statistiques et la liste (Règle n°3 — pas de ::all(), pas de N+1).
-    // 2026-09-23 — Courrier::scopeVisiblePar() au lieu d'une copie locale :
-    // la copie ignorait le niveau de confidentialité, l'accès dossier et le
-    // périmètre organisationnel (courriers confidentiels listés ici alors
-    // que leur fiche était refusée).
+    // Limite les courriers à ceux que l'utilisateur pourrait ouvrir individuellement.
     private function courriersVisibles(): Builder
     {
         return Courrier::query()->visiblePar(Auth::user());
     }
 
-    // "Chaque action / lecture = un privilège" (2026-09-23) : chaque
-    // carte/KPI du tableau de bord a désormais SA PROPRE clé — demande
-    // explicite de l'utilisateur ("on tableau de board all kpi and card
-    // there should be permission"), remplace l'ancienne dashboard.statistiques
-    // partagée par les 5 cartes. Chaque computed retourne `null` sans son
-    // privilège (revérifié ici, pas seulement masqué dans la vue — même
-    // principe que delaiMoyen()/derniersCourriers() ci-dessous), la vue
-    // teste `!== null` pour afficher ou non la carte.
+    // Chaque carte a son propre privilège et renvoie null sans lui.
     #[Computed]
     public function courrierEntrantAujourdhui(): ?array
     {
@@ -69,9 +62,7 @@ class Dashboard extends Component
             : null;
     }
 
-    // Delta en valeur absolue (pas en %) — plus simple et robuste qu'un
-    // pourcentage (évite une division par zéro quand "hier" vaut 0, cas
-    // fréquent sur un petit volume pilote).
+    // Calcule la différence en valeur absolue plutôt qu'en pourcentage, pour éviter une division par zéro.
     private function compterAujourdhuiEtHier(string $sens): array
     {
         $aujourdhui = $this->courriersVisibles()->where('sens', $sens)->whereDate('date_mouvement', today())->count();
@@ -103,8 +94,7 @@ class Dashboard extends Component
             ->count();
     }
 
-    // Module 5/10 — "retards" (PRD §3.10) : courriers actifs dont la date
-    // limite SLA est dépassée (Courrier::scopeEnRetard(), colonne indexée).
+    // Compte les courriers encore actifs dont la date limite est dépassée.
     #[Computed]
     public function courriersEnRetard(): ?int
     {
@@ -115,11 +105,7 @@ class Dashboard extends Component
         return $this->courriersVisibles()->enRetard()->count();
     }
 
-    // Module 10 — « À affecter » : acceptés par le service, pas encore
-    // affectés (Courrier::scopeAAffecter()). Carte « Non transférés »
-    // jusqu'au 2026-11-10 — elle comptait ces courriers comme « jamais
-    // transférés » ; la clé dashboard.non_transferes est gardée telle quelle
-    // (les assignations faites depuis l'interface restent valables).
+    // Compte les courriers acceptés par le service mais pas encore affectés.
     #[Computed]
     public function courriersAAffecter(): ?int
     {
@@ -130,11 +116,7 @@ class Dashboard extends Component
         return $this->courriersVisibles()->aAffecter()->count();
     }
 
-    // 2026-11-10 (« it should match her mes courrier ») — la réceptionniste
-    // n'a que « Mes courriers » : ses cartes sont les trois onglets de cette
-    // page, comptés avec la MÊME requête (Courrier::scopeEnregistresPar() +
-    // scopeOngletMesCourriers()), chacune ouvrant son onglet. Une clé par
-    // carte, comme les autres.
+    // Reprend les trois onglets de « Mes courriers » pour la réceptionniste, avec la même requête.
     #[Computed]
     public function mesCourriersATransferer(): ?int
     {
@@ -151,8 +133,7 @@ class Dashboard extends Component
             : null;
     }
 
-    // L'onglet « Acceptés » garde aussi les originaux déjà remis : le total
-    // est celui de l'onglet, « à remettre » ce qui reste à faire.
+    // Garde dans l'onglet « Acceptés » les originaux déjà remis, et compte ceux qui restent à remettre.
     #[Computed]
     public function mesCourriersAcceptes(): ?array
     {
@@ -173,21 +154,14 @@ class Dashboard extends Component
         return Courrier::query()->enregistresPar(Auth::user())->ongletMesCourriers($onglet);
     }
 
-    // Cartes "Notifications"/"Calendrier" du panneau latéral (2026-09-23) —
-    // gouvernées comme toutes les autres.
+    // Applique les privilèges aux cartes « Notifications » et « Calendrier » du panneau latéral.
     #[Computed]
     public function peutVoirNotifications(): bool
     {
         return Auth::user()->hasPrivilege('dashboard.notifications');
     }
 
-    // 2026-10-05 (Module 7, retour utilisateur sur la carte vide "Bientôt
-    // disponible.") — le centre de notifications existe désormais
-    // (NotificationBell/NotificationsIndex), cette carte peut donc afficher
-    // un VRAI aperçu au lieu du texte figé. `dashboard.notifications` ne
-    // gouverne QUE la visibilité de la carte elle-même ; la donnée reste
-    // toujours celle (et SEULEMENT celle) de l'utilisateur connecté, même
-    // principe que la cloche de l'en-tête — aucune policy séparée requise.
+    // Montre un aperçu des notifications de l'utilisateur connecté.
     #[Computed]
     public function notificationsRecentes()
     {
@@ -198,20 +172,14 @@ class Dashboard extends Component
         return Auth::user()->notifications()->latest()->take(3)->get();
     }
 
-    // 2026-10-27 — carte « Notifications » rafraîchie en direct quand la
-    // cloche reçoit une nouvelle notification (événement relayé par
-    // NotificationBell::notificationRecue()).
+    // Rafraîchit la carte des notifications quand la cloche reçoit une nouvelle notification.
     #[On('notifications-mises-a-jour')]
     public function rafraichirNotifications(): void
     {
         unset($this->notificationsRecentes);
     }
 
-    // Module 10 — "délai moyen" (PRD §3.10), pré-calculé par
-    // RefreshDashboardStatsJob (Règle n°1 : jamais agrégé ici). Périmètre :
-    // toute l'entreprise pour courriers.voir_tout, les services dont on est
-    // responsable pour courriers.voir_service ; null = carte non affichée
-    // (un agent/collaborateur n'a pas de périmètre de service à moyenner).
+    // Donne le délai moyen déjà calculé en arrière-plan, pour toute l'entreprise ou les services de l'utilisateur.
     #[Computed]
     public function delaiMoyen(): ?array
     {
@@ -229,20 +197,84 @@ class Dashboard extends Component
             return null;
         }
 
+        [$debut, $fin, $libelle] = $this->fenetreDelai();
+
         $stats = Cache::get(RefreshDashboardStatsJob::CLE_CACHE);
 
-        if ($stats === null) {
-            // Premier affichage (ou cache vidé) avant le passage du Scheduler :
-            // un seul recalcul demandé toutes les 10 minutes, jamais à chaque
-            // chargement de page.
+        // Traite un ancien cache sans détail par jour comme un calcul pas encore fait.
+        if ($stats === null || ! isset($stats['par_service_jour'])) {
+            // Demande un recalcul au plus toutes les 10 minutes quand les chiffres sont absents.
             if (Cache::add(RefreshDashboardStatsJob::CLE_CACHE.'.demande', true, 600)) {
                 RefreshDashboardStatsJob::dispatch();
             }
 
-            return ['jours' => null, 'en_calcul' => true];
+            return ['jours' => null, 'en_calcul' => true, 'libelle' => $libelle];
         }
 
-        return ['jours' => RefreshDashboardStatsJob::delaiMoyen($stats, $serviceIds), 'en_calcul' => false];
+        return ['jours' => RefreshDashboardStatsJob::delaiMoyen($stats, $serviceIds, $debut, $fin), 'en_calcul' => false, 'libelle' => $libelle];
+    }
+
+    // Détermine la période du délai moyen, avec un repli sur la période par défaut si les dates sont invalides.
+    private function fenetreDelai(): array
+    {
+        $aujourdhui = today();
+
+        if ($this->delaiPeriode === 'personnalise') {
+            $debut = $this->dateValide($this->delaiDebut);
+            $fin = $this->dateValide($this->delaiFin);
+
+            if ($debut !== null && $fin !== null) {
+                $fin = $fin->min($aujourdhui);
+                $debut = $debut->max($aujourdhui->subDays(RefreshDashboardStatsJob::HISTORIQUE_JOURS));
+
+                if ($debut->lte($fin)) {
+                    return [$debut, $fin, __('courriers clôturés du :debut au :fin', ['debut' => $debut->format('d/m/Y'), 'fin' => $fin->format('d/m/Y')])];
+                }
+            }
+        }
+
+        $jours = self::DELAI_PRESETS[$this->delaiPeriode] ?? (int) Parametre::actuel()->dashboard_delai_moyen_periode_jours;
+
+        return [
+            $aujourdhui->subDays($jours),
+            $aujourdhui,
+            trans_choice('courriers clôturés, :n dernier jour|courriers clôturés, :n derniers jours', $jours, ['n' => $jours]),
+        ];
+    }
+
+    private function dateValide(string $valeur): ?CarbonInterface
+    {
+        // Ignore les dates mal formées venues du navigateur.
+        try {
+            $date = Carbon::createFromFormat('!Y-m-d', $valeur);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $date !== false && $date->format('Y-m-d') === $valeur ? $date : null;
+    }
+
+    // Choisit la période du délai moyen parmi les préréglages ou deux dates.
+    public function choisirDelaiPeriode(string $periode): void
+    {
+        $this->delaiPeriode = $periode === 'personnalise' || isset(self::DELAI_PRESETS[$periode]) ? $periode : '';
+
+        if ($this->delaiPeriode === 'personnalise' && $this->delaiDebut === '') {
+            $this->delaiDebut = today()->subDays(29)->toDateString();
+            $this->delaiFin = today()->toDateString();
+        }
+
+        unset($this->delaiMoyen);
+    }
+
+    public function updatedDelaiDebut(): void
+    {
+        unset($this->delaiMoyen);
+    }
+
+    public function updatedDelaiFin(): void
+    {
+        unset($this->delaiMoyen);
     }
 
     #[Computed]
@@ -268,11 +300,7 @@ class Dashboard extends Component
             ->get();
     }
 
-    // 2026-11-10 (« show them this », capture de l'onglet « Acceptés ») —
-    // sans « Tous les courriers » au menu (même règle que la barre latérale :
-    // recherche + clé de menu) mais avec « Mes courriers », la liste est
-    // celle de cette page : ses courriers entrants (même requête), avec
-    // service, décharge et original, et son lien mène à « Mes courriers ».
+    // Liste les courriers entrants de la réceptionniste avec leur service, leur décharge et leur original.
     #[Computed]
     public function listeMesCourriers(): bool
     {
@@ -282,16 +310,7 @@ class Dashboard extends Component
             && ! ($user->can('rechercher', Courrier::class) && $user->hasPrivilege('courriers.menu_tous_les_courriers'));
     }
 
-    // Module 10 — "Tâches du jour" (demande explicite de l'utilisateur,
-    // 2026-09-16) : PAS une liste de tâches inventée/manuelle — les courriers
-    // encore en circuit dans le périmètre de CET utilisateur, limités à 5.
-    // Depuis la suppression de la page "Transferts" (WorkflowQueue,
-    // 2026-09-24), c'est ici que vit la notion de "à traiter" :
-    // visiblePar($user, false) exclut les courriers qu'une DGA ne fait
-    // plus que suivre (voir Courrier::scopeVisiblePar()).
-    // Gardé derrière dashboard.taches_du_jour (voir PrivilegeSeeder) :
-    // "mainly for collaborateur ... sometimes responsable service" —
-    // n'est donc PAS calculé pour un utilisateur qui n'a pas ce privilège.
+    // Liste les cinq courriers en circuit dont l'utilisateur doit s'occuper, pour qui a le privilège des tâches du jour.
     #[Computed]
     public function tachesDuJour()
     {
@@ -299,17 +318,7 @@ class Dashboard extends Component
             return null;
         }
 
-        // 2026-09-24 ("customize the tâche du jour") : triées par ÉCHÉANCE
-        // (date limite SLA, colonne indexée — les retards remontent en
-        // premier), puis par l'échéance précise du chronomètre (départage
-        // deux courriers dus le même jour — celui dont le délai a été fixé
-        // par le responsable pour 9h du matin passe avant celui fixé pour
-        // 17h), puis les plus anciennes ; sans date limite en dernier.
-        // ATTENTION — un ->orderBy('chrono_fin_le') avait été ajouté APRÈS
-        // ->limit(5) (audit du 2026-09-24) : Laravel l'acceptait sans erreur
-        // (LIMIT ne dépend pas de l'ordre des appels de orderBy() dans la
-        // chaîne) mais le critère devenait le MOINS prioritaire, sans effet
-        // réel — toujours placer tout orderBy()/orderByRaw() AVANT limit().
+        // Trie par échéance, puis par heure du chronomètre, puis par ancienneté, avec les courriers sans date en dernier.
         return $this->courriersATraiter()
             ->with('service')
             ->orderByRaw('date_limite is null')
@@ -321,8 +330,7 @@ class Dashboard extends Component
             ->get(['id', 'numero_reference', 'objet', 'statut', 'priorite', 'date_limite', 'date_mouvement', 'service_id', 'chrono_debut_le', 'chrono_fin_le', 'chrono_arrete_le']);
     }
 
-    // Compteur de l'en-tête "Tâches du jour" : total réel de la file (la
-    // carte n'en montre que 5).
+    // Compteur de toutes les tâches du jour, même si la carte n'en montre que cinq.
     #[Computed]
     public function totalTachesDuJour(): int
     {

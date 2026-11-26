@@ -8,8 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 5/7 — délai fixe par type de courrier (phase 1, voir PRD.md).
-        // seuil_alerte_heures : nombre d'heures avant l'échéance à partir duquel le statut passe à "à risque" (Module 7).
+        // Délai fixe par type de courrier, avec un seuil d'alerte en heures avant l'échéance.
         Schema::create('sla_regles', function (Blueprint $table) {
             $table->id();
             $table->string('type_courrier')->unique();

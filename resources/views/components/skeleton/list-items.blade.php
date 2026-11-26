@@ -1,6 +1,4 @@
-{{-- Squelette d'une liste simple (ex. "Tâches du jour") — pastille +
-     2 lignes de texte par élément, même gabarit qu'une entrée réelle.
-     Toujours utilisé à l'intérieur d'un <ul>/<div> existant. --}}
+{{-- Affiche le squelette d'une liste simple, avec une pastille et deux lignes par élément. --}}
 @props(['items' => 3])
 @for ($i = 0; $i < $items; $i++)
     <li class="flex items-start gap-3 px-4 py-3">

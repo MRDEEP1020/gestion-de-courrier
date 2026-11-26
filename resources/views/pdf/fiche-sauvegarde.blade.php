@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <title>{{ $courrier->numero_reference }}</title>
     <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 12px; color: #1a1a1a; }
+@include('pdf.partials.police')
+        body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 12px; color: #1a1a1a; }
         h1 { font-size: 16px; margin: 0 0 4px; }
         .reference { font-size: 14px; color: #444; margin: 0 0 24px; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
@@ -14,13 +15,13 @@
         ul { margin: 0; padding-left: 18px; }
         li { margin-bottom: 3px; }
         .footer { margin-top: 32px; font-size: 10px; color: #888; }
+        .logo { height: 38px; margin-bottom: 12px; }
     </style>
 </head>
 <body>
-    {{-- 2026-11-11 — première page de chaque courrier de la copie
-         personnelle (App\Services\SauvegardeLocale) : ce qu'est le courrier
-         et ce que contient le PDF, pour le retrouver sans GEC. --}}
-    <h1>GEC — Copie de secours</h1>
+    {{-- Donne en première page ce qu'est le courrier et ce que contient le PDF, pour le retrouver sans l'application. --}}
+    <img class="logo" src="{{ public_path('images/nsia-logo-hd.png') }}" alt="NSIA Assurances">
+    <h1>GEC - Copie de secours</h1>
     <p class="reference">Référence : <strong>{{ $courrier->numero_reference }}</strong></p>
 
     <table>

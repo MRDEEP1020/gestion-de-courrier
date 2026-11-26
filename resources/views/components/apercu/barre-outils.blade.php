@@ -1,39 +1,14 @@
-{{--
-    Chrome restylé "visionneuse Office" (maquette replica.html fournie par
-    l'utilisateur, 2026-10-02) — ligne d'accent bleue + bandeau fichier +
-    actions, puis une seconde ligne pagination/recherche n'apparaissant que
-    si nécessaire. Purement présentatiel : ce composant ne déclare AUCUN
-    x-data propre, il référence les propriétés/méthodes Alpine du
-    x-data PARENT (zoom, zoomIn(), zoomOut(), pageActuelle, numPages,
-    pageSuivante(), pagePrecedente()) — un contrat déjà identique sur les
-    8 panneaux/modales d'aperçu du projet (voir
-    document-preview.js), ce qui permet de factoriser ce chrome sans toucher
-    à la logique pdf.js existante.
-
-    Couleurs/typo/rayons repris LITTÉRALEMENT de replica.html (bleu Word
-    #185abd/#2b7cd3, gris #e1e1e1/#f7f7f7) — demande explicite de
-    l'utilisateur ("replica.html est la source de vérité visuelle... y
-    compris les couleurs"), volontairement différents de la palette
-    --color-brand-* du reste de l'application : ce chrome imite une
-    visionneuse Office, pas le design system GEC.
---}}
+{{-- Affiche la barre d'outils façon visionneuse de bureautique : ligne d'accent, bandeau du fichier et actions. --}}
 @props([
     'variant' => 'panneau', // 'panneau' (panneau latéral compact) | 'modale' (grande vue "Agrandir")
     'nomFichier' => null,
     'numeroReference' => null,
-    'agrandirEvenement' => null, // nom de modale à ouvrir (bouton d'agrandissement) — variant panneau
+    'agrandirEvenement' => null, // nom de modale à ouvrir (bouton d'agrandissement) - variant panneau
     'fermerModale' => null,      // variant modale uniquement (bouton de fermeture)
 ])
 
 @php
-    // Badge coloré par TYPE RÉEL de fichier (2026-10-05, retour utilisateur
-    // "use word too as outlook does" — Outlook badge chaque pièce jointe de
-    // l'icône/couleur de l'application qui l'ouvrirait, pas toujours
-    // "Word"). GEC n'accepte que PDF/JPG/PNG à l'upload (ScanForm/EditForm,
-    // jamais de .docx) : la lettre "W" bleue de la maquette ne serait donc
-    // jamais honnête ici — le badge suit l'extension réelle du fichier
-    // (systématiquement "PDF" en pratique), avec la couleur Word #2b7cd3 de
-    // la maquette conservée pour les .doc/.docx, au cas improbable où.
+    // Colore le badge selon l'extension réelle du fichier, presque toujours PDF, le bleu Word restant pour les anciens formats.
     $extension = strtolower(pathinfo($nomFichier ?? '', PATHINFO_EXTENSION));
     [$badgeLettre, $badgeCouleur, $badgeLibelle] = match ($extension) {
         'doc', 'docx' => ['W', '#2b7cd3', __('Word')],
@@ -52,7 +27,7 @@
             </span>
             <span class="shrink-0 text-[13.5px] font-semibold" style="color: {{ $badgeCouleur }}">{{ $badgeLibelle }}</span>
             <span class="truncate text-[13.5px] text-[#242424] dark:text-zinc-100">
-                {{ $nomFichier ?: __('Document') }}@if ($numeroReference) <span class="text-[#616161] dark:text-zinc-400">— {{ $numeroReference }}</span>@endif
+                {{ $nomFichier ?: __('Document') }}@if ($numeroReference) <span class="text-[#616161] dark:text-zinc-400">- {{ $numeroReference }}</span>@endif
             </span>
         </div>
 
@@ -61,12 +36,7 @@
             <span class="w-10 text-center text-xs text-[#616161] dark:text-zinc-400" x-text="zoom + '%'"></span>
             <flux:button size="sm" variant="ghost" icon="plus" x-on:click="zoomIn()" :aria-label="__('Zoom +')" />
 
-            {{-- Boutons « Imprimer » et « Télécharger » retirés le 2026-11-09 :
-                 un document scanné se consulte, il ne s'imprime ni ne se
-                 télécharge (voir DECISIONS.md « Fichiers : chiffrement, aperçu
-                 sécurisé, aucun téléchargement »). L'ancien « Imprimer »
-                 ouvrait le PDF original dans un onglet, où le navigateur
-                 proposait de l'enregistrer. --}}
+            {{-- Retire les boutons « Imprimer » et « Télécharger », un document scanné ne se consultant qu'en aperçu. --}}
             @if ($agrandirEvenement)
                 <span class="mx-1 h-4 w-px bg-[#e1e1e1] dark:bg-zinc-700"></span>
 
@@ -74,11 +44,7 @@
             @endif
 
             @if ($fermerModale)
-                {{-- Pas de prop `name` : partout ailleurs dans le projet,
-                     <flux:modal.close> ferme simplement le <flux:modal>
-                     englobant le plus proche (voir les autres modales du
-                     projet) — ce composant est toujours rendu À L'INTÉRIEUR
-                     du <flux:modal> qu'il doit fermer. --}}
+                {{-- Ferme simplement la fenêtre englobante, sans nom, comme les autres fenêtres du projet. --}}
                 <flux:modal.close>
                     <flux:button size="sm" variant="ghost" icon="x-mark" :aria-label="__('Fermer')" />
                 </flux:modal.close>

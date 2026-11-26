@@ -9,13 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-// 2026-11-11 — renouvellement imposé par ExigerMotDePasseAJour. Formulaire
-// CLASSIQUE (GET + POST, sans Livewire ni JavaScript) : première version en
-// Livewire, dont le bouton « Enregistrer » ne menait nulle part chez
-// l'utilisateur ; une page de blocage ne doit dépendre de rien d'autre que
-// du navigateur. Redirection directe vers le tableau de bord, jamais vers
-// « l'adresse demandée avant » (pouvait être une adresse sans page).
-// Le changement libre depuis les paramètres reste retiré (2026-10-26).
+// Affiche la page de renouvellement imposé du mot de passe, en formulaire classique sans Livewire, puis renvoie au tableau de bord.
 class RenouvelerMotDePasseController extends Controller
 {
     use PasswordValidationRules;

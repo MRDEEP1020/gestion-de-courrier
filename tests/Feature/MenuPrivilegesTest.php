@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Menus pilotés par privilège (2026-09-23, voir DECISIONS.md) : chaque
+// Menus pilotés par privilège : chaque
 // entrée de la sidebar dépend d'un privilège, chaque groupe n'apparaît que
 // si au moins une de ses entrées est visible. Vérifié sur la page
 // "Paramètres" (seule page sans contenu qui répète ces libellés).
@@ -48,13 +48,13 @@ class MenuPrivilegesTest extends TestCase
     public function test_chaque_profil_voit_ses_menus_par_defaut(): void
     {
         $attendus = [
-            // 2026-10-30 (« for the agent only, they don't need to see Tous
+            // (« for the agent only, they don't need to see Tous
             // les courriers, only Mes courriers at that place ») — l'Agent a
             // « Mes courriers » au menu à la place de « Tous les courriers »
             // (nouvelle clé courriers.menu_tous_les_courriers, sans l'Agent).
             'Agent' => [
                 'voit' => ['Tableau de bord', 'Mes courriers', 'Enregistrer un courrier', 'Numérisation & OCR', 'Tous les dossiers', 'Archives', 'Notifications'],
-                'pas' => ['Tous les courriers', 'Transferts', 'Affectations', 'Créer un dossier', 'Configuration', 'Statistiques & Rapports', 'Recherche avancée'],
+                'pas' => ['Tous les courriers', 'Transferts', 'Affectations', 'Créer un dossier', 'Configuration', 'Rapports', 'Recherche avancée'],
             ],
             // "Transferts" retiré pour tous le 2026-09-24 (page supprimée,
             // doublon de "Tous les courriers" que ces profils voient déjà).
@@ -65,22 +65,19 @@ class MenuPrivilegesTest extends TestCase
             // rétroactivement en corrigeant ce test.
             'Collaborateur' => [
                 'voit' => ['Tableau de bord', 'Tous les courriers', 'Créer un dossier', 'Archives'],
-                'pas' => ['Transferts', 'Enregistrer un courrier', 'Numérisation & OCR', 'Affectations', 'Configuration', 'Statistiques & Rapports'],
+                'pas' => ['Transferts', 'Enregistrer un courrier', 'Numérisation & OCR', 'Affectations', 'Configuration', 'Rapports'],
             ],
             'Responsable de service' => [
-                'voit' => ['Tous les courriers', 'Statistiques & Rapports'],
-                'pas' => ['Transferts', 'Enregistrer un courrier', 'Numérisation & OCR', 'Configuration'],
+                'voit' => ['Tous les courriers', 'Statistiques'],
+                'pas' => ['Enregistrer un courrier', 'Numérisation & OCR', 'Configuration', 'Rapports'],
             ],
-            // "Administration" revenu dans 'pas' le 2026-10-23 : la délégation
-            // DGA (seul élément d'administration de la DGA depuis le
-            // 2026-10-06) a été retirée avec le routage DGA (voir DECISIONS.md
-            // "Transfert direct au service et acceptation"). "Affectations"
-            // passé dans 'voit' le 2026-10-26 : le DG dirige la Direction
-            // Générale et affecte ses courriers (voir DECISIONS.md "Titres
-            // des chefs et Direction Générale").
+            // "Administration" revenu dans 'pas' le la délégation DGA (seul
+            // élément d'administration de la DGA depuis le ) a été retirée avec
+            // le routage DGA. "Affectations" passé dans 'voit' le le DG dirige
+            // la Direction Générale et affecte ses courriers.
             'DG' => [
-                'voit' => ['Tous les courriers', 'Statistiques & Rapports'],
-                'pas' => ['Transferts', 'Enregistrer un courrier', 'Numérisation & OCR', 'Configuration'],
+                'voit' => ['Tous les courriers', 'Statistiques'],
+                'pas' => ['Enregistrer un courrier', 'Numérisation & OCR', 'Configuration', 'Rapports'],
             ],
             'Administrateur' => [
                 // "Référentiels (règles de classement)" raccourci en
@@ -88,8 +85,8 @@ class MenuPrivilegesTest extends TestCase
                 // fix largeur/scrollbar) — attente du test jamais mise à
                 // jour à ce moment-là, repéré en creusant une fausse alerte
                 // sur ce test le 2026-10-08.
-                'voit' => ['Configuration', 'Utilisateurs & Accès', 'Profils', 'Organisation', 'Référentiels', 'Paramètres système', 'Dossier surveillé', 'Sécurité & Audit', 'Numérisation & OCR'],
-                'pas' => ['Transferts'],
+                'voit' => ['Configuration', 'Utilisateurs & Accès', 'Profils', 'Organisation', 'Référentiels', 'Paramètres système', 'Dossier surveillé', 'Sécurité & Audit', 'Numérisation & OCR', 'Rapports', 'Transferts', 'Décharges'],
+                'pas' => [],
             ],
         ];
 
@@ -105,7 +102,7 @@ class MenuPrivilegesTest extends TestCase
         }
     }
 
-    // 2026-10-30 — sans l'entrée de menu, l'Agent garde la recherche de
+    // sans l'entrée de menu, l'Agent garde la recherche de
     // l'en-tête et la page de résultats (même route que « Tous les courriers »).
     public function test_lagent_garde_la_recherche_sans_lentree_de_menu(): void
     {
@@ -119,7 +116,7 @@ class MenuPrivilegesTest extends TestCase
         $this->actingAs($agent)->get(route('courriers.mes-courriers'))->assertOk();
     }
 
-    // 2026-11-11 (« hide the pages that are grisées on the sidebar ») : les
+    // (« hide the pages that are grisées on the sidebar ») : les
     // modules pas encore construits ne s'affichent plus, même pour
     // l'Administrateur qui a tous les privilèges — ni entrée grisée, ni
     // groupe « Aide » réduit à un titre.
@@ -127,7 +124,7 @@ class MenuPrivilegesTest extends TestCase
     {
         $page = $this->sidebar($this->avecProfil('Administrateur'));
 
-        foreach (['Automatisation', 'Workflows', 'Aide / Documentation', 'Traitement & Réponse', 'Affectations'] as $libelle) {
+        foreach (['Automatisation', 'Workflows', 'Aide / Documentation', 'Traitement & Réponse'] as $libelle) {
             $page->assertDontSee($libelle);
         }
 
@@ -227,7 +224,7 @@ class MenuPrivilegesTest extends TestCase
         $this->get(route('admin.utilisateurs'))->assertOk()->assertDontSee('wire:click="ouvrirAjout"', false);
         $this->get(route('admin.profils'))->assertForbidden();
 
-        // 2026-10-26 — tout compte a une entité (voir UserList::enregistrerEdition()).
+        // tout compte a une entité (voir UserList::enregistrerEdition()).
         $service = Service::factory()->create();
         $departement = OrganizationUnit::factory()->create(['type' => OrganizationUnit::TYPE_DEPARTMENT, 'parent_id' => null, 'service_id' => $service->id]);
         $agent->update(['service_id' => $service->id]);

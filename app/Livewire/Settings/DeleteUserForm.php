@@ -13,9 +13,7 @@ class DeleteUserForm extends Component
 
     public string $password = '';
 
-    /**
-     * Delete the currently authenticated user.
-     */
+    /** Supprime le compte de l'utilisateur connecté. */
     public function deleteUser(Logout $logout): void
     {
         $this->validate([

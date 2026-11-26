@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-27 (liste « Phase 7 » : « Dark theme: it should only appear on the
+// (liste « Phase 7 » : « Dark theme: it should only appear on the
 // user account, not on all accounts even if logout and connect with another »)
 // — l'apparence est enregistrée sur le compte et réappliquée à chaque page.
 class AppearanceTest extends TestCase

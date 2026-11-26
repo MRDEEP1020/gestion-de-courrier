@@ -11,24 +11,19 @@ class Service extends Model
 {
     use HasFactory;
 
-    // Même piège que Courrier/User/DossierClassement (voir leurs commentaires
-    // respectifs) : Model::create() ne relit pas le DEFAULT SQL sur
-    // l'instance en mémoire.
+    // Charge la valeur par défaut de la base, que create() ne relit pas.
     protected $attributes = [
         'actif' => true,
     ];
 
-    // 'code' : segment court et unique utilisé dans le numéro de référence
-    // (Module 1, ex. GEC-2026-DIR-000123) — voir NumeroReferenceGenerator.
-    // 'actif' : désactivation plutôt que suppression physique si le service
-    // est déjà référencé (specifications-modules-GEC.md, "Configuration
-    // administrateur — listes de référence").
-    protected $fillable = ['nom', 'code', 'responsable_id', 'actif'];
+    // Code court du service pour le numéro de référence, et désactivation plutôt que suppression.
+    protected $fillable = ['nom', 'code', 'responsable_id', 'actif', 'suivi_transmissions'];
 
     protected function casts(): array
     {
         return [
             'actif' => 'boolean',
+            'suivi_transmissions' => 'boolean',
         ];
     }
 
@@ -37,9 +32,7 @@ class Service extends Model
         return $this->belongsTo(User::class, 'responsable_id');
     }
 
-    // Titre de son chef selon le niveau de l'entité reliée dans
-    // l'Organisation (voir OrganizationUnit::titreChef()) — « Responsable »
-    // si aucune entité n'y est reliée.
+    // Titre de son chef selon le niveau de son entité dans l'organigramme.
     public function titreChef(): string
     {
         return OrganizationUnit::titreChef(OrganizationUnit::where('service_id', $this->id)->value('type'));
@@ -50,7 +43,7 @@ class Service extends Model
         return $this->hasMany(Courrier::class);
     }
 
-    // Module 4/6 — utilisateurs (tous profils) rattachés à ce service.
+    // Utilisateurs rattachés à ce service.
     public function utilisateurs(): HasMany
     {
         return $this->hasMany(User::class);

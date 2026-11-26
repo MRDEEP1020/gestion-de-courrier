@@ -1,23 +1,6 @@
 @props(['noeud', 'dossierIdSelectionne', 'tousLesDossiers'])
 
-{{--
-    Module 3 — nœud récursif de l'arborescence des dossiers de classement
-    (2026-09-21). PREMIER composant récursif de ce projet — voir
-    <ui-disclosure> (Flux, vendor/livewire/flux/dist/flux-lite.min.js) pour
-    la primitive de repli/dépli déjà utilisée par la sidebar (un seul
-    niveau) ; réutilisée ici en profondeur illimitée.
-
-    Deux contraintes vérifiées directement dans le JS de <ui-disclosure> et
-    à respecter scrupuleusement :
-    1. button() = premier <button> du sous-arbre, dans l'ordre du DOM — le
-       chevron DOIT être un <button>, et DOIT précéder la ligne
-       cliquable/sélectionnable du nom du dossier, qui elle NE DOIT PAS être
-       un <button> (sinon querySelector risque de cibler le mauvais élément).
-    2. details() = lastElementChild — un nœud SANS enfant ne doit jamais
-       être enveloppé dans <ui-disclosure> (le panneau replié/déplié
-       résoudrait alors sur la ligne elle-même). Un nœud feuille est rendu
-       en simple ligne, sans chevron.
---}}
+{{-- Affiche récursivement un nœud de l'arborescence des dossiers de classement. --}}
 @php
     $dossier = $noeud['dossier'];
     $total = $dossier->compterDocumentsDescendants($tousLesDossiers);

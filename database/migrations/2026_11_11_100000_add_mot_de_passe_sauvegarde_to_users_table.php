@@ -4,11 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// 2026-11-11 — copie de secours sur le PC : chaque personne choisit un « mot
-// de passe de sauvegarde » (distinct de celui de connexion) qui ouvre SA
-// copie, limitée à ce qu'elle voit dans GEC (App\Services\SauvegardeLocale).
-// Gardé chiffré (cast « encrypted », clé de l'application) : GEC doit
-// pouvoir le relire pour chiffrer les ZIP sans que la personne soit connectée.
+// Ajoute le mot de passe de sauvegarde, chiffré, qui ouvre la copie de secours de la personne.
 return new class extends Migration
 {
     public function up(): void

@@ -9,23 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class NumeroReferenceGenerator
 {
-    // Module 1 — format {préfixe}-{année}-{séquence paddée}, ex.
-    // GEC-2026-000123 par défaut (voir specifications-modules-GEC.md). La
-    // séquence est incrémentée sous verrou de ligne par année ; la contrainte
-    // d'unicité en base sur courriers.numero_reference reste le filet de
-    // sécurité final en cas de concurrence (Règle n°3 CONVENTIONS.md).
-    //
-    // 2026-09-15 (voir DECISIONS.md, synchronisation SRS-GEC.pdf) : le format
-    // dépendait auparavant du service (GEC-{année}-{code}-{séquence}), mais un
-    // courrier entrant n'a plus de service connu au moment de l'enregistrement
-    // (choisi par le DGA/ADJ DGA plus tard) — le compteur est désormais global
-    // par année, indépendant du service.
-    //
-    // 2026-09-23 — préfixe et nombre de chiffres de la séquence configurables
-    // depuis "Paramètres système" (Parametre::actuel()) au lieu d'être
-    // codés en dur ; changer ces valeurs n'affecte jamais les numéros DÉJÀ
-    // générés (la séquence en base continue, seul l'AFFICHAGE du prochain
-    // numéro change).
+    // Génère le numéro de référence global par année, avec un préfixe et un nombre de chiffres réglables, sous verrou pour éviter les doublons.
     public function generer(?int $annee = null): string
     {
         $annee ??= (int) now()->year;

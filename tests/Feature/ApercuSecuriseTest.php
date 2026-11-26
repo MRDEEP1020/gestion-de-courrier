@@ -29,9 +29,8 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 9 — aperçu sécurisé (2026-11-09, voir DECISIONS.md « Fichiers :
-// chiffrement, aperçu sécurisé, aucun téléchargement ») : pages images
-// préparées en file d'attente, filigranées à l'affichage, jamais le fichier.
+// Module 9 — aperçu sécurisé : pages images préparées en file d'attente,
+// filigranées à l'affichage, jamais le fichier.
 class ApercuSecuriseTest extends TestCase
 {
     use RefreshDatabase;

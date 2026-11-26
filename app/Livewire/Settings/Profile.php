@@ -15,33 +15,27 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
-// 2026-10-26 (demande de l'utilisateur) — même présentation que la modale
-// « Modifier l'utilisateur » de Utilisateurs & Accès (fiche + « Aperçu du
-// compte »). Précisé le même jour : nom, prénom, email et téléphone ne sont
-// modifiables QUE par l'administrateur. L'utilisateur ne change ici que sa
-// photo ; tout le reste est affiché en lecture seule. Aucune propriété
-// publique ne porte ces données : rien ne peut être forcé depuis le client
-// (Règle n°6).
+// Affiche la fiche du compte en lecture seule, l'utilisateur ne pouvant changer que sa photo.
 #[Title('Profile settings')]
 class Profile extends Component
 {
     use WithFileUploads;
 
-    // Exception à la Règle n°2 (upload natif de Livewire), comme UserList.
+    // Utilise l'envoi de fichier natif de Livewire.
     public $photo = null;
 
-    // Modale « Mot de passe de sauvegarde » (definirMotDePasseSauvegarde()).
+    // Fenêtre du mot de passe de sauvegarde.
     public string $motDePasseActuel = '';
 
     public string $motDePasseSauvegarde = '';
 
     public string $motDePasseSauvegarde_confirmation = '';
 
-    // Enregistrée dès qu'elle est choisie (pas de bouton à part).
+    // Enregistre la photo dès qu'elle est choisie.
     public function updatedPhoto(AvatarService $avatars): void
     {
         $this->validate(
-            ['photo' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048']],
+            ['photo' => ['required', 'image', 'mimes:jpg,jpeg,png', 'extensions:jpg,jpeg,png', 'max:2048']],
             [],
             ['photo' => __('photo')],
         );
@@ -57,22 +51,19 @@ class Profile extends Component
         $avatars->supprimer(Auth::user());
         $this->reset('photo');
 
-        Flux::toast(text: __('Photo retirée.'));
+        Flux::toast(variant: 'success', text: __('Photo retirée.'));
     }
 
-    // 2026-11-11 (« je veux que ce soit les login password qui pourront
-    // ouvrir les dossiers enregistrés dans la machine, plus un passe-partout »,
-    // choix « Mot de passe de sauvegarde par personne ») — il ouvre SA copie
-    // de secours sur le PC (App\Services\SauvegardeLocale). Confirmé par le
-    // mot de passe de connexion, et différent de lui : GEC doit pouvoir
-    // relire celui-ci (chiffré en base) pour chiffrer les ZIP, jamais celui
-    // de connexion.
+    // Ouvre la copie de secours de l'utilisateur sur son PC, protégée par un mot de passe distinct de celui de connexion.
     public function definirMotDePasseSauvegarde(): void
     {
         $this->validate([
             'motDePasseActuel' => ['required', 'string', 'current_password'],
-            'motDePasseSauvegarde' => ['required', 'string', 'min:8', 'max:128', 'confirmed'],
-        ], [], [
+            // Refuse les caractères de contrôle, qui ajouteraient des options à la commande de chiffrement.
+            'motDePasseSauvegarde' => ['required', 'string', 'min:8', 'max:128', 'confirmed', 'not_regex:/[\x00-\x1F\x7F]/'],
+        ], [
+            'motDePasseSauvegarde.not_regex' => __('Le mot de passe de sauvegarde ne peut pas contenir de retour à la ligne ni de caractère de contrôle.'),
+        ], [
             'motDePasseActuel' => __('mot de passe de connexion'),
             'motDePasseSauvegarde' => __('mot de passe de sauvegarde'),
         ]);
@@ -97,7 +88,7 @@ class Profile extends Component
     {
         Auth::user()->forceFill(['mot_de_passe_sauvegarde' => null, 'mot_de_passe_sauvegarde_le' => null])->save();
 
-        Flux::toast(text: __('Mot de passe de sauvegarde retiré : votre copie personnelle sera supprimée du PC.'));
+        Flux::toast(variant: 'success', text: __('Mot de passe de sauvegarde retiré : votre copie personnelle sera supprimée du PC.'));
     }
 
     #[Computed]
@@ -114,9 +105,7 @@ class Profile extends Component
         ];
     }
 
-    /**
-     * Send an email verification notification to the current user.
-     */
+    /** Envoie un e-mail de vérification à l'utilisateur connecté. */
     public function resendVerificationNotification(): void
     {
         $user = Auth::user();
@@ -129,7 +118,7 @@ class Profile extends Component
 
         $user->sendEmailVerificationNotification();
 
-        Flux::toast(text: __('A new verification link has been sent to your email address.'));
+        Flux::toast(variant: 'success', text: __('A new verification link has been sent to your email address.'));
     }
 
     #[Computed]
@@ -140,7 +129,7 @@ class Profile extends Component
         return $user instanceof MustVerifyEmail && ! $user->hasVerifiedEmail();
     }
 
-    // Même découpage Nom / Prénom que UserList (premier mot = nom).
+    // Sépare le nom et le prénom comme sur la page des utilisateurs.
     #[Computed]
     public function nomPrenom(): array
     {
@@ -149,8 +138,7 @@ class Profile extends Component
         return ['nom' => $morceaux[0] ?? '', 'prenom' => $morceaux[1] ?? ''];
     }
 
-    // Chemin complet de son entité (ex. « Direction Générale / Direction
-    // Financière et Comptable / Service Trésorerie »).
+    // Donne le chemin complet de son entité dans l'organigramme.
     #[Computed]
     public function cheminEntite(): ?string
     {
@@ -159,7 +147,7 @@ class Profile extends Component
         return $entite?->cheminComplet(OrganizationUnit::query()->get(['id', 'parent_id', 'name']));
     }
 
-    // Personnes à qui il peut transférer un courrier (choisies par l'administrateur).
+    // Liste les personnes à qui il peut transférer un courrier.
     #[Computed]
     public function destinatairesTransfert()
     {

@@ -1,36 +1,4 @@
-{{-- 2026-10-14 — page de connexion (demande explicite : "design the login
-     page", puis "redesing it"). Seconde version : la première (dégradé navy
-     uni + icône scaffold Laravel) ignorait les VRAIS assets de marque déjà
-     présents dans public/images (logo NSIA, immeuble NSIA, filets dorés,
-     courbes — les mêmes que x-sidebar-artwork). Mêmes techniques de fusion
-     que la sidebar, pour la même raison (JPEG = aucun canal alpha, fonds
-     NOIR PUR) :
-     - courbes / filets dorés : mix-blend-screen (le noir pur s'annule) ;
-     - immeuble : le VRAI bâtiment NSIA (photo fournie par l'utilisateur le
-       2026-10-14, "nsia2.jpeg is the real building" — déplacée de la racine
-       du repo vers public/images/nsia/building-real.jpg ; building.jpeg,
-       façade vitrée bleue générée, n'est plus utilisé nulle part — la
-       sidebar est passée au vrai bâtiment le même jour).
-       Fond NOIR PUR mesuré (canal max = 2 dans le ciel) -> mix-blend-lighten,
-       PAS screen (screen délave une photo) : lighten garde, pixel par pixel,
-       le plus clair des deux — le noir laisse passer le dégradé navy, la
-       façade crème éclairée reste intacte. Portrait (853×1280) : ancré en
-       bas à droite, hauteur fixée, largeur auto (ratio natif, jamais
-       étiré), bord gauche fondu par mask-image ; la colonne de texte est
-       volontairement étroite (max-w-108) pour ne jamais passer
-       par-dessus la façade claire (texte blanc illisible sur crème).
-       Hauteurs calées sur captures : 45 % sous xl (paragraphe masqué),
-       64 % en xl (1280–1535 px, sinon la tour gauche passe sous le
-       paragraphe), 72 % à partir de 2xl. Absent du bandeau mobile.
-     Tous les calques fusionnés vivent dans des conteneurs AU FOND OPAQUE
-     (le dégradé est posé sur le conteneur lui-même) : un mix-blend-mode
-     contre un fond transparent assombrit au lieu de s'annuler.
-     Courbes/filets : mask-image obligatoire — leur brume grise touche les
-     bords du JPEG, d'où des arêtes rectangulaires nettes sans fondu
-     (constaté sur capture headless Chrome).
-     Logo NSIA (public/images/apercu/nsia-logo.png, 120×46) : biseau clair
-     intégré au PNG (1 px haut/gauche, 2 px droite, 5 px bas — mesuré au
-     pixel), retiré par clip-path en pourcentages. --}}
+{{-- Affiche la page de connexion en deux parties, avec le panneau de la marque. --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -39,9 +7,7 @@
     <body class="min-h-dvh bg-white antialiased dark:bg-zinc-900">
         <x-chargement-page />
         <div class="flex min-h-dvh">
-            {{-- Panneau de marque (desktop) — couleurs écrites en dur : la
-                 règle globale [data-flux-heading] force le noir (app.css),
-                 d'où des balises HTML simples ici plutôt que flux:heading. --}}
+            {{-- Affiche le panneau de marque sur ordinateur, avec des couleurs en dur. --}}
             <aside class="relative isolate hidden w-[56%] shrink-0 overflow-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh xl:w-[58%]">
                 <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-brand-sidebar-bg-from via-brand-navy-dark to-brand-sidebar-bg-to">
                     <div class="absolute inset-0 bg-cover bg-center opacity-70" style="background-image: url('{{ asset('images/nsia/sidebar-background.jpeg') }}')"></div>
@@ -49,11 +15,7 @@
                     <div class="absolute inset-x-0 top-[38%] h-[45%] bg-cover bg-center opacity-35 mix-blend-screen" style="background-image: url('{{ asset('images/nsia/gold-light-trails.jpeg') }}'); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent)"></div>
                 </div>
 
-                {{-- Avant le contenu dans le DOM et SANS z-index : le contenu
-                     (relative, z-auto) se peint donc par-dessus, tandis que
-                     ce calque reste dans la pile du <aside> isolé — un
-                     z-index ici ou sur le contenu créerait un groupe isolé
-                     et le fond noir du JPEG ne s'annulerait plus. --}}
+                {{-- Place ce calque avant le contenu pour que le contenu se peigne par-dessus. --}}
                 <img src="{{ asset('images/nsia/building-real.jpg') }}" alt="" class="pointer-events-none absolute right-[3%] bottom-0 h-[45%] w-auto max-w-none mix-blend-lighten xl:h-[64%] 2xl:h-[72%]" style="mask-image: linear-gradient(to right, transparent, #000 30%); -webkit-mask-image: linear-gradient(to right, transparent, #000 30%)">
 
                 <div class="relative flex h-full w-full flex-col px-10 pt-10 pb-8 xl:px-14">
@@ -104,11 +66,8 @@
             </aside>
 
             <div class="flex min-h-dvh min-w-0 flex-1 flex-col">
-                {{-- Bandeau de marque (mobile/tablette) — remplace le panneau
-                     ci-dessus, masqué sous lg. --}}
-                {{-- Sans l'immeuble : sur 390 px, aucune place où il ne
-                     passerait pas sous le titre (texte blanc sur façade
-                     crème illisible, constaté sur capture). --}}
+                {{-- Affiche le bandeau de marque sur mobile et tablette, à la place du panneau. --}}
+                {{-- Retire l'immeuble sur petit écran, où le texte blanc serait illisible. --}}
                 <header class="relative isolate overflow-hidden px-6 pt-8 pb-16 sm:px-10 lg:hidden">
                     <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-brand-sidebar-bg-from to-brand-sidebar-bg-to">
                         <div class="absolute -top-10 -right-16 h-72 w-56 bg-cover bg-top-left opacity-35 mix-blend-screen" style="background-image: url('{{ asset('images/nsia/abstract-curves.jpeg') }}'); mask-image: radial-gradient(ellipse 95% 95% at 100% 0%, #000 30%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse 95% 95% at 100% 0%, #000 30%, transparent 75%)"></div>
@@ -121,8 +80,7 @@
                     </p>
                 </header>
 
-                {{-- Feuille blanche qui recouvre le bas du bandeau sur mobile
-                     (-mt-8 + coins arrondis), simple colonne blanche sur desktop. --}}
+                {{-- Recouvre le bas du bandeau d'une feuille blanche sur mobile, simple colonne sur ordinateur. --}}
                 <main class="relative -mt-8 flex flex-1 flex-col rounded-t-4xl bg-white lg:mt-0 lg:rounded-none dark:bg-zinc-900">
                     <div class="flex flex-1 items-start justify-center px-6 pt-10 pb-8 sm:px-10 lg:items-center lg:px-10 lg:py-8 xl:px-16">
                         <div class="w-full max-w-md">
@@ -142,11 +100,11 @@
         </div>
 
         @persist('toast')
-            <flux:toast.group>
+            <flux:toast.group position="top end">
                 <flux:toast />
             </flux:toast.group>
         @endpersist
 
-        @fluxScripts
+        @fluxScripts(['nonce' => Vite::cspNonce()])
     </body>
 </html>

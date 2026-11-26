@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 trait ProfileValidationRules
 {
     /**
-     * Get the validation rules used to validate user profiles.
+     * Donne les règles de validation d'un profil utilisateur.
      *
      * @return array<string, array<int, ValidationRule|array<mixed>|string>>
      */
@@ -22,7 +22,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user names.
+     * Donne les règles de validation d'un nom.
      *
      * @return array<int, ValidationRule|array<mixed>|string>
      */
@@ -32,7 +32,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user emails.
+     * Donne les règles de validation d'une adresse e-mail.
      *
      * @return array<int, ValidationRule|array<mixed>|string>
      */

@@ -11,13 +11,8 @@ class NettoyerBrouillonsCommand extends Command
 {
     protected $signature = 'courriers:nettoyer-brouillons {--jours=7 : Âge minimum (en jours) avant suppression}';
 
-    // Module 1/2 — brouillons scannés jamais finalisés (voir DECISIONS.md
-    // "Flux scan-first") : un fichier orphelin est un problème d'hygiène, pas
-    // de courrier perdu (le brouillon reste visible dans "Autres documents
-    // scannés en attente" de son auteur tant qu'il n'est pas nettoyé). Volontairement
-    // PAS branchée sur le Scheduler par défaut — à ajouter dans routes/console.php
-    // si le volume observé en pilote le justifie.
-    protected $description = 'Module 1/2 — supprime les brouillons de scan non finalisés depuis plus de N jours (fichier + ligne)';
+    // Nettoie les brouillons scannés jamais finalisés, sans être planifiée par défaut.
+    protected $description = 'Module 1/2 - supprime les brouillons de scan non finalisés depuis plus de N jours (fichier + ligne)';
 
     public function handle(): int
     {

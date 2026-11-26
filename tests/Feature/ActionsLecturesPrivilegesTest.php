@@ -18,7 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// "Chaque action / lecture = un privilège" (2026-09-23, voir DECISIONS.md) :
+// "Chaque action / lecture = un privilège" :
 // chaque privilège ajouté s'accorde par défaut aux profils qui pouvaient
 // déjà agir (comportement inchangé) ; le retirer du profil retire l'action
 // ou la lecture correspondante, côté serveur comme dans la vue.
@@ -124,10 +124,10 @@ class ActionsLecturesPrivilegesTest extends TestCase
             ->assertDontSee('CONTENU-OCR-SECRET');
     }
 
-    // 2026-10-12, demande explicite de l'utilisateur ("not everybody has to
-    // see this ... if you don't have the permission the card stop at
-    // detail complementaire") — tout le bloc OCR/Classement/mots-clés
-    // disparaît sans ce privilège, "Détails complémentaires" reste visible.
+    // demande explicite de l'utilisateur ("not everybody has to see this... if
+    // you don't have the permission the card stop at detail complementaire") —
+    // tout le bloc OCR/Classement/mots-clés disparaît sans ce privilège,
+    // "Détails complémentaires" reste visible.
     public function test_bloc_ocr_classement_masque_sans_voir_traitement_document(): void
     {
         $agent = $this->utilisateur('Agent');
@@ -146,9 +146,8 @@ class ActionsLecturesPrivilegesTest extends TestCase
             ->assertSee('Détails complémentaires');
     }
 
-    // 2026-10-08 — "Répondre"/"Créer une note" (Actions rapides) étaient
-    // les seuls boutons de ShowCourrier sans aucun privilège (retour
-    // utilisateur direct, "should be previledges too").
+    // "Répondre"/"Créer une note" (Actions rapides) étaient les seuls boutons
+    // de ShowCourrier sans aucun privilège.
     public function test_repondre_et_creer_note_masques_sans_leur_privilege(): void
     {
         $agent = $this->utilisateur('Agent');
@@ -168,9 +167,8 @@ class ActionsLecturesPrivilegesTest extends TestCase
             ->assertDontSee('Créer une note');
     }
 
-    // 2026-10-08 — "Importer"/"Exporter" (en-tête de "Tous les courriers")
-    // étaient aussi sans aucun privilège (même retour utilisateur direct,
-    // capture d'écran annotée "priveliges").
+    // "Importer"/"Exporter" (en-tête de "Tous les courriers") étaient aussi
+    // sans aucun privilège.
     public function test_importer_et_exporter_masques_sans_leur_privilege(): void
     {
         $agent = $this->utilisateur('Agent');
@@ -256,7 +254,7 @@ class ActionsLecturesPrivilegesTest extends TestCase
         $this->get(route('dashboard'))->assertSee('Derniers courriers enregistrés')->assertSee('Courrier entrant');
 
         // dashboard.statistiques a été scindée en une clé par carte le
-        // 2026-09-23 (voir MenuPrivilegesTest pour un test dédié par carte).
+        // (voir MenuPrivilegesTest pour un test dédié par carte).
         $this->retirer('dashboard.derniers_courriers', 'Agent');
         $this->retirer('dashboard.courrier_entrant', 'Agent');
         $this->actingAs(User::find($agent->id));

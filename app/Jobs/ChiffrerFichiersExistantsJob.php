@@ -17,15 +17,9 @@ use League\MimeTypeDetection\ExtensionMimeTypeDetector;
 use RuntimeException;
 use Throwable;
 
-// Module 9 — chiffre en place les fichiers encore en clair (2026-11-09, voir
-// DECISIONS.md « Fichiers : chiffrement, aperçu sécurisé, aucun
-// téléchargement ») : tout ce qui a été déposé avant le chiffrement, sur le
-// stockage principal ET sur la copie de secours. Le contenu ne change pas
-// (empreintes SHA-256 inchangées, elles portent sur le contenu en clair) ;
-// seule sa forme stockée change. Chaque fichier est vérifié deux fois :
-// déchiffrement contrôlé avant écriture, relecture après — en cas d'écart,
-// le contenu d'origine est remis. Rejouable sans risque (un fichier déjà
-// chiffré est ignoré). Lancé depuis Sécurité & Audit › Système.
+// Chiffre en place les fichiers encore en clair, sur le stockage principal et la copie de secours, en vérifiant chaque fichier avant et après.
+//
+// Rechiffre aussi avec la clé courante les fichiers chiffrés avec une ancienne clé.
 class ChiffrerFichiersExistantsJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -42,7 +36,7 @@ class ChiffrerFichiersExistantsJob implements ShouldQueue
             throw new RuntimeException('Aucune clé de chiffrement des fichiers (GEC_FICHIERS_CLE) : conversion impossible.');
         }
 
-        $bilan = ['chiffres' => 0, 'deja_chiffres' => 0, 'echecs' => 0];
+        $bilan = ['chiffres' => 0, 'rechiffres' => 0, 'deja_chiffres' => 0, 'echecs' => 0];
 
         foreach (['s3', 's3_backup'] as $disque) {
             if ($disque === 's3_backup' && blank(config('filesystems.disks.s3_backup.bucket'))) {
@@ -77,10 +71,17 @@ class ChiffrerFichiersExistantsJob implements ShouldQueue
 
     private function chiffrer($brut, string $chemin, ChiffrementFichiers $chiffrement): string
     {
-        $clair = $brut->read($chemin);
+        $stocke = $brut->read($chemin);
+        $resultat = 'chiffres';
+        $clair = $stocke;
 
-        if (ChiffrementFichiers::estChiffre($clair)) {
-            return 'deja_chiffres';
+        if (ChiffrementFichiers::estChiffre($stocke)) {
+            if (ChiffrementFichiers::idCle($stocke) === $chiffrement->idCleCourante()) {
+                return 'deja_chiffres';
+            }
+
+            $clair = $chiffrement->dechiffrerChaine($stocke);
+            $resultat = 'rechiffres';
         }
 
         $empreinte = hash('sha256', $clair);
@@ -101,13 +102,13 @@ class ChiffrerFichiersExistantsJob implements ShouldQueue
         }
 
         if ($relu === null || ! hash_equals($empreinte, hash('sha256', $relu))) {
-            $brut->write($chemin, $clair, $config);
+            $brut->write($chemin, $stocke, $config);
             Log::critical('Chiffrement annulé : relecture non conforme, contenu d\'origine remis', ['chemin' => $chemin]);
 
             throw new RuntimeException('Relecture non conforme');
         }
 
-        return 'chiffres';
+        return $resultat;
     }
 
     public function failed(?Throwable $exception): void

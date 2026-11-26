@@ -14,17 +14,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — recalcule l'échéance de conservation de toutes les archives
-// (2026-10-30, conformité de l'archivage) : après un changement des durées
-// dans Sécurité & Audit, chaque nuit, et pour les archives antérieures à
-// cette fonctionnalité (date d'archivage reprise de l'historique, sinon de
-// la dernière modification). Règle n°1 : en file d'attente.
+// Recalcule l'échéance de conservation de toutes les archives.
 class RecalculerConservationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // Dernier passage complet, lu par le rattrapage du planificateur
-    // (bootstrap/app.php) quand la tâche de 03:00 a été manquée.
+    // Garde la date du dernier passage complet, pour le rattrapage du planificateur.
     public const CLE_DERNIER_PASSAGE = 'gec.conservation.dernier_recalcul';
 
     public int $tries = 3;

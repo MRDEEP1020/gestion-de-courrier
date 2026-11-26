@@ -10,20 +10,17 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// "on tableau de board all kpi and card there should be permission"
-// (2026-09-23, voir DECISIONS.md "Chaque carte du tableau de bord sa
-// propre permission") : chaque carte/KPI du tableau de bord — y compris
-// la carte décorative "Notifications" — a désormais sa propre clé,
-// remplaçant l'ancienne dashboard.statistiques partagée par les 5 cartes
-// principales. Assertions sur les computed properties
+// "on tableau de board all kpi and card there should be permission" : chaque
+// carte/KPI du tableau de bord — y compris la carte décorative "Notifications"
+// — a désormais sa propre clé, remplaçant l'ancienne dashboard.statistiques
+// partagée par les 5 cartes principales. Assertions sur les computed properties
 // (Livewire::test()->get(...)) plutôt que sur du texte brut : "Notifications"
-// apparaît aussi dans la sidebar (menu general.notifications, sans
-// rapport) — Livewire::test() ne rend que le composant, pas le layout
-// complet, donc pas de collision, mais rester sur les valeurs PHP est plus
-// robuste et suit le même patron que DashboardTest.php.
-// 2026-10-12 — la carte "Calendrier" (mini-calendrier décoratif) a été
-// retirée (demande explicite de l'utilisateur, "what does that calendar
-// on the dasboard even do") ; toute référence à peutVoirCalendrier/
+// apparaît aussi dans la sidebar (menu general.notifications, sans rapport) —
+// Livewire::test() ne rend que le composant, pas le layout complet, donc pas de
+// collision, mais rester sur les valeurs PHP est plus robuste et suit le même
+// patron que DashboardTest.php. la carte "Calendrier" (mini-calendrier
+// décoratif) a été retirée (demande explicite de l'utilisateur, "what does that
+// calendar on the dasboard even do"); toute référence à peutVoirCalendrier/
 // dashboard.calendrier a été retirée de ce fichier avec elle.
 class DashboardKpiPrivilegesTest extends TestCase
 {
@@ -44,7 +41,7 @@ class DashboardKpiPrivilegesTest extends TestCase
         Privilege::where('cle', $cle)->firstOrFail()->profils()->syncWithoutDetaching(Profil::where('nom', $profil)->value('id'));
     }
 
-    // 2026-11-10 (« it should match her mes courrier ») — l'Agent a les trois
+    // (« it should match her mes courrier ») — l'Agent a les trois
     // cartes de « Mes courriers » à la place de « À affecter » (ex-« Non
     // transférés »), qui reste aux profils qui affectent ou supervisent.
     public function test_toutes_les_cartes_visibles_par_defaut_pour_un_agent(): void

@@ -10,18 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PieceJointe extends Model
 {
-    // Écriture unique (Règle n°4 CONVENTIONS.md) : pas d'updated_at, jamais modifiée en place.
+    // Ne se modifie jamais, sans date de mise à jour.
     const UPDATED_AT = null;
 
-    // Module 9 (2026-10-30, conformité de l'archivage) — empreinte SHA-256
-    // scellée en file d'attente dès l'ajout de la pièce jointe.
+    // Scelle l'empreinte du fichier en arrière-plan dès l'ajout.
     protected static function booted(): void
     {
-        // Scellée à l'ajout, revérifiée à son nouveau chemin après un
-        // déplacement (acceptation par le service), comme le document
-        // principal (Courrier::booted()).
-        // created/updated plutôt que saved + wasRecentlyCreated : ce dernier
-        // reste vrai pour toute la vie de l'instance.
+        // Rescelle l'empreinte au nouveau chemin après un déplacement.
         $sceller = fn (PieceJointe $pieceJointe) => ScellerFichierJob::dispatch(EmpreinteFichier::TYPE_PIECE_JOINTE, $pieceJointe->id)->afterCommit();
 
         static::created(function (PieceJointe $pieceJointe) use ($sceller) {
@@ -29,8 +24,7 @@ class PieceJointe extends Model
                 $sceller($pieceJointe);
             }
 
-            // 2026-11-09 — une pièce jointe se consulte en aperçu sécurisé
-            // (jamais téléchargée) : pages préparées dès l'ajout.
+            // Prépare les pages d'aperçu dès l'ajout, la pièce jointe ne se téléchargeant pas.
             if (config('services.archivage.apercu_auto')) {
                 PreparerApercuJob::dispatch(ApercuSecurise::TYPE_PIECE_JOINTE, $pieceJointe->id)->afterCommit();
             }
@@ -43,12 +37,10 @@ class PieceJointe extends Model
         });
     }
 
-    // Eloquent déduirait "piece_jointes" du nom de classe ; la table voulue
-    // (ARCHITECTURE.md) est "pieces_jointes".
+    // Précise le nom de la table, que Laravel déduirait mal.
     protected $table = 'pieces_jointes';
 
-    // brouillon_origine_id (2026-11-09) : scan d'origine, voir
-    // App\Concerns\RangementScansLocaux.
+    // Scan d'origine de la pièce jointe.
     protected $fillable = ['courrier_id', 'fichier_path', 'nom_original', 'type_mime', 'taille', 'brouillon_origine_id'];
 
     public function courrier(): BelongsTo

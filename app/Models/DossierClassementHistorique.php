@@ -6,9 +6,7 @@ use App\Concerns\EcritureSeule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// Module 3/5 — historique append-only d'un dossier de classement, copie
-// conforme de CourrierHistorique (table dédiée, pas polymorphique) ;
-// verrouillé par EcritureSeule depuis le 2026-10-30.
+// Historique d'un dossier de classement, en écriture seule comme celui des courriers.
 class DossierClassementHistorique extends Model
 {
     use EcritureSeule;

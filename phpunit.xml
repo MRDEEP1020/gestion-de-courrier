@@ -20,6 +20,9 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <!-- Les tests ne dépendent pas des réglages https/proxy du .env (ex. test via ngrok) : ils les posent eux-mêmes. -->
+        <env name="APP_FORCE_HTTPS" value="false"/>
+        <env name="TRUSTED_PROXIES" value=""/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
@@ -46,6 +49,7 @@
              vide) y supprimerait les copies réelles. SauvegardeLocaleTest
              l'active explicitement dans un dossier temporaire. -->
         <env name="GEC_SAUVEGARDE_DOSSIER" value=""/>
+        <env name="GEC_STATISTIQUES_ACTIVES" value="true"/>
         <env name="GEC_SAUVEGARDE_MOT_DE_PASSE" value=""/>
         <!-- Chiffrement des fichiers (2026-11-09) : clé FIXE réservée aux tests
              (« gec-cle-de-test-uniquement-32oct »), jamais celle du .env. -->

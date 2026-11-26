@@ -8,10 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 1/2 — flux "scan d'abord" : un document scanné avant qu'aucun
-        // Courrier n'existe. Table volontairement séparée de `courriers` (aucune
-        // FK), voir DECISIONS.md "Flux scan-first" — un brouillon n'a ni
-        // numero_reference, ni service_id, ni objet.
+        // Crée les brouillons des documents scannés avant l'existence du courrier, dans une table sans lien avec lui.
         Schema::create('courrier_brouillons', function (Blueprint $table) {
             $table->id();
             $table->string('fichier_path');
@@ -19,7 +16,7 @@ return new class extends Migration
             $table->string('type_mime');
             $table->unsignedBigInteger('taille')->default(0);
 
-            // Même vocabulaire que courriers.ocr_statut (Module 2).
+            // Reprend le vocabulaire du statut OCR des courriers.
             $table->enum('ocr_statut', ['non_traite', 'en_cours', 'reussi', 'echec_qualite', 'echec'])
                 ->default('non_traite');
             $table->longText('texte_ocr')->nullable();
@@ -28,9 +25,7 @@ return new class extends Migration
 
             $table->foreignId('cree_par_id')->constrained('users')->restrictOnDelete();
 
-            // Posé sous verrou de ligne au moment de la finalisation — empêche
-            // qu'une double soumission (double clic, deux onglets) ne tente de
-            // déplacer/supprimer le même fichier deux fois (Règle n°3, esprit).
+            // Pose le verrou de finalisation, pour qu'une double soumission ne déplace pas deux fois le fichier.
             $table->timestamp('finalise_le')->nullable();
 
             $table->timestamps();

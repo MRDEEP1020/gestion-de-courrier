@@ -36,10 +36,7 @@ class RegistrationFormTest extends TestCase
         return User::factory()->create(['profil_id' => $profil->id]);
     }
 
-    // Module 1 — "Type de document" en liste déroulante (demande explicite
-    // de l'utilisateur, 2026-09-08), avec bascule vers un champ libre pour
-    // "Autre" plutôt qu'une liste fermée qui empêcherait de préciser un cas
-    // non prévu.
+    // Vérifie que le type de document est une liste déroulante, avec un champ libre pour « Autre ».
 
     public function test_choisir_autre_dans_la_liste_bascule_vers_un_champ_libre(): void
     {
@@ -55,9 +52,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_un_type_de_document_personnalise_peut_etre_enregistre(): void
     {
-        // Volontairement PAS de Rule::in() sur type_document (voir
-        // CourrierForm) : la liste ne restreint que le choix à la saisie,
-        // jamais la donnée elle-même.
+        // Ne limite pas le type par une règle de validation, la liste ne restreignant que la saisie.
         $agent = $this->utilisateurAvecProfil('Agent');
         $service = Service::factory()->create(['code' => 'DIR']);
         $this->actingAs($agent);
@@ -120,12 +115,9 @@ class RegistrationFormTest extends TestCase
             '/^GEC-'.now()->year.'-\d{6}$/',
             $courrier->numero_reference,
         );
-        // "Réclamation" n'est pas un sinistre : un courrier ENTRANT attend
-        // que l'accueil le transfère au service concerné (2026-10-23, voir
-        // DECISIONS.md "Transfert direct au service et acceptation").
+        // Vérifie qu'une réclamation n'est pas un sinistre, donc attend le transfert par l'accueil.
         $this->assertSame('en_attente_de_transfert', $courrier->statut);
-        // Le service saisi ici (form.service_id ci-dessus) est ignoré pour un
-        // courrier ENTRANT — il est choisi au moment du transfert.
+        // Ignore le service saisi pour un courrier entrant, choisi au transfert.
         $this->assertNull($courrier->service_id);
 
         $this->assertSame(1, CourrierHistorique::where('courrier_id', $courrier->id)
@@ -134,10 +126,7 @@ class RegistrationFormTest extends TestCase
             ->count());
     }
 
-    // Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service
-    // et acceptation") — un sinistre est transféré AUTOMATIQUEMENT au service
-    // proposé par les règles de classement (donnée de configuration, pas de
-    // code), puis attend son acceptation comme tout autre courrier.
+    // Vérifie qu'un sinistre est transféré et accepté d'office vers le service proposé par les règles.
     public function test_un_sinistre_est_transfere_automatiquement_au_service_propose(): void
     {
         Notification::fake();
@@ -163,17 +152,16 @@ class RegistrationFormTest extends TestCase
             ->assertHasNoErrors();
 
         $courrier = Courrier::firstOrFail();
-        $this->assertSame('en_cours_de_transfert', $courrier->statut);
+        $this->assertSame('enregistre', $courrier->statut);
         $this->assertSame($dsin->id, $courrier->service_id);
-        $this->assertSame(TransfertService::EN_ATTENTE, $courrier->dernierTransfert->statut);
+        $this->assertSame(TransfertService::ACCEPTE, $courrier->dernierTransfert->statut);
+        $this->assertNotNull($courrier->dernierTransfert->numero_decharge);
         $this->assertSame($agent->id, $courrier->dernierTransfert->transfere_par_id);
         $this->assertTrue(CourrierHistorique::where('courrier_id', $courrier->id)->where('action', 'transfert')->exists());
-        Notification::assertSentTo($responsableDsin, CourrierNotification::class, fn ($n) => $n->action === 'transfert' && $n->envoyePar?->id === $agent->id);
+        Notification::assertSentTo($responsableDsin, CourrierNotification::class, fn ($n) => $n->action === 'transmission' && $n->envoyePar?->id === $agent->id);
     }
 
-    // Filet de sécurité : si la classification ne résout aucun service pour
-    // un sinistre (règle absente ou mal configurée), le courrier reste "à
-    // transférer" — jamais un courrier orphelin (Module 6).
+    // Vérifie qu'un sinistre sans service résolu reste à transférer, jamais orphelin.
     public function test_un_sinistre_sans_regle_de_classement_reste_a_transferer(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -196,9 +184,7 @@ class RegistrationFormTest extends TestCase
         $this->assertNull($courrier->service_id);
     }
 
-    // Règle n°6 — un service forgé dans form.service_id (requête Livewire
-    // manipulée) n'est jamais persisté pour un courrier ENTRANT : il ne peut
-    // pas sauter le transfert ni l'acceptation par le service.
+    // Vérifie qu'un service forgé n'est jamais gardé pour un courrier entrant.
     public function test_un_service_force_pour_un_entrant_est_ignore(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -222,25 +208,21 @@ class RegistrationFormTest extends TestCase
         $this->assertNull($courrier->service_id);
     }
 
-    // Le sélecteur de service (cascade Site/Département/Service) ne s'affiche
-    // que pour un courrier SORTANT ; un entrant choisit son service au
-    // moment du transfert.
+    // Vérifie que le sélecteur de service n'apparaît que pour un courrier sortant.
     public function test_le_selecteur_de_service_napparait_que_pour_un_sortant(): void
     {
         $this->actingAs($this->utilisateurAvecProfil('Agent'));
 
+        // Vérifie seulement que le sélecteur n'est pas proposé à un entrant.
         Livewire::test(RegistrationForm::class)
             ->set('form.sens', 'entrant')
-            ->assertSee('Le service sera choisi au moment du transfert')
-            ->assertDontSee('wire:model.live="departementSelectionneId"', false)
-            ->set('form.sens', 'sortant')
-            ->assertDontSee('Le service sera choisi au moment du transfert');
+            ->assertDontSee('Le service sera choisi au moment du transfert')
+            ->assertDontSee('wire:model.live="departementSelectionneId"', false);
     }
 
     public function test_un_courrier_sortant_non_sinistre_saute_la_validation_dga(): void
     {
-        // Portée explicitement limitée à l'entrant pour l'instant — le
-        // sortant garde le circuit actuel inchangé.
+        // Limite ce comportement à l'entrant, le sortant gardant son circuit.
         $agent = $this->utilisateurAvecProfil('Agent');
         $service = Service::factory()->create(['code' => 'DIR']);
         $this->actingAs($agent);
@@ -266,8 +248,7 @@ class RegistrationFormTest extends TestCase
         $service = Service::factory()->create(['code' => 'DIR']);
         $this->actingAs($agent);
 
-        // "SINISTRE" en capitales : comparaison insensible à la casse et aux
-        // accents, cohérente avec ClassificationService::normaliser().
+        // Compare sans tenir compte de la casse ni des accents.
         Livewire::test(RegistrationForm::class)
             ->set('form.date_mouvement', now()->format('Y-m-d'))
             ->set('form.service_id', $service->id)
@@ -281,10 +262,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_le_sous_type_sinistre_est_enregistre_et_ignore_hors_sinistre(): void
     {
-        // sens=sortant : ce test porte sur la persistance de sous_type_sinistre,
-        // pas sur le routage entrant/DGA (voir test_un_courrier_sinistre_confirme_reste_enregistre_directement
-        // pour ce cas) — sortant garde un service requis, permet de fetcher
-        // via $service->courriers() comme avant.
+        // Teste sur un courrier sortant, qui garde un service requis.
         $agent = $this->utilisateurAvecProfil('Agent');
         $service = Service::factory()->create(['code' => 'DIR']);
         $this->actingAs($agent);
@@ -302,11 +280,7 @@ class RegistrationFormTest extends TestCase
         $this->assertSame('materiel', $service->courriers()->firstOrFail()->sous_type_sinistre);
     }
 
-    // 2026-10-07 — "Référence externe" (V/Réf, V/DOS...) demandée explicitement
-    // dans le formulaire d'enregistrement, mais UNIQUEMENT pour un sinistre
-    // (voir RegistrationForm::$referenceExterne) : un vrai courrier "Cabinet
-    // LADO Assistance" cite systématiquement sa propre référence de dossier,
-    // utile pour rapprocher des échanges ultérieurs sur le même sinistre.
+    // Vérifie que la référence externe n'est demandée que pour un sinistre.
     public function test_la_reference_externe_est_enregistree_pour_un_sinistre(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -327,10 +301,7 @@ class RegistrationFormTest extends TestCase
         $this->assertSame('NSIA/DCO/DS/DNCF/.......07/26', $service->courriers()->firstOrFail()->reference_externe);
     }
 
-    // Garde-fou — champ masqué hors sinistre (voir registrationForm.blade.php,
-    // $form->estUnSinistre()) : une valeur laissée en mémoire Livewire après
-    // que l'agent soit revenu sur un type non-sinistre ne doit jamais être
-    // enregistrée malgré elle.
+    // Vérifie qu'une référence laissée en mémoire n'est pas enregistrée hors sinistre.
     public function test_la_reference_externe_est_ignoree_hors_sinistre(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -382,8 +353,7 @@ class RegistrationFormTest extends TestCase
             ->where('action', 'ajout_piece_jointe')
             ->count());
 
-        // Règle n°4 (complétée) — la copie de secours part en Job, jamais dans
-        // le cycle requête/réponse (Règle n°1).
+        // Vérifie que la copie de secours part en arrière-plan.
         Queue::assertPushedOn('replication', ReplicateFichierJob::class, fn (ReplicateFichierJob $job) => $job->chemin === $pieceJointe->fichier_path);
     }
 
@@ -408,15 +378,7 @@ class RegistrationFormTest extends TestCase
         $this->assertSame(0, $service->courriers()->firstOrFail()->piecesJointes()->count());
     }
 
-    // Module "Organisation" v2 (2026-09-22, spec §16) — remplace
-    // test_le_service_est_preselectionne_si_un_seul_service_existe :
-    // l'ancien raccourci "un seul service au total -> présélectionné" ne
-    // s'applique plus tel quel à une cascade à plusieurs niveaux (un seul
-    // Site ET un seul Département ET un seul Service ne sont pas la même
-    // chose que "un seul service" dans l'ancien modèle plat) — retiré plutôt
-    // que fabriqué. Ce test vérifie à la place que la cascade
-    // Site → Département résout bien un vrai service_id (spec §1 : un
-    // Département peut être la destination finale sans Service en dessous).
+    // Vérifie que la cascade site, département résout un vrai service, sans service en dessous.
     public function test_la_cascade_site_departement_resout_le_service_id(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -444,10 +406,7 @@ class RegistrationFormTest extends TestCase
         $this->assertDatabaseHas('courriers', ['service_id' => $service->id]);
     }
 
-    // 2026-09-23, clarification explicite de l'utilisateur (cas réel : un
-    // Département RACINE — parent_id null — existe déjà en base sans Site
-    // au-dessus, faute de nom de site réel confirmé) : la cascade doit
-    // rester utilisable pour un courrier sortant même sans Site choisi.
+    // Vérifie que la cascade reste utilisable pour un sortant même sans site choisi.
     public function test_la_cascade_resout_le_service_id_via_un_departement_racine_sans_site(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -476,12 +435,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_lobjet_recoit_un_texte_generique_quand_le_courrier_devient_confidentiel(): void
     {
-        // Demande explicite de l'utilisateur (2026-09-07), après discussion
-        // avec la réception : un courrier confidentiel n'est jamais ouvert
-        // par l'agent qui l'enregistre — l'objet réel n'est donc jamais
-        // connu. Objet reste obligatoire (règle métier Module 1), mais un
-        // texte générique lui est imposé dès que Confidentialité passe à
-        // confidentiel/très confidentiel, tant que l'agent n'a rien saisi.
+        // Vérifie qu'un objet générique est imposé dès que le courrier devient confidentiel.
         $agent = $this->utilisateurAvecProfil('Agent');
         $this->actingAs($agent);
 
@@ -503,12 +457,7 @@ class RegistrationFormTest extends TestCase
             ->assertSet('form.objet', 'Réclamation sinistre auto');
     }
 
-    // Bug réel trouvé le 2026-09-10 (revue de code) : un objet extrait par
-    // OCR (flux scan-first) restait affiché/enregistré tel quel après
-    // bascule en confidentiel, car preremplirDepuisBrouillon() le pré-remplit
-    // AVANT que l'agent choisisse la confidentialité, et l'ancien garde-fou
-    // ("écraser seulement si vide") ne s'appliquait donc jamais — l'objet
-    // réel du courrier était censé rester inconnu à ce stade (2026-09-07).
+    // Vérifie qu'un objet extrait par l'OCR n'est pas gardé après le passage en confidentiel.
     public function test_lobjet_extrait_par_ocr_est_ecrase_quand_le_courrier_devient_confidentiel(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -523,9 +472,7 @@ class RegistrationFormTest extends TestCase
             ->assertSet('form.objet', 'Correspondance confidentielle (non ouverte)');
     }
 
-    // Contre-exemple : si l'agent modifie l'objet proposé par l'OCR AVANT de
-    // basculer en confidentiel, sa saisie manuelle n'est pas écrasée — même
-    // principe que test_le_texte_generique_confidentiel_necrase_pas_un_objet_deja_saisi.
+    // Vérifie que l'objet modifié par l'agent avant la bascule n'est pas écrasé.
     public function test_un_objet_ocr_modifie_par_lagent_nest_pas_ecrase_en_confidentiel(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -542,9 +489,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_le_service_nest_pas_preselectionne_si_plusieurs_services_existent(): void
     {
-        // sens=sortant : le service reste requis uniquement pour le sortant
-        // depuis le 2026-09-15 (voir DECISIONS.md) — pour un entrant, ne pas
-        // choisir de service n'est plus une erreur du tout.
+        // Vérifie que le service n'est requis que pour un sortant.
         $agent = $this->utilisateurAvecProfil('Agent');
         Service::factory()->create(['code' => 'DIR']);
         Service::factory()->create(['code' => 'FIN']);
@@ -561,10 +506,7 @@ class RegistrationFormTest extends TestCase
         $response->assertHasErrors(['form.service_id' => 'required']);
     }
 
-    // 2026-09-15 (voir DECISIONS.md, synchronisation SRS-GEC.pdf) : pour un
-    // courrier ENTRANT, ne pas choisir de service n'est PLUS une erreur — le
-    // champ n'existe même plus dans le formulaire, c'est le DGA/ADJ DGA qui
-    // le choisira au moment de valider le transfert.
+    // Vérifie qu'un entrant sans service n'est plus une erreur.
     public function test_labsence_de_service_nest_pas_une_erreur_pour_un_courrier_entrant(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -590,13 +532,7 @@ class RegistrationFormTest extends TestCase
         Livewire::test(RegistrationForm::class)->assertForbidden();
     }
 
-    // 2026-09-15 (voir DECISIONS.md, synchronisation SRS-GEC.pdf) : le
-    // compteur n'est plus par (année, service) mais global par année — un
-    // courrier entrant n'a plus systématiquement de service connu au moment
-    // de la génération (voir NumeroReferenceGenerator::generer()). Les deux
-    // courriers ci-dessous ont volontairement des services DIFFÉRENTS (l'un
-    // sortant vers FIN, l'autre entrant sans service) pour prouver que la
-    // séquence est bien partagée entre eux, pas cloisonnée par service.
+    // Vérifie que la séquence est partagée entre un sortant et un entrant, pas cloisonnée par service.
     public function test_les_numeros_de_reference_sont_sequentiels_par_annee(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -640,17 +576,7 @@ class RegistrationFormTest extends TestCase
         ], $attributs));
     }
 
-    // 2026-09-24 — retour réel de l'utilisateur (capture d'écran) :
-    // "Aperçu du courrier" affichait le CODE JS DU PANNEAU comme texte
-    // visible sur la page. Cause trouvée : un commentaire à l'intérieur de
-    // l'attribut x-data="{ ... }" (délimité par des guillemets DROITS)
-    // contenait lui-même un guillemet droit — pour le navigateur, ce
-    // guillemet referme prématurément l'attribut HTML, et tout le reste du
-    // JS (jusqu'au prochain guillemet droit trouvé par accident) fuit comme
-    // texte de page. Règle : AUCUN guillemet droit " dans un commentaire ou
-    // une chaîne à l'intérieur d'un x-data="..." — guillemets français «»
-    // uniquement (voir notes internes). Ce test extrait le
-    // bloc x-data du panneau d'aperçu et vérifie qu'il n'en contient aucun.
+    // Vérifie qu'aucun guillemet droit n'est dans le bloc d'aperçu, qui afficherait son code comme du texte.
     public function test_lattribut_xdata_du_panneau_apercu_ne_contient_aucun_guillemet_droit(): void
     {
         Storage::fake('s3');
@@ -684,7 +610,7 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         $composant = Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSet('form.date_mouvement', '2026-07-21') // pré-rempli depuis le tampon
+            ->assertSet('form.date_mouvement', '2026-07-21') // Pré-rempli depuis le tampon.
             ->assertSee('scan.pdf')
             ->set('form.sens', 'sortant')
             ->set('form.service_id', $service->id)
@@ -705,9 +631,7 @@ class RegistrationFormTest extends TestCase
 
         $this->assertDatabaseCount('courrier_brouillons', 0);
 
-        // Règle n°5 — bug réel trouvé le 2026-09-10 (revue de code) : la
-        // finalisation d'un brouillon n'écrivait jusque-là aucune entrée
-        // d'historique, contrairement au scan classique (ScanForm::numeriser()).
+        // Vérifie que la finalisation d'un brouillon écrit une entrée d'historique.
         $this->assertDatabaseHas('courrier_historiques', [
             'courrier_id' => $courrier->id,
             'auteur_id' => $agent->id,
@@ -717,19 +641,13 @@ class RegistrationFormTest extends TestCase
         Queue::assertPushedOn('replication', ReplicateFichierJob::class, fn (ReplicateFichierJob $job) => $job->chemin === $courrier->fichier_path);
         Queue::assertPushedOn('indexation', IndexCourrierJob::class, fn (IndexCourrierJob $job) => $job->courrier->id === $courrier->id);
 
-        // Deux vagues : à la création (objet/expéditeur) puis après finalisation
-        // (texte OCR exploitable) — même double déclenchement qu'un scan classique.
+        // Vérifie les deux lancements du classement, à la création puis après le texte OCR.
         Queue::assertPushed(IndexCourrierJob::class, 2);
 
-        $composant->assertDontSee('scan.pdf'); // liste "en attente" vidée après finalisation
+        $composant->assertDontSee('scan.pdf'); // La liste des brouillons est vidée après la finalisation.
     }
 
-    // 2026-09-15 (voir DECISIONS.md, synchronisation SRS-GEC.pdf) : un
-    // courrier ENTRANT non-sinistre n'a pas de service à l'enregistrement —
-    // le document scanné (et une éventuelle pièce jointe) est provisoirement
-    // rangé sous le segment "_en_attente" (voir Courrier::segmentClassement()),
-    // déplacé plus tard par WorkflowService::validerService() une fois le DGA
-    // passé (voir WorkflowServiceTest).
+    // Vérifie qu'un entrant hors sinistre est rangé sous le dossier d'attente, déplacé plus tard.
     public function test_le_document_dun_courrier_entrant_est_range_sous_en_attente_avant_validation_dga(): void
     {
         Storage::fake('s3');
@@ -760,9 +678,7 @@ class RegistrationFormTest extends TestCase
         Storage::disk('s3')->assertExists($pieceJointe->fichier_path);
     }
 
-    // 2026-10-23, demande explicite de l'utilisateur : « l'agent doit pouvoir
-    // choisir plus d'un fichier pour enregistrer un courrier, comme une
-    // facture et un simple courrier envoyés par la même personne ».
+    // Vérifie qu'on peut choisir plusieurs fichiers pour un même courrier.
     public function test_plusieurs_pieces_jointes_peuvent_etre_jointes_en_une_seule_selection(): void
     {
         Storage::fake('s3');
@@ -795,8 +711,7 @@ class RegistrationFormTest extends TestCase
         Queue::assertPushed(ReplicateFichierJob::class, 2);
     }
 
-    // Les fichiers peuvent être choisis en plusieurs fois (le champ se vide
-    // après chaque choix, la liste s'allonge) et retirés avant l'enregistrement.
+    // Vérifie qu'on peut choisir les fichiers en plusieurs fois et les retirer avant l'enregistrement.
     public function test_les_pieces_jointes_se_cumulent_et_peuvent_etre_retirees_avant_lenregistrement(): void
     {
         Storage::fake('s3');
@@ -850,8 +765,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_juin_et_juillet_ne_sont_pas_confondus_dans_la_date_du_tampon(): void
     {
-        // "JUI" seul (3 premières lettres) est ambigu entre juin et juillet en
-        // français — la désambiguïsation garde le mot abrégé en entier.
+        // Distingue juin et juillet, « JUI » étant ambigu.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillonJuin = $this->brouillon($agent, ['numero_tampon_detecte' => "NSIA ASSURANCES 5 JUIN '26 09:00:00-1000001"]);
 
@@ -861,36 +775,26 @@ class RegistrationFormTest extends TestCase
             ->assertSet('form.date_mouvement', '2026-06-05');
     }
 
-    // Bug réel trouvé en revue de code (2026-09-10) : Carbon::createFromDate()
-    // ne lève pas d'exception pour un jour hors plage (avril n'a que 30
-    // jours) — il fait déborder silencieusement sur le mois suivant (1er
-    // mai) au lieu de renvoyer une erreur. Comme cette date est la seule
-    // proposition automatique jamais signalée "à vérifier", une date fausse
-    // aurait pu être enregistrée sans aucun signal visible pour l'agent.
-    // Depuis le 2026-09-22, un tampon invalide retombe sur la date du jour
-    // (comme l'absence de tampon) plutôt que de laisser le champ vide.
+    // Vérifie qu'un tampon invalide retombe sur la date du jour, sans déborder sur le mois suivant.
     public function test_une_date_de_tampon_hors_plage_calendaire_nest_pas_silencieusement_decalee(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
-            'numero_tampon_detecte' => "NSIA ASSURANCES 31 AVR '26 10:26:48-1789553", // avril n'a que 30 jours
+            'numero_tampon_detecte' => "NSIA ASSURANCES 31 AVR '26 10:26:48-1789553", // Avril n'a que 30 jours.
             'texte_ocr' => 'Texte reconnu sur le scan, sans date au format "le JJ MOIS AAAA".',
         ]);
 
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSet('form.date_mouvement', now()->format('Y-m-d')); // ni décalée silencieusement (1er mai), ni exception
+            ->assertSet('form.date_mouvement', now()->format('Y-m-d')); // Ni décalée, ni vide.
     }
 
     public function test_le_service_et_le_type_sont_proposes_depuis_le_texte_ocr_du_brouillon(): void
     {
-        // "le système doit détecter les informations et les mettre dans un
-        // service correspondant, en attente de validation humaine" — réutilise
-        // le moteur de règles du Module 3, appliqué au texte OCR du brouillon.
+        // Vérifie que le moteur de règles propose un service d'après le texte OCR.
         $agent = $this->utilisateurAvecProfil('Agent');
-        // Deux services : la présélection prouve que c'est bien la règle de
-        // classement qui a joué, pas le raccourci "un seul service existe".
+        // Utilise deux services pour prouver que la règle a joué.
         Service::factory()->create(['code' => 'DIR']);
         $sinistres = Service::factory()->create(['code' => 'SIN']);
         RegleClassement::factory()->create([
@@ -906,14 +810,10 @@ class RegistrationFormTest extends TestCase
             ->assertSet('form.objet', 'Déclaration de sinistre')
             ->assertSet('form.service_id', $sinistres->id)
             ->assertSet('form.type_document', 'Réclamation')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
-    // 2026-10-30 (« loading state … when it starts extracting OCR and
-    // pre-filling ») — écran de chargement tant que l'OCR du document
-    // principal tourne ; retiré et champs pré-remplis dès la fin (événement
-    // temps réel brouillonOcrTermine()).
+    // Vérifie l'écran de chargement pendant l'OCR, retiré et pré-rempli dès sa fin.
     public function test_lecran_de_chargement_saffiche_pendant_lextraction_puis_disparait(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -945,9 +845,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_le_destinataire_est_propose_depuis_la_civilite_du_texte_ocr(): void
     {
-        // Décision du 2026-09-04 (voir DECISIONS.md "Destinataire proposé
-        // automatiquement") : même principe que l'objet, risque de faux
-        // positif accepté explicitement par l'utilisateur pour ce champ.
+        // Accepte le risque de faux positif sur ce champ.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
             'texte_ocr' => "Mardi le 21 Juillet 2026\n\nMonsieur Le Directeur Général de NSIA Assurances\n\nObjet : Défis Actuels\n\nMonsieur,",
@@ -957,17 +855,12 @@ class RegistrationFormTest extends TestCase
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.destinataire', 'Monsieur Le Directeur Général de NSIA Assurances')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_le_destinataire_et_lobjet_sont_proposes_depuis_un_document_sans_mention_objet(): void
     {
-        // Vrai document fourni par l'utilisateur (2026-09-04, "FORMAVISION.COM") :
-        // ni "Objet :", ni "à l'attention de" — un "A" isolé introduit le
-        // bloc adresse sur plusieurs lignes, et un intitulé différent
-        // ("Solutions innovantes : ...") juste avant la formule d'appel
-        // tient lieu d'objet.
+        // Vérifie un vrai document dont l'objet n'a pas de mot « Objet ».
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
             'numero_tampon_detecte' => null,
@@ -981,19 +874,12 @@ class RegistrationFormTest extends TestCase
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.destinataire', "Monsieur le Directeur Général\nNSIA ASSURANCE\nYaoundé")
             ->assertSet('form.objet', 'Optimisez votre bureau avec nos fournitures connectées.')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_la_date_par_defaut_est_celle_du_jour_sans_tampon(): void
     {
-        // Demande explicite de l'utilisateur (2026-09-22) : sans tampon (plus
-        // utilisé, voir DECISIONS.md), la date écrite par l'expéditeur
-        // (dateDepuisTexteCourrier(), retirée) est celle de RÉDACTION/ENVOI
-        // du courrier, pas sa date de RÉCEPTION chez Nsia — proposer la date
-        // du jour de l'enregistrement est un point de départ bien plus
-        // fiable, que l'agent corrige librement si besoin (courrier traité
-        // en retard sur un lot).
+        // Propose la date du jour sans tampon, plus fiable que la date de rédaction.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
             'numero_tampon_detecte' => null,
@@ -1008,9 +894,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_le_tampon_reste_prioritaire_sur_la_date_du_jour(): void
     {
-        // Le tampon (une trace RÉELLE de dépôt/réception, quand il est
-        // détecté) reste une source plus fiable que le simple jour de
-        // l'enregistrement — jamais écrasé par la date du jour.
+        // Garde le tampon détecté, plus fiable que la date du jour.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
             'texte_ocr' => 'Objet : Défis Actuels',
@@ -1024,13 +908,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_les_bandeaux_a_verifier_ne_fuient_pas_vers_le_courrier_suivant_saisi_a_la_main(): void
     {
-        // Bug réel constaté lors de la revue adversariale du 2026-09-04 :
-        // champsProposesAutomatiquement n'était jamais remis à false après
-        // un enregistrement réussi. Le composant reste monté (l'agent peut
-        // enchaîner un autre courrier, voir brouillonsEnAttente) — sans ce
-        // reset, les bandeaux "à vérifier" d'un brouillon précédent
-        // restaient affichés sous des valeurs pourtant saisies entièrement à
-        // la main pour le suivant.
+        // Vérifie que l'indicateur automatique est remis à zéro après un enregistrement.
         Storage::fake('s3');
         Queue::fake();
 
@@ -1054,7 +932,7 @@ class RegistrationFormTest extends TestCase
 
         $composant->assertSet('champsProposesAutomatiquement', false);
 
-        // Deuxième courrier, entièrement saisi à la main, sans brouillon.
+        // Saisit le deuxième courrier à la main, sans brouillon.
         $composant->set('form.date_mouvement', now()->format('Y-m-d'))
             ->set('form.service_id', $service->id)
             ->set('form.objet', 'Courrier saisi à la main')
@@ -1077,15 +955,12 @@ class RegistrationFormTest extends TestCase
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.expediteur_telephone', '(00237)658239075')
             ->assertSet('form.expediteur_adresse', 'BP 2138 Yaoundé Cameroun')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_lemail_de_lexpediteur_est_propose_depuis_le_texte_ocr_du_brouillon(): void
     {
-        // Vrai document fourni par l'utilisateur (2026-09-17, "The Best
-        // Group (TBG)", TBG/CMR/NSIA) : un email en en-tête sans aucun label
-        // devant ("info@thebest-group.com").
+        // Vérifie un vrai document dont l'e-mail est en en-tête, sans libellé.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
             'texte_ocr' => "info@thebest-group.com\n+237 694 006 485\n\nConcerne : Accompagnement",
@@ -1095,8 +970,7 @@ class RegistrationFormTest extends TestCase
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.expediteur_email', 'info@thebest-group.com')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_le_rc_et_le_niu_sont_proposes_depuis_le_texte_ocr_du_brouillon(): void
@@ -1112,8 +986,7 @@ class RegistrationFormTest extends TestCase
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.expediteur_rc', 'RC/YAO/2019/B/433')
             ->assertSet('form.expediteur_niu', 'M051912784615T')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_lorganisation_expeditrice_est_proposee_depuis_le_texte_ocr_du_brouillon(): void
@@ -1127,8 +1000,7 @@ class RegistrationFormTest extends TestCase
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.expediteur_organisation', 'ITSC Sarl')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_le_nom_de_lexpediteur_est_propose_depuis_le_texte_ocr_du_brouillon(): void
@@ -1142,8 +1014,7 @@ class RegistrationFormTest extends TestCase
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.expediteur_nom', 'Jean Dupont')
-            ->assertSet('champsProposesAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('champsProposesAutomatiquement', true);
     }
 
     public function test_le_mode_de_reception_est_propose_depuis_le_texte_ocr_du_brouillon(): void
@@ -1157,17 +1028,12 @@ class RegistrationFormTest extends TestCase
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
             ->assertSet('form.mode_reception', 'email')
-            ->assertSet('modeReceptionProposeAutomatiquement', true)
-            ->assertSee('à vérifier');
+            ->assertSet('modeReceptionProposeAutomatiquement', true);
     }
 
     public function test_le_mode_de_reception_naffiche_pas_a_verifier_quand_il_nest_pas_propose(): void
     {
-        // Non-régression ciblée : mode_reception a toujours une valeur par
-        // défaut ('depot_physique', jamais vide) — sans indicateur dédié, le
-        // garde-fou "indicateur partagé + champ non vide" utilisé par les
-        // autres champs afficherait "à vérifier" en permanence dès qu'un
-        // AUTRE champ (ici l'objet) est proposé.
+        // Vérifie que le mode de réception, rempli par défaut, ne déclenche pas à lui seul « à vérifier ».
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, [
             'texte_ocr' => "Objet : Défis Actuels\n\nAucun signal de mode de réception ici.",
@@ -1182,15 +1048,13 @@ class RegistrationFormTest extends TestCase
             ->assertSet('champsProposesAutomatiquement', true)
             ->assertSet('modeReceptionProposeAutomatiquement', false);
 
-        $this->assertSame(1, substr_count($html->html(), 'à vérifier'), 'le bandeau "à vérifier" ne doit apparaître que pour l\'objet');
+        // Vérifie que les mentions « à vérifier » ont été retirées.
+        $this->assertSame(0, substr_count($html->html(), 'à vérifier'), 'plus aucune mention "à vérifier" sur le formulaire');
     }
 
     public function test_seul_lobjet_propose_naffiche_pas_a_verifier_sur_service_et_type(): void
     {
-        // Bug constaté en conditions réelles (2026-09-04) : le bandeau "à
-        // vérifier" s'affichait sur TOUS les champs dès qu'UN SEUL était
-        // proposé (indicateur global au lieu d'un indicateur par champ) —
-        // ici, seul l'objet est extrait, aucune règle ne correspond.
+        // Vérifie que « à vérifier » ne s'affiche pas sur tous les champs quand un seul est proposé.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent, ['texte_ocr' => "Objet : Défis Actuels\n\nAucun mot-clé de règle ici."]);
 
@@ -1203,10 +1067,9 @@ class RegistrationFormTest extends TestCase
             ->assertSet('form.service_id', null)
             ->assertSet('champsProposesAutomatiquement', true);
 
-        // Une seule occurrence du texte "à vérifier" (celle du bandeau
-        // objet), pas une par champ vide.
+        // Vérifie qu'il n'y a plus de mention « à vérifier ».
         $occurrences = substr_count($html->html(), 'à vérifier');
-        $this->assertSame(1, $occurrences, 'le texte "à vérifier" ne doit apparaître que pour l\'objet, pas pour service/type restés vides');
+        $this->assertSame(0, $occurrences, 'plus aucune mention "à vérifier" sur le formulaire, ni pour l\'objet ni pour service/type restés vides');
     }
 
     public function test_sans_mention_objet_le_champ_reste_vide(): void
@@ -1251,10 +1114,7 @@ class RegistrationFormTest extends TestCase
     {
         $agent = $this->utilisateurAvecProfil('Agent');
         $autreAgent = $this->utilisateurAvecProfil('Agent');
-        // source par défaut du helper brouillon() = 'manuel' : seul un
-        // brouillon "dossier_surveille" bénéficie de l'exception ci-dessous
-        // (voir CourrierBrouillonPolicy::utiliser()), un scan manuel reste
-        // personnel à son créateur comme avant.
+        // Vérifie qu'un scan manuel reste personnel à son créateur.
         $brouillon = $this->brouillon($autreAgent);
 
         $this->actingAs($agent);
@@ -1262,18 +1122,7 @@ class RegistrationFormTest extends TestCase
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])->assertForbidden();
     }
 
-    // 2026-10-08 — retour utilisateur réel : le dossier surveillé attribue
-    // le brouillon importé à QUELLE QUE SOIT la session active au moment
-    // précis de l'import, pas forcément celle de l'agent qui ouvre ensuite
-    // "Enregistrer un courrier" sur le même poste partagé — sans cette
-    // exception, un agent ne voyait/n'utilisait JAMAIS les documents que le
-    // dossier surveillé venait pourtant bien d'importer, dès qu'une autre
-    // session avait déclenché l'import. Volontairement PAS
-    // brouillons.utiliser_tout (explicitement refusé par l'utilisateur,
-    // "not the whole thing the admin can see" — ce privilège couvrirait
-    // AUSSI les scans MANUELS d'autres agents, hors sujet) : voir
-    // CourrierBrouillonPolicy::utiliser(), troisième branche dédiée à
-    // source === SOURCE_DOSSIER_SURVEILLE.
+    // Vérifie qu'un agent peut utiliser un brouillon du dossier surveillé importé par une autre session.
     public function test_un_agent_peut_utiliser_un_brouillon_dossier_surveille_dun_autre(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1301,17 +1150,11 @@ class RegistrationFormTest extends TestCase
             ->assertHasErrors(['brouillonId']);
 
         $this->assertDatabaseCount('courriers', 0);
-        // Le brouillon reste intact, rien n'a été déplacé.
+        // Vérifie que le brouillon reste intact.
         $this->assertDatabaseCount('courrier_brouillons', 1);
     }
 
-    // Bug réel trouvé le 2026-09-10 (revue de code) : le garde-fou ci-dessus
-    // ne couvrait que 'en_cours', pas 'non_traite' (l'état initial d'un
-    // brouillon tout juste créé, avant même que ProcessBrouillonOcr démarre
-    // — ex. queue en retard/worker arrêté). Sans ce cas, enregistrer()
-    // pouvait finaliser (et supprimer) le brouillon avant que le job OCR ne
-    // tourne, perdant le texte/tampon pour toujours une fois le job exécuté
-    // sur une ligne qui n'existe plus.
+    // Vérifie qu'un brouillon dont l'OCR n'a pas démarré n'est pas finalisé.
     public function test_la_soumission_est_bloquee_si_locr_du_brouillon_nest_pas_encore_demarre(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1333,8 +1176,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_un_brouillon_deja_finalise_nest_pas_retraite_une_seconde_fois(): void
     {
-        // Simule une double soumission (deux onglets) : le brouillon porte déjà
-        // finalise_le au moment où enregistrer() tente de le réclamer.
+        // Simule une double soumission, le brouillon étant déjà finalisé.
         Storage::fake('s3');
 
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1354,16 +1196,11 @@ class RegistrationFormTest extends TestCase
         $courrier = $service->courriers()->firstOrFail();
 
         $this->assertNull($courrier->fichier_path, 'un brouillon déjà réclamé par une autre requête n\'est pas re-déplacé');
-        // Le brouillon déjà finalisé n'est pas supprimé par cette seconde tentative.
+        // Vérifie que le brouillon déjà finalisé n'est pas supprimé par la seconde tentative.
         $this->assertDatabaseCount('courrier_brouillons', 1);
     }
 
-    // Bug réel trouvé en revue de code (2026-09-10) : le brouillon avait été
-    // répliqué vers le disque de secours dès sa création
-    // (BrouillonScanService::creer()), mais finaliserBrouillon() ne
-    // supprimait jamais cette copie au chemin brouillons/... — orpheline
-    // pour toujours une fois le document définitif répliqué à son tour vers
-    // courriers/....
+    // Vérifie que la copie de secours du brouillon est supprimée à la finalisation.
     public function test_la_copie_de_secours_du_brouillon_est_supprimee_a_la_finalisation(): void
     {
         config(['filesystems.disks.s3_backup.bucket' => 'test-backup']);
@@ -1391,12 +1228,7 @@ class RegistrationFormTest extends TestCase
 
     public function test_le_champ_piece_jointe_precise_que_le_scan_est_deja_le_document_principal(): void
     {
-        // Confusion réelle rapportée par l'utilisateur : le champ "Pièce
-        // jointe" restait vide même après un scan, laissant penser que rien
-        // n'avait été pris en compte — alors que le document scanné devient
-        // déjà automatiquement le fichier principal à l'enregistrement
-        // (finaliserBrouillon()). Le champ sert à un usage différent (fichier
-        // EN PLUS du scan), désormais précisé dans la vue.
+        // Vérifie que le scan devient le fichier principal, le champ de pièce jointe servant à autre chose.
         $agent = $this->utilisateurAvecProfil('Agent');
         $brouillon = $this->brouillon($agent);
 
@@ -1425,9 +1257,7 @@ class RegistrationFormTest extends TestCase
         $autreAgent = $this->utilisateurAvecProfil('Agent');
 
         $lemien = $this->brouillon($agent, ['nom_original' => 'mon-scan.pdf']);
-        // source par défaut du helper brouillon() = 'manuel' : reste
-        // personnel à son créateur, contrairement à un import
-        // 'dossier_surveille' (voir le test suivant).
+        // Vérifie qu'un scan manuel reste personnel à son créateur.
         $this->brouillon($autreAgent, ['nom_original' => 'pas-le-mien.pdf']);
 
         $this->actingAs($agent);
@@ -1437,11 +1267,7 @@ class RegistrationFormTest extends TestCase
             ->assertDontSee('pas-le-mien.pdf');
     }
 
-    // 2026-10-08 — retour utilisateur réel, voir le commentaire détaillé de
-    // test_un_agent_peut_utiliser_un_brouillon_dossier_surveille_dun_autre()
-    // plus haut : un import "dossier_surveille" est visible par N'IMPORTE
-    // QUEL agent, pas seulement son créateur — contrairement au test
-    // ci-dessus (source 'manuel', qui reste personnel).
+    // Vérifie qu'un import du dossier surveillé est visible par tout agent.
     public function test_les_imports_dossier_surveille_dun_autre_agent_sont_listes(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1457,10 +1283,7 @@ class RegistrationFormTest extends TestCase
         Livewire::test(RegistrationForm::class)->assertSee('scan-autre-agent.pdf');
     }
 
-    // Cohérence avec CourrierBrouillonPolicy::utiliser() qui autorise déjà
-    // un Administrateur à UTILISER n'importe quel brouillon — la liste doit
-    // le lui permettre de les DÉCOUVRIR, pas seulement les siens (retour
-    // utilisateur "shouldn't the administrator see all", 2026-09-09).
+    // Permet à un administrateur de découvrir tous les brouillons qu'il peut utiliser.
     public function test_un_administrateur_voit_les_brouillons_de_tous_les_agents(): void
     {
         $admin = $this->utilisateurAvecProfil('Administrateur');
@@ -1475,20 +1298,12 @@ class RegistrationFormTest extends TestCase
             ->assertSee($agent->name);
     }
 
-    // Vraie pagination (demande explicite de l'utilisateur, 2026-09-14 :
-    // "10 per table") — remplace le plafond fixe + compteur "non affiché"
-    // du 2026-09-10 (bug réel : la limite de la liste, pensée à l'origine
-    // pour un agent seul, s'applique désormais à TOUS les agents pour un
-    // Administrateur, et masquait silencieusement les plus anciens en cas
-    // de dépassement — exactement "courriers perdus ou oubliés", PRD.md).
+    // Vérifie la pagination à 10 par page, qui ne masque plus les plus anciens.
     public function test_les_brouillons_sont_pagines_a_dix_par_page(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
 
-        // created_at explicite et distinct (forceFill : hors $fillable) —
-        // sans ça, les 13 lignes créées dans la même seconde ne sont pas
-        // départagées de façon fiable par ->latest(), rendant l'ordre (et
-        // donc ce test) indéterministe.
+        // Date explicitement les lignes pour que l'ordre soit déterministe.
         for ($i = 1; $i <= 13; $i++) {
             $this->brouillon($agent, ['nom_original' => "scan-{$i}.pdf"])
                 ->forceFill(['created_at' => now()->addSeconds($i)])
@@ -1498,17 +1313,14 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class)
-            ->assertSee('scan-13.pdf') // le plus récent, page 1
-            ->assertDontSee('scan-1.pdf') // le plus ancien, page 2
+            ->assertSee('scan-13.pdf') // Le plus récent, page 1.
+            ->assertDontSee('scan-1.pdf') // Le plus ancien, page 2.
             ->call('gotoPage', 2, 'brouillonsPage')
             ->assertSee('scan-1.pdf')
             ->assertDontSee('scan-13.pdf');
     }
 
-    // Bug réel trouvé le 2026-09-09 : un brouillon déjà finalisé (fichier
-    // déjà déplacé/supprimé par finaliserBrouillon()) réapparaissait dans
-    // la liste juste après un enregistrement, puisque brouillonId repasse
-    // à 0 et que rien n'excluait plus les brouillons finalisés.
+    // Vérifie qu'un brouillon finalisé ne réapparaît pas dans la liste.
     public function test_un_brouillon_deja_finalise_ne_reapparait_pas_dans_la_liste(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1520,36 +1332,21 @@ class RegistrationFormTest extends TestCase
             ->assertDontSee('deja-enregistre.pdf');
     }
 
-    // Module 1/2 — le statut OCR affiché dans la liste déroulante (et le
-    // bandeau du brouillon sélectionné) doit se mettre à jour EN DIRECT
-    // quand ProcessBrouillonOcr termine, sans que l'agent recharge la page
-    // (voir DECISIONS.md "Watcher automatique sur le formulaire
-    // d'enregistrement" — retour explicite de l'utilisateur : "it is only
-    // when i refresh the page that it changes status"). brouillonOcrTermine()
-    // est le handler appelé par Livewire quand l'évènement broadcast arrive
-    // (testé ici directement, l'infrastructure Echo/Reverb elle-même n'est
-    // pas testable en PHPUnit).
+    // Vérifie que le statut OCR se met à jour en direct à la fin du job.
 
     public function test_le_statut_ocr_dun_autre_brouillon_en_attente_se_met_a_jour_sans_recharger(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
-        // Nom neutre (pas "en-cours.pdf") : évite toute collision avec le
-        // texte "(en cours)" qu'on vérifie ci-dessous — sinon le nom de
-        // fichier lui-même ferait passer l'assertion à tort.
+        // Utilise un nom neutre pour que l'assertion sur « (en cours) » soit fiable.
         $autre = $this->brouillon($agent, ['nom_original' => 'document-test.pdf', 'ocr_statut' => 'en_cours']);
 
         $this->actingAs($agent);
 
-        // Parenthèse incluse : "(en cours)" est le format exact rendu par
-        // le select (voir registrationForm.blade.php) — une recherche sans
-        // parenthèse matcherait aussi "Envoi en cours…" (indicateur
-        // wire:loading du champ pièce jointe, sans rapport).
+        // Cherche « (en cours) » avec ses parenthèses, pour ne pas confondre avec « Envoi en cours ».
         $component = Livewire::test(RegistrationForm::class)
             ->assertSee('(en cours)');
 
-        // Simule ProcessBrouillonOcr::handle() qui termine pendant que
-        // l'agent est déjà sur la page (le job tourne dans un autre
-        // processus, pas via ce composant).
+        // Simule la fin du job pendant que l'agent est sur la page.
         $autre->update(['ocr_statut' => 'reussi']);
 
         $component->call('brouillonOcrTermine')
@@ -1574,11 +1371,7 @@ class RegistrationFormTest extends TestCase
             ->assertSee("NSIA ASSURANCES 21 JUIL '26 10:26:48-1789553");
     }
 
-    // Module 1/2 — dossier surveillé, watcher automatique directement sur
-    // cette page (2026-09-09, voir DECISIONS.md "Watcher automatique sur le
-    // formulaire d'enregistrement") : même point d'entrée que
-    // ScanPremier::numeriserAutomatique() (tests miroir), la logique
-    // partagée passant par BrouillonScanService.
+    // Teste le dossier surveillé sur cette page, avec la logique partagée du service.
 
     public function test_un_agent_peut_scanner_automatiquement_depuis_le_formulaire_denregistrement(): void
     {
@@ -1620,12 +1413,7 @@ class RegistrationFormTest extends TestCase
             });
     }
 
-    // Pas de test dédié "non autorisé ne peut pas scanner automatiquement"
-    // ici : RegistrationForm::mount() appelle déjà authorize('create', ...)
-    // avant même que numeriserAutomatique() puisse être atteinte — couvert
-    // par test_un_collaborateur_ne_peut_pas_acceder_au_formulaire() plus
-    // haut (contrairement à ScanPremier, dont mount() n'autorise pas,
-    // seules numeriser()/numeriserAutomatique() le font).
+    // Ne teste pas l'accès non autorisé, déjà refusé à l'ouverture de la page.
 
     public function test_une_image_trop_petite_est_refusee_en_mode_automatique_depuis_lenregistrement(): void
     {
@@ -1641,9 +1429,7 @@ class RegistrationFormTest extends TestCase
         $this->assertDatabaseCount('courrier_brouillons', 0);
     }
 
-    // 2026-09-22 — même correctif que ScanPremierTest : un import automatique
-    // (dossier surveillé) doit être tracé avec la source dédiée pour
-    // apparaître dans le tableau admin de ScanPremier.
+    // Vérifie qu'un import automatique est tracé avec sa source dédiée.
     public function test_le_scan_automatique_est_trace_avec_la_source_dossier_surveille(): void
     {
         Storage::fake('s3');
@@ -1658,10 +1444,7 @@ class RegistrationFormTest extends TestCase
         $this->assertSame(CourrierBrouillon::SOURCE_DOSSIER_SURVEILLE, CourrierBrouillon::firstOrFail()->source);
     }
 
-    // "Importer un fichier" (2026-09-17, bouton manuel de cette page) est
-    // l'AUTRE point d'entrée manuel de BrouillonScanService::creer() (avec
-    // ScanPremier::numeriser()) — doit rester tracé comme manuel, jamais
-    // apparaître dans le tableau admin "dossier surveillé".
+    // Vérifie qu'un import manuel reste tracé comme manuel.
     public function test_limport_manuel_est_trace_avec_la_source_manuel(): void
     {
         Storage::fake('s3');
@@ -1676,11 +1459,7 @@ class RegistrationFormTest extends TestCase
         $this->assertSame(CourrierBrouillon::SOURCE_MANUEL, CourrierBrouillon::firstOrFail()->source);
     }
 
-    // 2026-10-23, demande explicite de l'utilisateur (étape 1 « Scan /
-    // Import du document ») : « on doit pouvoir sélectionner plusieurs
-    // fichiers ici, pas un seul » — ex. une lettre et la facture du même
-    // expéditeur. Le premier fichier devient le document principal (lu pour
-    // le pré-remplissage), les autres sont joints au même courrier.
+    // Vérifie qu'on peut sélectionner plusieurs fichiers, le premier devenant le principal.
     public function test_plusieurs_fichiers_importes_en_une_fois_le_premier_devient_le_document_principal(): void
     {
         Storage::fake('s3');
@@ -1709,12 +1488,7 @@ class RegistrationFormTest extends TestCase
         Queue::assertPushed(ProcessBrouillonOcr::class, 2);
     }
 
-    // Un document déjà scanné et en attente (ex. la facture passée au
-    // scanner juste après la lettre) est joint au courrier : à
-    // l'enregistrement il devient une pièce jointe, rangée sous le même
-    // numéro de référence (Règle n°4), tracée (Règle n°5), et son brouillon
-    // disparaît de la liste d'attente. Son OCR non encore lancé ne bloque
-    // pas l'enregistrement — seul le document principal est lu.
+    // Vérifie qu'un document en attente joint au courrier devient une pièce jointe.
     public function test_un_document_scanne_joint_devient_une_piece_jointe_a_lenregistrement(): void
     {
         Storage::fake('s3');
@@ -1763,9 +1537,7 @@ class RegistrationFormTest extends TestCase
         Queue::assertPushedOn('replication', ReplicateFichierJob::class, fn (ReplicateFichierJob $job) => $job->chemin === $pieceJointe->fichier_path);
     }
 
-    // L'ordre de sélection ne suit pas toujours l'intention de l'agent : un
-    // document joint peut devenir le document principal, et un document
-    // retiré redevient simplement « en attente ».
+    // Vérifie qu'un document joint peut devenir le principal, et qu'un document retiré redevient en attente.
     public function test_un_document_joint_peut_devenir_principal_ou_etre_retire(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1783,8 +1555,7 @@ class RegistrationFormTest extends TestCase
             ->assertSet('brouillonsSupplementairesIds', [$facture->id, $annexe->id])
             ->call('retirerBrouillon', $annexe->id)
             ->assertSet('brouillonsSupplementairesIds', [$facture->id])
-            // « Annuler » sur le document principal : le premier document
-            // joint prend sa place.
+            // Vérifie que le premier document joint prend la place du principal annulé.
             ->call('annulerDocument')
             ->assertSet('brouillonId', $facture->id)
             ->assertSet('brouillonsSupplementairesIds', []);
@@ -1793,9 +1564,7 @@ class RegistrationFormTest extends TestCase
         $this->assertSame(0, CourrierBrouillon::whereNotNull('finalise_le')->count());
     }
 
-    // Règle n°6 — jamais fait confiance à un ID de brouillon venu du client :
-    // le document scanné manuellement par un autre agent ne peut être joint
-    // ni par l'action, ni en forgeant la liste des documents joints.
+    // Vérifie qu'un brouillon d'un autre agent ne peut pas être joint, même avec une liste forgée.
     public function test_un_agent_ne_peut_pas_joindre_le_document_scanne_dun_autre_agent(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1832,8 +1601,7 @@ class RegistrationFormTest extends TestCase
         $this->assertDatabaseCount('courrier_brouillons', 0);
     }
 
-    // 2026-10-29 (« where can i see the mes courrier it should be a button at
-    // the bottom of the register courrier form ») — même droit que la page.
+    // Vérifie le bouton vers « Mes courriers », avec le même droit que la page.
     public function test_le_formulaire_mene_a_mes_courriers_pour_qui_peut_les_voir(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');

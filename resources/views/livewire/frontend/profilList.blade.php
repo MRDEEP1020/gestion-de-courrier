@@ -1,7 +1,4 @@
-{{-- Page "Profils" (2026-09-23, "make profile page as userlist") : même
-     présentation que userList.blade.php — en-tête, carte de recherche,
-     tableau avec menu d'actions, modale "Gestion des permissions" par
-     module. --}}
+{{-- Affiche la page des profils, présentée comme celle des utilisateurs. --}}
 <div>
     <flux:breadcrumbs>
         <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
@@ -31,15 +28,10 @@
         <flux:input wire:model.live.debounce.400ms="recherche" icon="magnifying-glass" :placeholder="__('Rechercher un profil…')" />
     </div>
 
-    {{-- Format de tableau commun (2026-10-29, « same format on all the tables
-         of the project ») — celui de « Tous les courriers » (voir le
-         commentaire de courrierList.blade.php) : en-têtes en petites capitales
-         soulignés navy, lignes sur UNE seule ligne (pastille
-         du profil réduite, badges de répartition côte à côte), 16 px en haut
-         et en bas de chaque cellule, bouton d'actions centré. --}}
+    {{-- Met le tableau au même format que « Tous les courriers ». --}}
     <div class="@container mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <table class="w-full text-sm">
-            <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+            <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                 <tr>
                     <th class="py-3 pr-3 @min-[60rem]:pr-5 pl-4">{{ __('Profil') }}</th>
                     <th class="w-px whitespace-nowrap py-3 pr-3 @min-[60rem]:pr-5">{{ __('Utilisateurs') }}</th>
@@ -93,11 +85,11 @@
         </table>
     </div>
 
-    {{-- ===================== Modale "Nouveau profil" ===================== --}}
+    {{-- ===== Fenêtre « Nouveau profil » ===== --}}
     <flux:modal name="profil-form" class="w-full max-w-sm">
         <form wire:submit="creerProfil" class="space-y-4">
             <flux:heading size="lg">{{ __('Nouveau profil') }}</flux:heading>
-            <flux:input wire:model="nouveauProfilNom" :label="__('Nom du profil')" placeholder="{{ __('ex. Archiviste') }}" required />
+            <flux:input wire:model="nouveauProfilNom" :label="__('Nom du profil')" placeholder="{{ __('ex. Archiviste') }}" required label:class="champ-obligatoire" />
             <flux:text class="text-xs text-zinc-500">{{ __('Un nouveau profil n\'a aucune permission : la fenêtre des permissions s\'ouvre juste après sa création.') }}</flux:text>
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost">{{ __('Annuler') }}</flux:button></flux:modal.close>
@@ -106,7 +98,7 @@
         </form>
     </flux:modal>
 
-    {{-- ===================== Modale "Gestion des permissions" ===================== --}}
+    {{-- ===== Fenêtre « Gestion des permissions » ===== --}}
     <flux:modal name="profil-permissions" class="w-full max-w-5xl">
         @if ($this->profilEnEdition)
             @php($profil = $this->profilEnEdition)
@@ -118,7 +110,7 @@
                     </div>
                     <div>
                         <flux:heading level="2">{{ __('Gestion des permissions') }}</flux:heading>
-                        <flux:subheading>{{ __('Permissions du profil :nom — héritées par tous ses utilisateurs.', ['nom' => $profil->nom]) }}</flux:subheading>
+                        <flux:subheading>{{ __('Permissions du profil :nom - héritées par tous ses utilisateurs.', ['nom' => $profil->nom]) }}</flux:subheading>
                     </div>
                 </div>
 
@@ -167,7 +159,7 @@
 
                     {{-- Récapitulatif --}}
                     <div class="space-y-4">
-                        <div class="flex items-center gap-3 rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                        <div class="flex items-center gap-3 rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                             <div class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-accent-pale text-brand-accent">
                                 <flux:icon.identification class="size-4" />
                             </div>
@@ -177,7 +169,7 @@
                             </div>
                         </div>
 
-                        <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                        <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                             <flux:heading level="4" class="mb-2">{{ __('Résumé des permissions') }}</flux:heading>
                             <dl class="space-y-1.5 text-sm">
                                 <div class="flex justify-between"><dt class="text-zinc-500">{{ __('Modules actifs') }}</dt><dd class="font-medium">{{ $this->resumePermissions['modulesActifs'] }}/{{ $this->resumePermissions['modulesTotal'] }}</dd></div>

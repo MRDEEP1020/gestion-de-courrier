@@ -4,10 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 3 — un courrier est rangé dans au plus un dossier de classement
-// ("le numérique guide le physique", specifications-modules-GEC.md).
-// nullOnDelete (jamais cascade) : si un dossier disparaît, le courrier
-// redevient simplement non classé, il n'est jamais entraîné avec lui.
+// Range un courrier dans au plus un dossier, qui redevient non classé si le dossier disparaît.
 return new class extends Migration
 {
     public function up(): void

@@ -23,15 +23,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
-// Page "Utilisateurs & Accès" reconstruite le 2026-09-21 depuis la maquette
-// fournie par l'utilisateur — remplace l'ancienne page "deux boîtes"
-// (assignation de privilèges + vue d'ensemble uniquement) par une vraie
-// table d'utilisateurs + 3 modales (ajouter / modifier / gérer les
-// permissions). Voir le journal de développement pour la liste complète des
-// décisions prises avec l'utilisateur avant cette reconstruction — en
-// particulier : le catalogue de privilèges devient FIXE (plus de page
-// /admin/privileges), et /admin/profils (assignation par PROFIL) reste une
-// page séparée, INCHANGÉE.
+// Page « Utilisateurs & Accès » : tableau des utilisateurs avec des fenêtres pour ajouter, modifier et gérer les permissions.
 #[Title('Utilisateurs & Accès')]
 class UserList extends Component
 {
@@ -40,12 +32,10 @@ class UserList extends Component
     // ===== Table =====
     public string $recherche = '';
 
-    // 2026-09-23, demande explicite de l'utilisateur : filtre désormais sur
-    // le Département de l'organigramme plutôt que le service brut — voir
-    // departementsFiltrables()/utilisateurs() ci-dessous.
+    // Filtre par département de l'organigramme.
     public ?int $departementFiltreId = null;
 
-    // #[Url] (2026-09-23) : lien "Voir les utilisateurs" de la page Profils.
+    // Permet d'ouvrir la page depuis le lien « Voir les utilisateurs » des profils.
     #[Url]
     public ?int $profilFiltreId = null;
 
@@ -57,14 +47,7 @@ class UserList extends Component
 
     public string $sensTri = 'asc';
 
-    // ===== Modale "Ajouter un utilisateur" =====
-    // Nom/Prénom séparés (2026-09-21, "i want the exact informations as
-    // found that images ... i want a replica of it" — la maquette montre
-    // deux champs distincts) — MAIS combinés dans la seule colonne
-    // `users.name` existante à l'enregistrement : décision explicite de
-    // l'utilisateur ("Cosmetic only — two boxes, one column"), pas de
-    // colonne `prenom` séparée (`name` est lu dans des dizaines de fichiers
-    // du projet, une vraie scission serait un chantier séparé).
+    // ===== Fenêtre « Ajouter un utilisateur » =====
     public string $ajoutNom = '';
 
     public string $ajoutPrenom = '';
@@ -75,17 +58,10 @@ class UserList extends Component
 
     public string $ajoutPoste = '';
 
-    // 2026-09-23, demande explicite de l'utilisateur ("we assign them in a
-    // department first before service") — remplace le sélecteur plat
-    // unique ajoutServiceId par la même cascade Site → Département →
-    // Service/Unité que RegistrationForm/ShowCourrier (Module "Organisation"
-    // v2). Le service RÉEL (users.service_id, colonne INCHANGÉE, toujours
-    // utilisée par le reste de l'application) est résolu via le pont —
-    // voir resoudreServiceDepuisCascade() ci-dessous.
+    // Choisit le service par une cascade site, département, service, dont on déduit le service réel de l'utilisateur.
     public ?int $ajoutSiteSelectionneId = null;
 
-    // 2026-10-09 — niveau Direction ajouté (OrganizationUnit::TYPE_DIRECTION),
-    // OPTIONNEL comme Site l'était déjà pour Département.
+    // Niveau Direction facultatif, comme le site.
     public ?int $ajoutDirectionSelectionneeId = null;
 
     public ?int $ajoutDepartementSelectionneId = null;
@@ -100,17 +76,10 @@ class UserList extends Component
 
     public $ajoutPhoto = null;
 
-    // ===== Modale "Modifier l'utilisateur" (également ciblée par la
-    // modale "Gestion des permissions" et l'onglet "Destinataires de
-    // transfert" — un seul utilisateur "en cours d'édition" à la fois,
-    // contrairement à l'ancienne page qui distinguait un utilisateur
-    // "sélectionné" (deux boîtes) d'un utilisateur "aperçu" (modale) sans
-    // raison fonctionnelle réelle de les séparer). =====
+    // ===== Fenêtre « Modifier l'utilisateur » =====
     public ?int $utilisateurEditionId = null;
 
-    // Même principe que ajoutNom/ajoutPrenom ci-dessus — scindés à
-    // l'affichage (voir ouvrirEdition(), split naïf sur le premier espace
-    // de `name`), recombinés à l'enregistrement.
+    // Nom et prénom sont séparés à l'affichage puis recombinés à l'enregistrement.
     public string $editionNom = '';
 
     public string $editionPrenom = '';
@@ -121,22 +90,17 @@ class UserList extends Component
 
     public string $editionPoste = '';
 
-    // Même cascade que ajoutSiteSelectionneId ci-dessus, dupliquée pour la
-    // modale "Modifier" (même convention que le reste de ce composant —
-    // ajout/édition ont toujours leurs propres propriétés séparées).
+    // Même cascade que pour l'ajout, avec ses propres propriétés.
     public ?int $editionSiteSelectionneId = null;
 
-    // 2026-10-09 — niveau Direction ajouté (OrganizationUnit::TYPE_DIRECTION),
-    // OPTIONNEL comme Site l'était déjà pour Département.
+    // Niveau Direction facultatif, comme le site.
     public ?int $editionDirectionSelectionneeId = null;
 
     public ?int $editionDepartementSelectionneId = null;
 
     public ?int $editionUniteSelectionneeId = null;
 
-    // Cascade telle que préremplie à l'ouverture (2026-09-24) — permet à
-    // enregistrerEdition() de savoir si l'administrateur l'a réellement
-    // touchée (voir son commentaire).
+    // Garde la cascade telle qu'elle était à l'ouverture, pour savoir si l'administrateur l'a modifiée.
     public array $editionCascadeInitiale = [];
 
     public ?int $editionProfilId = null;
@@ -147,16 +111,12 @@ class UserList extends Component
 
     public $editionPhoto = null;
 
-    // ===== Modale "Gestion des permissions" — toujours pour
-    // $utilisateurEditionId, jamais un second utilisateur "sélectionné"
-    // distinct. =====
+    // ===== Fenêtre « Gestion des permissions » =====
     public string $modulePermissionSelectionne = 'courriers';
 
     public string $recherchePermission = '';
 
-    // ===== Onglet "Destinataires de transfert" (voir DECISIONS.md) — même
-    // principe "deux boîtes" que l'ancienne page, reciblé sur
-    // $utilisateurEditionId. =====
+    // ===== Onglet « Destinataires de transfert » =====
     public string $rechercheDestinatairesDisponibles = '';
 
     public string $rechercheDestinatairesAssignes = '';
@@ -165,10 +125,7 @@ class UserList extends Component
 
     public array $selectionDestinatairesAssignes = [];
 
-    // Même principe, pour les SERVICES (2026-10-07, voir DECISIONS.md
-    // "Destinataires de transfert — services") — un pli confidentiel est
-    // parfois adressé à tout un service ("Direction Générale", "RH"),
-    // pas seulement à une personne nommée.
+    // Même principe pour les services, car un pli confidentiel peut être adressé à tout un service.
     public string $rechercheServicesDisponibles = '';
 
     public string $rechercheServicesAssignes = '';
@@ -177,12 +134,7 @@ class UserList extends Component
 
     public array $selectionServicesAssignes = [];
 
-    // ===== Onglet "Périmètre d'accès" (Module "Organisation" v2, spec §19)
-    // — même patron "deux boîtes" que "Destinataires de transfert" ci-dessus,
-    // mais sur les entités OrganizationUnit plutôt que sur des utilisateurs :
-    // opt-in (un utilisateur sans périmètre n'est pas restreint, voir
-    // Courrier::estDansLePerimetreDe()), donc cette liste "assignés" est
-    // généralement vide pour la plupart des utilisateurs.
+    // ===== Onglet « Périmètre d'accès » =====
     public string $recherchePerimetreDisponibles = '';
 
     public string $recherchePerimetreAssignes = '';
@@ -191,27 +143,18 @@ class UserList extends Component
 
     public array $selectionPerimetreAssignes = [];
 
-    // 2026-09-23 (menus pilotés par privilège, voir DECISIONS.md) — deux
-    // niveaux sur cette page :
-    //   - 'gererUtilisateurs' (utilisateurs.gerer) : accès à la page,
-    //     coordonnées, activation, mot de passe, destinataires de transfert ;
-    //   - 'gerer' (privileges.gerer) EN PLUS : créer un compte, changer
-    //     profil/niveau de confidentialité, périmètre et permissions.
+    // Deux niveaux de droit : gérer les utilisateurs (accès à la page) et gérer les privilèges (créer un compte, changer profil, périmètre et permissions).
     public function mount(): void
     {
         $this->authorize('gererUtilisateurs', Privilege::class);
 
-        // 2026-09-24 — "Gérer cet utilisateur" (page Organisation) ouvre
-        // directement la modale de CE compte (?modifier={id}) au lieu de la
-        // seule liste ; ouvrirEdition() revérifie les droits sur le compte.
+        // Ouvre directement la fenêtre du compte demandé dans le lien, après avoir revérifié les droits.
         if ($id = request()->integer('modifier')) {
             $this->ouvrirEdition($id);
         }
     }
 
-    // Sans privileges.gerer, un compte qui le détient (ou un Administrateur)
-    // reste intouchable : sinon changer son email puis réinitialiser son mot
-    // de passe suffirait à en prendre le contrôle.
+    // Protège un compte qui détient le privilège de gérer les privilèges, pour qu'on ne puisse pas le prendre en changeant son email.
     public function peutGererCompte(User $cible): bool
     {
         if (Auth::user()->can('gerer', Privilege::class)) {
@@ -219,6 +162,20 @@ class UserList extends Component
         }
 
         return $cible->profil?->nom !== 'Administrateur' && ! $cible->hasPrivilege('privileges.gerer');
+    }
+
+    // Limite le changement d'email aux comptes dont les droits ne dépassent pas les siens, pour empêcher une prise de contrôle par « Mot de passe oublié ».
+    public function peutChangerEmail(User $cible): bool
+    {
+        $acteur = Auth::user();
+
+        if ($acteur->can('gerer', Privilege::class)) {
+            return true;
+        }
+
+        return $this->peutGererCompte($cible)
+            && $cible->privilegesCles()->diff($acteur->privilegesCles())->isEmpty()
+            && $cible->niveauConfidentialiteEffectif() <= $acteur->niveauConfidentialiteEffectif();
     }
 
     private function autoriserCompte(User $cible): void
@@ -238,11 +195,7 @@ class UserList extends Component
         $this->resetPage();
     }
 
-    // Cascade Site → Direction → Département → Service/Unité (ajout ET
-    // édition, niveau Direction ajouté le 2026-10-09) — un changement de
-    // niveau vide les niveaux dépendants ET recalcule le service_id réel
-    // résolu, même patron que ShowCourrier/RegistrationForm (Module
-    // "Organisation" v2).
+    // Quand un niveau de la cascade change, vide les niveaux dépendants et recalcule le service réel.
     public function updated($nom): void
     {
         if ($nom === 'ajoutSiteSelectionneId') {
@@ -291,27 +244,21 @@ class UserList extends Component
         }
     }
 
-    // Règle n°3 — pagination systématique, jamais ::all() sur une table qui
-    // va grossir (potentiellement toute l'entreprise, voir PRD.md §5).
+    // Pagine toujours la liste, car elle peut contenir toute l'entreprise.
     #[Computed]
     public function utilisateurs()
     {
-        // Colonnes triables whitelistées (Règle n°6 — jamais un orderBy()
-        // sur une colonne arbitraire).
+        // N'autorise le tri que sur une liste de colonnes connues.
         $colonnesTriables = ['name', 'email', 'derniere_connexion_le'];
         $colonne = in_array($this->colonneTri, $colonnesTriables, true) ? $this->colonneTri : 'name';
 
         return User::query()
-            ->with(['profil', 'organizationUnits'])
+            // Charge les privilèges du profil et les privilèges directs pour vérifier chaque ligne.
+            ->with(['profil.privileges', 'privilegesDirectes', 'organizationUnits'])
             ->when($this->recherche !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$this->recherche}%")
                 ->orWhere('email', 'like', "%{$this->recherche}%")))
-            // Filtre par Département de l'organigramme (2026-09-23) — un
-            // utilisateur correspond via le pont service_id (tout le
-            // sous-arbre, même helper que le gate périmètre), un
-            // rattachement de travail direct (organization_unit_user), OU
-            // le fait d'être RESPONSABLE désigné d'un nœud du sous-arbre —
-            // les trois mécanismes comptent, voir departementLabelDe().
+            // Filtre par département selon le service, le rattachement de travail ou le fait d'en être responsable.
             ->when($this->departementFiltreId, function ($q) {
                 $departement = OrganizationUnit::find($this->departementFiltreId);
 
@@ -336,11 +283,7 @@ class UserList extends Component
             ->paginate(10);
     }
 
-    // 2026-09-23 — mêmes 3 niveaux que ShowCourrier::sitesDisponibles()/
-    // departementsDisponibles()/unitesDisponibles() (dupliqués à
-    // l'identique, même convention que partout ailleurs dans ce projet —
-    // pas de composant Livewire partagé, Règle n°2), un jeu par modale
-    // (ajout/édition) puisque leurs propriétés de sélection sont séparées.
+    // Propose les mêmes niveaux de cascade que sur la fiche d'un courrier, avec un jeu par fenêtre.
     #[Computed]
     public function sitesDisponibles()
     {
@@ -351,7 +294,7 @@ class UserList extends Component
             ->get();
     }
 
-    // 2026-10-09 — niveau Direction, OPTIONNEL comme le reste de la cascade.
+    // Niveau Direction facultatif, comme le reste de la cascade.
     #[Computed]
     public function ajoutDirectionsDisponibles()
     {
@@ -361,8 +304,7 @@ class UserList extends Component
     #[Computed]
     public function ajoutDepartementsDisponibles()
     {
-        // 2026-10-26 — services rattachés directement inclus (voir
-        // OrganizationUnit::niveauDepartementSous()).
+        // Inclut les services rattachés directement.
         return OrganizationUnit::niveauDepartementSous($this->ajoutDirectionSelectionneeId ?? $this->ajoutSiteSelectionneId);
     }
 
@@ -372,7 +314,7 @@ class UserList extends Component
         return OrganizationUnit::unitesSous($this->ajoutDepartementSelectionneId);
     }
 
-    // 2026-10-09 — niveau Direction, OPTIONNEL comme le reste de la cascade.
+    // Niveau Direction facultatif, comme le reste de la cascade.
     #[Computed]
     public function editionDirectionsDisponibles()
     {
@@ -382,8 +324,7 @@ class UserList extends Component
     #[Computed]
     public function editionDepartementsDisponibles()
     {
-        // 2026-10-26 — services rattachés directement inclus (voir
-        // OrganizationUnit::niveauDepartementSous()).
+        // Inclut les services rattachés directement.
         return OrganizationUnit::niveauDepartementSous($this->editionDirectionSelectionneeId ?? $this->editionSiteSelectionneId);
     }
 
@@ -393,8 +334,7 @@ class UserList extends Component
         return OrganizationUnit::unitesSous($this->editionDepartementSelectionneId);
     }
 
-    // Filtre de la table — un Département par ligne (pas de profondeur
-    // Site/Sous-service, un filtre "par département" suffit ici).
+    // Liste les départements pour le filtre du tableau.
     #[Computed]
     public function departementsFiltrables()
     {
@@ -405,10 +345,7 @@ class UserList extends Component
             ->get(['id', 'name']);
     }
 
-    // Une seule requête pour toute la page (Règle n°3), réutilisée par
-    // departementLabelParServiceId() ET departementLabelDe() ci-dessous.
-    // responsible_user_id inclus pour reconnaître un utilisateur RESPONSABLE
-    // d'une entité (voir departementLabelDe()), pas seulement rattaché.
+    // Charge les entités une seule fois pour toute la page, avec leur responsable.
     #[Computed]
     public function tousLesNoeudsOrganisation(): Collection
     {
@@ -421,19 +358,7 @@ class UserList extends Component
         return OrganizationUnit::departementLabelParServiceId($this->tousLesNoeudsOrganisation);
     }
 
-    // 2026-09-23, demande explicite de l'utilisateur ("i added one
-    // collaborateur under a department but it doesn't show it on user
-    // list", puis "what about those responsable too") — TROIS mécanismes
-    // distincts déterminent le département d'un utilisateur, jamais
-    // synchronisés entre eux jusqu'ici : (1) être le RESPONSABLE désigné
-    // d'une entité (responsible_user_id, "Définir comme responsable" sur la
-    // page Organisation) — le signal le plus explicite, vérifié en premier ;
-    // (2) le rattachement de TRAVAIL réel (organization_unit_user, onglet
-    // "Utilisateurs" de la page Organisation) ; (3) le pont service_id
-    // (ajouté/modifié depuis CETTE page), en dernier recours.
-    // `$utilisateur->organizationUnits` doit être eager-chargée par
-    // l'appelant (voir utilisateurs()/utilisateurEnEdition() ci-dessous)
-    // pour éviter un N+1 sur chaque ligne de la table.
+    // Détermine le département d'un utilisateur : d'abord s'il est responsable d'une entité, puis son rattachement de travail, puis son service.
     public function departementLabelDe(User $utilisateur): ?string
     {
         $tousLesNoeuds = $this->tousLesNoeudsOrganisation;
@@ -463,39 +388,19 @@ class UserList extends Component
         return $this->departementLabelParServiceId[$utilisateur->service_id] ?? null;
     }
 
-    // Nœud RÉELLEMENT retenu : le niveau le plus fin choisi — Service/Unité,
-    // sinon Département (ou Service rattaché directement), sinon la Direction
-    // (2026-10-23 : un collaborateur direct du chef de Direction), sinon le
-    // Site, c.-à-d. la Direction Générale (2026-10-26, retour utilisateur :
-    // « chaque user doit être dans une direction, département, service » —
-    // le DG et ses collaborateurs directs y sont rattachés ; « Site sans
-    // département » ne désigne plus un agent d'accueil, qui a désormais lui
-    // aussi son entité).
+    // Retient le niveau le plus fin choisi dans la cascade, jusqu'à la Direction générale.
     private static function noeudRetenu(?int $siteId, ?int $directionId, ?int $departementId, ?int $uniteId): ?int
     {
         return $uniteId ?: $departementId ?: $directionId ?: $siteId;
     }
 
-    // Service RÉEL du nœud retenu, pour users.service_id — même patron que ShowCourrier.
+    // Trouve le service réel de l'entité retenue.
     private function resoudreServiceDepuisCascade(?int $noeudId): ?int
     {
         return $noeudId ? OrganizationUnit::find($noeudId)?->service_id : null;
     }
 
-    // 2026-10-09 — retour utilisateur direct ("WHY IF I CHOSE DEPARTMENT AND
-    // SITE AND ORGANISATION WHEN CREATING OR MODIFYING ET USER IT DOESN'T
-    // AUTOMATICALLY ADD THEM ON THE ORGANISATIONS HIERACHARY") : la cascade
-    // Site/Direction/Département/Service ne résolvait jusqu'ici QUE
-    // users.service_id (le pont historique) — jamais le vrai rattachement de
-    // travail organization_unit_user (celui que lit l'onglet "Utilisateurs"
-    // de la page Organisation, voir departementLabelDe() ci-dessus pour le
-    // même constat déjà fait une fois côté AFFICHAGE le 2026-09-23). Même
-    // nœud retenu que resoudreServiceDepuisCascade() ci-dessus (Unité/Service
-    // si choisi, sinon Département) — devient désormais AUSSI le
-    // rattachement PRINCIPAL (is_primary) de l'utilisateur, remplaçant
-    // l'ancien s'il pointait vers un nœud différent. $noeudId === null
-    // (cascade explicitement vidée) détache le rattachement principal
-    // existant plutôt que d'en laisser un périmé.
+    // Fait de l'entité choisie le rattachement principal de l'utilisateur, ou détache l'ancien si la cascade est vidée.
     private function synchroniserRattachementPrincipal(User $user, ?int $noeudId): void
     {
         $ancienPrincipal = $user->organizationUnits()->wherePivot('is_primary', true)->first();
@@ -515,15 +420,7 @@ class UserList extends Component
         }
     }
 
-    // Préremplit la cascade d'édition avec la MÊME position que la colonne
-    // "Département" de la table (2026-09-24, demande explicite de
-    // l'utilisateur : "make the all modify modal to show the correct
-    // informations") — même ordre que departementLabelDe() : entité dont il
-    // est responsable, puis rattachement de travail (principal d'abord),
-    // puis pont service_id. Auparavant seul le pont service_id était lu :
-    // un responsable ou un utilisateur rattaché depuis la page Organisation
-    // voyait une cascade vide alors que la table affichait son département.
-    // Aucune position trouvée = cascade vide — jamais de donnée fabriquée.
+    // Préremplit la cascade avec la même position que la colonne « Département » du tableau.
     private function preselectionnerCascadeEdition(User $user): void
     {
         $this->reset('editionSiteSelectionneId', 'editionDirectionSelectionneeId', 'editionDepartementSelectionneId', 'editionUniteSelectionneeId');
@@ -542,7 +439,7 @@ class UserList extends Component
         return [$this->editionSiteSelectionneId, $this->editionDirectionSelectionneeId, $this->editionDepartementSelectionneId, $this->editionUniteSelectionneeId];
     }
 
-    // Remonte $courant PUIS ses ancêtres (voir OrganizationUnit::selectionCascade()).
+    // Remonte l'entité courante puis ses ancêtres.
     private function remplirCascadeEditionDepuis(?OrganizationUnit $courant): void
     {
         $selection = OrganizationUnit::selectionCascade($courant);
@@ -584,7 +481,7 @@ class UserList extends Component
             'ajoutPoste' => ['nullable', 'string', 'max:255'],
             'ajoutProfilId' => ['required', 'exists:profils,id'],
             'ajoutNiveauConfidentialite' => ['required', 'integer', 'between:1,'.User::niveauConfidentialiteMax()],
-            'ajoutPhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'ajoutPhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'extensions:jpg,jpeg,png', 'max:2048'],
         ], [], [
             'ajoutNom' => __('nom'),
             'ajoutPrenom' => __('prénom'),
@@ -592,10 +489,7 @@ class UserList extends Component
             'ajoutProfilId' => __('profil'),
         ]);
 
-        // 2026-10-26 (« chaque user doit être dans une direction,
-        // département, service ») — remplace la règle du 2026-09-22 (une
-        // réceptionniste sans département) : l'entité est obligatoire,
-        // revérifiée ici côté serveur (Règle n°6).
+        // Exige une entité, revérifiée côté serveur.
         $noeudId = self::noeudRetenu($this->ajoutSiteSelectionneId, $this->ajoutDirectionSelectionneeId, $this->ajoutDepartementSelectionneId, $this->ajoutUniteSelectionneeId);
 
         if ($noeudId === null) {
@@ -613,12 +507,7 @@ class UserList extends Component
             'profil_id' => $data['ajoutProfilId'],
             'niveau_confidentialite' => $data['ajoutNiveauConfidentialite'],
             'actif' => $this->ajoutActif,
-            // Mot de passe aléatoire, jamais connu/communiqué directement —
-            // l'utilisateur définit le sien via le lien de réinitialisation
-            // ci-dessous (flux RÉEL déjà existant, voir
-            // FortifyServiceProvider::resetUserPasswordsUsing), plutôt que
-            // de prétendre "envoyer ses identifiants" (aucune messagerie de
-            // ce type n'existe dans ce projet, voir Module 7).
+            // Génère un mot de passe aléatoire, que l'utilisateur remplace via le lien de réinitialisation.
             'password' => Hash::make(Str::random(40)),
         ]);
 
@@ -632,7 +521,7 @@ class UserList extends Component
 
         unset($this->utilisateurs);
         Flux::modal('user-ajout')->close();
-        Flux::toast(variant: 'success', text: __('Utilisateur créé — un email pour définir son mot de passe lui a été envoyé.'));
+        Flux::toast(variant: 'success', text: __('Utilisateur créé - un email pour définir son mot de passe lui a été envoyé.'));
     }
 
     // ===== Modifier un utilisateur =====
@@ -641,10 +530,7 @@ class UserList extends Component
         $user = User::findOrFail($id);
         $this->autoriserCompte($user);
 
-        // Split naïf sur le premier espace — aucune colonne `prenom`
-        // séparée n'existe (décision explicite, voir ajoutNom/ajoutPrenom
-        // plus haut) : reconstitué à l'identique par enregistrerEdition()
-        // ci-dessous si ni le nom ni le prénom ne sont retouchés.
+        // Sépare le nom au premier espace, car il n'existe pas de colonne prénom.
         $morceaux = explode(' ', $user->name, 2);
 
         $this->utilisateurEditionId = $user->id;
@@ -670,12 +556,16 @@ class UserList extends Component
         $user = User::findOrFail($this->utilisateurEditionId);
         $this->autoriserCompte($user);
 
-        // Profil et niveau de confidentialité = droits d'accès : sans
-        // privileges.gerer, les valeurs postées sont ignorées (champs
-        // désactivés dans la vue, jamais fait confiance au client — Règle n°6).
+        // Ignore le profil et le niveau de confidentialité envoyés sans le privilège de gérer les privilèges.
         if (! Auth::user()->can('gerer', Privilege::class)) {
             $this->editionProfilId = $user->profil_id;
             $this->editionNiveauConfidentialite = $user->niveau_confidentialite;
+        }
+
+        if (mb_strtolower(trim($this->editionEmail)) !== mb_strtolower($user->email) && ! $this->peutChangerEmail($user)) {
+            $this->addError('editionEmail', __('Ce compte a plus de droits que le vôtre : seul un gestionnaire des privilèges peut changer son adresse email.'));
+
+            return;
         }
 
         $data = $this->validate([
@@ -686,7 +576,7 @@ class UserList extends Component
             'editionPoste' => ['nullable', 'string', 'max:255'],
             'editionProfilId' => ['required', 'exists:profils,id'],
             'editionNiveauConfidentialite' => ['required', 'integer', 'between:1,'.User::niveauConfidentialiteMax()],
-            'editionPhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'editionPhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'extensions:jpg,jpeg,png', 'max:2048'],
         ], [], [
             'editionNom' => __('nom'),
             'editionPrenom' => __('prénom'),
@@ -694,9 +584,7 @@ class UserList extends Component
             'editionProfilId' => __('profil'),
         ]);
 
-        // 2026-10-26 — entité obligatoire, comme à la création (voir
-        // ajouter()) : un compte encore sans entité doit en recevoir une à sa
-        // prochaine modification.
+        // Exige une entité, comme à la création.
         $noeudId = self::noeudRetenu($this->editionSiteSelectionneId, $this->editionDirectionSelectionneeId, $this->editionDepartementSelectionneId, $this->editionUniteSelectionneeId);
 
         if ($noeudId === null) {
@@ -705,9 +593,7 @@ class UserList extends Component
             return;
         }
 
-        // 2026-09-24 — cascade NON touchée qui ne résout aucun service réel
-        // (entité affichée non reliée à un service) : le service actuel est
-        // conservé. Auparavant, corriger un simple téléphone effaçait ce service.
+        // Garde le service actuel quand la cascade n'a pas été touchée.
         $serviceResolu = $this->resoudreServiceDepuisCascade($noeudId);
         $cascadeModifiee = $this->cascadeEdition() !== $this->editionCascadeInitiale;
 
@@ -715,18 +601,12 @@ class UserList extends Component
             $serviceResolu = $user->service_id;
         }
 
-        // Même garde que service_id ci-dessus : une cascade jamais touchée
-        // (ex. correction d'un simple téléphone) ne doit RIEN changer au
-        // rattachement organisationnel existant, quelle que soit sa source
-        // (responsable désigné, rattachement réel déjà posé ailleurs...).
+        // Ne change pas le rattachement existant quand la cascade n'a pas été touchée.
         if ($cascadeModifiee) {
             $this->synchroniserRattachementPrincipal($user, $noeudId);
         }
 
-        // 2026-10-09 (audit "list me all") — capturé AVANT update() pour
-        // savoir si profil/niveau/service/statut ont réellement changé :
-        // une simple correction de téléphone ne doit jamais notifier "votre
-        // compte a été modifié" pour rien.
+        // Note ce qui a changé avant la mise à jour, pour ne notifier que les vraies modifications.
         $actifAvant = $user->actif;
         $profilAvant = $user->profil_id;
         $niveauAvant = $user->niveau_confidentialite;
@@ -757,8 +637,7 @@ class UserList extends Component
         Flux::toast(variant: 'success', text: __('Utilisateur modifié.'));
     }
 
-    // Bascule directe depuis le menu d'actions de la table — pas besoin
-    // d'ouvrir la modale pour ce cas simple.
+    // Active ou désactive un compte directement depuis le menu du tableau.
     public function basculerActif(int $id): void
     {
         $user = User::findOrFail($id);
@@ -766,13 +645,11 @@ class UserList extends Component
 
         $user->update(['actif' => ! $user->actif]);
 
-        // 2026-10-09 (audit "list me all") — un compte désactivé ne
-        // l'apprenait jusqu'ici jamais (ne comprendrait pas pourquoi il ne
-        // peut plus se connecter).
+        // Prévient l'utilisateur dont le compte est désactivé.
         $user->notify(new CompteUtilisateurNotification($user->actif ? 'active' : 'desactive', envoyePar: Auth::user()));
 
         unset($this->utilisateurs);
-        Flux::toast(text: $user->actif ? __('Compte activé.') : __('Compte désactivé.'));
+        Flux::toast(variant: 'success', text: $user->actif ? __('Compte activé.') : __('Compte désactivé.'));
     }
 
     public function reinitialiserMotDePasse(int $id): void
@@ -782,10 +659,10 @@ class UserList extends Component
 
         Password::sendResetLink(['email' => $user->email]);
 
-        Flux::toast(text: __('Email de réinitialisation envoyé.'));
+        Flux::toast(variant: 'success', text: __('Email de réinitialisation envoyé.'));
     }
 
-    // ===== Modale "Gestion des permissions" =====
+    // ===== Fenêtre « Gestion des permissions » =====
     public function ouvrirPermissions(int $id): void
     {
         $this->authorize('gerer', Privilege::class);
@@ -809,16 +686,14 @@ class UserList extends Component
             : null;
     }
 
-    // Catalogue complet (Règle n°3 — table courte, ~26 lignes, pas de
-    // pagination nécessaire ici, même principe que l'ancienne page).
+    // Charge tout le catalogue des privilèges, sans pagination car il est court.
     #[Computed]
     public function permissionsCatalogue()
     {
         return Privilege::orderBy('nom')->get();
     }
 
-    // Modules réels (voir Privilege::MODULES) avec leur compte RÉEL de
-    // privilèges — pas les 8 modules/compteurs fictifs de la maquette GPT.
+    // Liste les modules réels avec leur nombre de privilèges.
     #[Computed]
     public function modules()
     {
@@ -845,9 +720,7 @@ class UserList extends Component
             ->values();
     }
 
-    // Résumé de droite — comptes RÉELS calculés depuis l'effectif de
-    // l'utilisateur (profil ∪ individuel, même union que
-    // User::privilegesCles()), jamais les chiffres inventés de la maquette.
+    // Résume les privilèges réels de l'utilisateur, ceux de son profil et les siens.
     #[Computed]
     public function resumePermissions(): array
     {
@@ -869,8 +742,7 @@ class UserList extends Component
         ];
     }
 
-    // Une permission directe (pas héritée du profil, celles-là ne se
-    // décochent pas ici — voir /admin/profils) par clic sur sa case.
+    // Coche ou décoche une permission directe, celles du profil se changent depuis la page des profils.
     public function basculerPermission(int $privilegeId): void
     {
         $this->authorize('gerer', Privilege::class);
@@ -891,10 +763,7 @@ class UserList extends Component
         unset($this->utilisateurEnEdition);
     }
 
-    // "Tout sélectionner"/"Tout désélectionner" — scopés au module
-    // actuellement affiché (celui visible à l'écran), jamais tout le
-    // catalogue d'un coup, pour éviter qu'un clic touche des permissions
-    // qu'on ne voit pas.
+    // Coche ou décoche tout le module affiché, jamais tout le catalogue.
     public function toutSelectionnerModule(): void
     {
         $this->authorize('gerer', Privilege::class);
@@ -923,9 +792,7 @@ class UserList extends Component
         unset($this->utilisateurEnEdition);
     }
 
-    // ===== Onglet "Destinataires de transfert" (reprend exactement la
-    // logique de l'ancienne page, reciblée sur $utilisateurEditionId — voir
-    // DECISIONS.md "Destinataires de transfert"). =====
+    // ===== Onglet « Destinataires de transfert » =====
     #[Computed]
     public function destinatairesDisponibles()
     {
@@ -966,10 +833,7 @@ class UserList extends Component
         );
     }
 
-    // Destinataires de transfert : réglage de circuit, pas un droit d'accès
-    // — relève de utilisateurs.gerer (2026-09-23). utilisateurEditionId est
-    // une propriété publique, donc le compte ciblé est revérifié à chaque
-    // action (Règle n°6).
+    // Réserve ce réglage au privilège de gérer les utilisateurs et revérifie le compte ciblé à chaque action.
     private function autoriserCompteEnEdition(): void
     {
         $this->authorize('gererUtilisateurs', Privilege::class);
@@ -1035,9 +899,7 @@ class UserList extends Component
         unset($this->utilisateurEnEdition);
     }
 
-    // ===== Même onglet "Destinataires de transfert", section SERVICES
-    // (2026-10-07) — strictement le même patron "deux boîtes" que les
-    // méthodes ci-dessus, juste sur Service plutôt que User. =====
+    // ===== Destinataires de transfert : section services =====
     #[Computed]
     public function servicesDisponibles()
     {
@@ -1128,11 +990,7 @@ class UserList extends Component
         unset($this->utilisateurEnEdition);
     }
 
-    // ===== Onglet "Périmètre d'accès" (Module "Organisation" v2, spec §19)
-    // — même logique two-box que "Destinataires de transfert" ci-dessus, sur
-    // organization_unit_perimetre_user au lieu de destinataires_transfert.
-    // Chemin complet affiché (ex. "Nsia Abidjan / Sinistres / Sinistre
-    // Santé") pour que le choix reste compréhensible même hors de l'arbre.
+    // ===== Onglet « Périmètre d'accès » =====
     #[Computed]
     public function toutesLesUnitesOrganisationActives()
     {

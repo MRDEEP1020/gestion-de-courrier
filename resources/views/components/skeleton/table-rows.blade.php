@@ -1,11 +1,7 @@
-{{-- Squelette de lignes de tableau — même nombre de colonnes que le
-     tableau réel (passer :cols pour matcher), largeurs de barres variées
-     pour éviter un effet "grille" trop régulier. Toujours utilisé à
-     l'intérieur d'un <tbody> existant, jamais autonome. --}}
+{{-- Affiche le squelette de lignes de tableau, avec un nombre de colonnes réglable. --}}
 @props(['cols' => 5, 'rows' => 5])
 @php
-    // Largeurs en pourcentage, cycliques par colonne — purement visuel,
-    // jamais une donnée réelle.
+    // Répète des largeurs en pourcentage par colonne, pour l'aspect seulement.
     $largeurs = [85, 65, 75, 55, 90, 60, 70, 50, 80];
 @endphp
 @for ($r = 0; $r < $rows; $r++)

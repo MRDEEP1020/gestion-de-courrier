@@ -4,74 +4,25 @@ use Laravel\Fortify\Features;
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fortify Guard
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify which authentication guard Fortify will use while
-    | authenticating users. This value should correspond with one of your
-    | guards that is already present in your "auth" configuration file.
-    |
-    */
+    // Garde d'authentification utilisée par Fortify.
 
     'guard' => 'web',
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fortify Password Broker
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify which password broker Fortify can use when a user
-    | is resetting their password. This configured value should match one
-    | of your password brokers setup in your "auth" configuration file.
-    |
-    */
+    // Broker de mots de passe utilisé pour la réinitialisation.
 
     'passwords' => 'users',
 
-    /*
-    |--------------------------------------------------------------------------
-    | Username / Email
-    |--------------------------------------------------------------------------
-    |
-    | This value defines which model attribute should be considered as your
-    | application's "username" field. Typically, this might be the email
-    | address of the users but you are free to change this value here.
-    |
-    | Out of the box, Fortify expects forgot password and reset password
-    | requests to have a field named 'email'. If the application uses
-    | another name for the field you may define it below as needed.
-    |
-    */
+    // Champ qui sert d'identifiant de connexion, ici l'adresse e-mail.
 
     'username' => 'email',
 
     'email' => 'email',
 
-    /*
-    |--------------------------------------------------------------------------
-    | Lowercase Usernames
-    |--------------------------------------------------------------------------
-    |
-    | This value defines whether usernames should be lowercased before saving
-    | them in the database, as some database system string fields are case
-    | sensitive. You may disable this for your application if necessary.
-    |
-    */
+    // Met les identifiants en minuscules à l'enregistrement et à la connexion.
 
     'lowercase_usernames' => true,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Home Path
-    |--------------------------------------------------------------------------
-    |
-    | Here you may configure the path where users will get redirected during
-    | authentication or password reset when the operations are successful
-    | and the user is authenticated. You are free to change this value.
-    |
-    */
+    // Page d'arrivée après une connexion réussie.
 
     'home' => '/dashboard',
 
@@ -79,44 +30,17 @@ return [
         'logout' => '/login',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fortify Routes Prefix / Subdomain
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify which prefix Fortify will assign to all the routes
-    | that it registers with the application. If necessary, you may change
-    | subdomain under which all of the Fortify routes will be available.
-    |
-    */
+    // Préfixe et sous-domaine des routes de Fortify.
 
     'prefix' => '',
 
     'domain' => null,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fortify Routes Middleware
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify which middleware Fortify will assign to the routes
-    | that it registers with the application. If necessary, you may change
-    | these middleware but typically this provided default is preferred.
-    |
-    */
+    // Middlewares appliqués aux routes de Fortify.
 
     'middleware' => ['web'],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Rate Limiting
-    |--------------------------------------------------------------------------
-    |
-    | By default, Fortify will throttle logins to five requests per minute for
-    | every email and IP address combination. However, if you would like to
-    | specify a custom rate limiter to call then you may specify it here.
-    |
-    */
+    // Limiteurs de débit de la connexion.
 
     'limiters' => [
         'login' => 'login',
@@ -124,27 +48,11 @@ return [
         'passkeys' => 'passkeys',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Register View Routes
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify if the routes returning views should be disabled as
-    | you may not need them when building your own application. This may be
-    | especially true if you're writing a custom single-page application.
-    |
-    */
+    // Active ou non les routes des vues d'inscription et de connexion.
 
     'views' => true,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Passkeys
-    |--------------------------------------------------------------------------
-    |
-    | These settings configure Fortify's passkey (WebAuthn) support.
-    |
-    */
+    // Réglages des clés d'accès.
 
     'passkeys' => [
         'relying_party_id' => parse_url(config('app.url'), PHP_URL_HOST),
@@ -153,30 +61,13 @@ return [
         'timeout' => 60000,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Features
-    |--------------------------------------------------------------------------
-    |
-    | Some of the Fortify features are optional. You may disable the features
-    | by removing them from this array. You're free to only remove some of
-    | these features, or you can even remove all of these if you need to.
-    |
-    */
+    // Fonctionnalités de Fortify activées dans l'application.
 
     'features' => [
-        // Features::registration() désactivé (2026-09-23, voir DECISIONS.md
-        // "Inscription publique désactivée") : outil interne Nsia — les
-        // comptes sont créés par un administrateur sur "Utilisateurs &
-        // Accès", avec profil et niveau de confidentialité. Une inscription
-        // libre créait un compte sans profil.
+        // Désactive l'inscription libre, les comptes étant créés par un administrateur avec leur profil.
         Features::resetPasswords(),
         Features::emailVerification(),
-        // Features::twoFactorAuthentication() et Features::passkeys()
-        // désactivés (2026-10-26, demande de l'utilisateur : « remove the
-        // security ») : la page Sécurité qui permettait de les gérer est
-        // retirée ; aucun compte ne les utilisait (0 double authentification
-        // confirmée, 0 clé d'accès). Voir DECISIONS.md "Page Sécurité retirée".
+        // Désactive la double authentification et les clés d'accès, dont la page de gestion est retirée.
     ],
 
 ];

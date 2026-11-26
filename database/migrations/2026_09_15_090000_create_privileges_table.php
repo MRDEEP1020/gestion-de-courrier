@@ -4,9 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 9 — "droits d'accès gérés finement" : catalogue de privilèges
-// créables/assignables sans changer de code, remplace le contrôle d'accès
-// codé en dur (voir DECISIONS.md "Système de privilèges").
+// Crée le catalogue des privilèges, assignables sans changer de code.
 return new class extends Migration
 {
     public function up(): void

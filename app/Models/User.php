@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\ReinitialisationMotDePasseNotification;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,6 +19,7 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
  * @property int $id
@@ -44,29 +46,16 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasPushSubscriptions, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
-    // Valeurs par défaut EN MÉMOIRE (2026-09-21, bug trouvé en testant la
-    // confidentialité numérique) — la colonne a bien un DEFAULT côté base
-    // (migration), mais un `User::factory()->create()` (ou tout `new
-    // User()`/`create()` qui n'inclut pas explicitement ce champ) ne
-    // relit PAS la ligne après l'INSERT : l'instance en mémoire garde
-    // l'attribut absent/`null` jusqu'au prochain `fresh()`. Comme
-    // `actingAs()` réutilise CETTE instance telle quelle pour toute la
-    // durée du test, `Auth::user()->niveau_confidentialite` valait `null`
-    // partout — `null < 1` étant vrai en PHP, CourrierPolicy::view()
-    // refusait alors l'accès à absolument tous les courriers pour tout
-    // utilisateur de test. Même mécanisme que l'avertissement déjà
-    // documenté dans les notes internes : une
-    // valeur par défaut SQL seule ne suffit pas, il faut aussi la
-    // répliquer ici pour toute instance non rechargée depuis la base.
+    // Donne une valeur par défaut en mémoire, car la création ne relit pas celle de la base.
     protected $attributes = [
         'actif' => true,
         'niveau_confidentialite' => 1,
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * Donne les conversions de types des attributs.
      *
      * @return array<string, string>
      */
@@ -79,55 +68,50 @@ class User extends Authenticatable implements PasskeyUser
             'derniere_connexion_le' => 'datetime',
             'niveau_confidentialite' => 'integer',
             'preferences_notifications' => 'array',
-            // 2026-11-11 — ouvre SA copie de secours sur le PC ; chiffré en
-            // base, jamais exposé (voir App\Services\SauvegardeLocale).
+            // Mot de passe de la copie de secours sur le PC, chiffré en base et jamais exposé.
             'mot_de_passe_sauvegarde' => 'encrypted',
             'mot_de_passe_sauvegarde_le' => 'datetime',
             'mot_de_passe_change_le' => 'datetime',
         ];
     }
 
-    // Module 9 — les Policies vérifient $user->profil->nom, jamais un $user->role
+    // Envoie l'e-mail de réinitialisation en file d'attente, avec un lien construit sur l'adresse de l'application.
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ReinitialisationMotDePasseNotification($token));
+    }
+
+    // Les règles d'accès vérifient le profil de l'utilisateur.
     public function profil(): BelongsTo
     {
         return $this->belongsTo(Profil::class);
     }
 
-    // Module 4/6 — service d'appartenance (Collaborateur, Responsable de service).
+    // Service d'appartenance de l'utilisateur.
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
     }
 
-    // Système de privilèges (2026-09-15, voir DECISIONS.md "Système de
-    // privilèges") : privilèges assignés à CET utilisateur précisément, en
-    // plus de ceux hérités de son profil — additif uniquement (pas de
-    // "retrait" par utilisateur dans cette version).
+    // Privilèges propres à l'utilisateur, en plus de ceux de son profil.
     public function privilegesDirectes(): BelongsToMany
     {
         return $this->belongsToMany(Privilege::class);
     }
 
-    // Module 1/4 — les personnes que CET utilisateur (agent/réceptionniste)
-    // a le droit de choisir dans la modale "Transférer à" — curatée par
-    // l'administrateur, pas dérivée d'un profil/privilège (voir
-    // DECISIONS.md "Destinataires de transfert").
+    // Personnes que l'utilisateur peut choisir pour un transfert, définies par l'administrateur.
     public function destinatairesTransfert(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'destinataires_transfert', 'agent_id', 'destinataire_id');
     }
 
-    // Module 1 — pli confidentiel adressé à tout un SERVICE plutôt qu'à une
-    // personne nommée (2026-10-07, voir DECISIONS.md "Destinataires de
-    // transfert — services"). Table parallèle à destinataires_transfert,
-    // même convention de curation par agent.
+    // Services destinataires possibles d'un pli confidentiel.
     public function destinatairesTransfertServices(): BelongsToMany
     {
         return $this->belongsToMany(Service::class, 'destinataires_transfert_services', 'agent_id', 'service_id');
     }
 
-    // Module "Organisation" v2 (2026-09-22, spec §5) — rattachement de
-    // TRAVAIL de cet utilisateur à une ou plusieurs unités organisationnelles.
+    // Unités de l'organigramme où l'utilisateur travaille.
     public function organizationUnits(): BelongsToMany
     {
         return $this->belongsToMany(OrganizationUnit::class, 'organization_unit_user')
@@ -135,58 +119,50 @@ class User extends Authenticatable implements PasskeyUser
             ->withTimestamps();
     }
 
-    // Module "Organisation" v2 (spec §19 "Périmètre d'accès") — unités
-    // organisationnelles pour lesquelles cet utilisateur a un périmètre de
-    // VISIBILITÉ élargi (courriers), distinct de organizationUnits() ci-dessus
-    // (rattachement de travail). Voir Courrier::estDansLePerimetreDe().
+    // Unités dont l'utilisateur voit les courriers, en plus de son lieu de travail.
     public function organizationUnitsPerimetre(): BelongsToMany
     {
         return $this->belongsToMany(OrganizationUnit::class, 'organization_unit_perimetre_user');
     }
 
-    // Remplace les comparaisons `$user->profil?->nom === 'Administrateur'`
-    // codées en dur dans les Policies — voir DECISIONS.md. Effectif = union
-    // des privilèges du profil ET des privilèges assignés individuellement.
+    // Réunit les privilèges du profil et ceux de l'utilisateur.
     public function hasPrivilege(string $cle): bool
     {
+        // Interrupteur central des statistiques, réglé dans la configuration.
+        if (str_starts_with($cle, 'statistiques.') && ! config('app.statistiques_actives')) {
+            return false;
+        }
+
         return $this->privilegesCles()->contains($cle);
     }
 
-    // 2026-11-11 (« je veux que les mots de passe d'utilisateur expirent et
-    // ils devront le renouveler ») — mot_de_passe_change_le : dernier mot de
-    // passe CHOISI par la personne (renouvellement, lien de réinitialisation).
-    // Null = jamais choisi par elle (compte existant, mot de passe donné) :
-    // à définir dès la prochaine connexion. Durée de validité :
-    // Parametre::mot_de_passe_expiration_jours (0 = jamais).
+    // Calcule l'échéance du mot de passe à partir de son dernier changement, ou de la création du compte.
     public const MOT_DE_PASSE_PREAVIS_JOURS = 7;
 
     public function motDePasseExpireLe(): ?CarbonInterface
     {
         $jours = (int) Parametre::actuel()->mot_de_passe_expiration_jours;
+        $depart = $this->mot_de_passe_change_le ?? $this->created_at;
 
-        return $this->mot_de_passe_change_le !== null && $jours > 0
-            ? $this->mot_de_passe_change_le->addDays($jours)
-            : null;
+        return $depart !== null && $jours > 0 ? $depart->copy()->addDays($jours) : null;
     }
 
     public function doitRenouvelerMotDePasse(): bool
     {
-        return $this->mot_de_passe_change_le === null
-            || ($this->motDePasseExpireLe()?->isPast() ?? false);
+        return $this->motDePasseExpireLe()?->isPast() ?? false;
     }
 
-    /** 'initial' (jamais choisi), 'expire', 'bientot' (préavis) ou null. */
+    /** 'expire', 'bientot' (préavis) ou null. */
     public function raisonRenouvellementMotDePasse(): ?string
     {
         return match (true) {
-            $this->mot_de_passe_change_le === null => 'initial',
             $this->doitRenouvelerMotDePasse() => 'expire',
             $this->joursAvantExpirationMotDePasse() !== null => 'bientot',
             default => null,
         };
     }
 
-    // Jours restants quand l'expiration approche (préavis), sinon null.
+    // Donne les jours restants quand l'expiration approche, sinon rien.
     public function joursAvantExpirationMotDePasse(): ?int
     {
         $expire = $this->motDePasseExpireLe();
@@ -200,10 +176,7 @@ class User extends Authenticatable implements PasskeyUser
         return $jours <= self::MOT_DE_PASSE_PREAVIS_JOURS ? $jours : null;
     }
 
-    // Intervalle des relances « en retard », en HEURES (2026-11-11, « set it
-    // them self like in the clock phone ») : réglé comme un minuteur de
-    // téléphone, jours + heures, de 1 h à 10 jours. Un réglage enregistré en
-    // jours avant cette date (sla_relance_jours) reste valable.
+    // Intervalle des relances de retard en heures, de 1 heure à 10 jours.
     public const RELANCE_SLA_HEURES_MAX = 240;
 
     public function relanceSlaPersonnelleHeures(): ?int
@@ -224,9 +197,7 @@ class User extends Authenticatable implements PasskeyUser
         return $this->relanceSlaPersonnelleHeures() ?? Parametre::actuel()->sla_relance_jours * 24;
     }
 
-    // once() : mémoïsé pour la durée de la requête — plusieurs abilities
-    // sont souvent vérifiées sur la même page (Règle n°3, éviter de
-    // re-requêter à chaque hasPrivilege()).
+    // Garde le résultat pour la durée de la requête, car on vérifie souvent plusieurs droits.
     public function privilegesCles(): Collection
     {
         return once(fn () => ($this->profil?->privileges->pluck('cle') ?? collect())
@@ -234,13 +205,7 @@ class User extends Authenticatable implements PasskeyUser
             ->unique());
     }
 
-    // 2026-10-23 (voir DECISIONS.md "Transmission descendante par la
-    // Direction") — services des unités situées SOUS une entité dont cet
-    // utilisateur est le responsable (ex. le chef d'une Direction suit les
-    // courriers de ses départements). Lecture seule : seule la CONSULTATION
-    // s'appuie dessus (CourrierPolicy::view(), Courrier::scopeVisiblePar()),
-    // jamais l'affectation ni la validation. Mémoïsé (vérifié plusieurs fois
-    // par page), même principe que privilegesCles().
+    // Liste les services des unités placées sous une entité dont l'utilisateur est responsable, en lecture seule.
     public function idsServicesSupervises(): array
     {
         return once(function () {
@@ -250,10 +215,7 @@ class User extends Authenticatable implements PasskeyUser
         });
     }
 
-    // 2026-10-26 — entité affichée dans le menu du compte : celle qu'il
-    // dirige, sinon son rattachement principal, sinon l'entité reliée à son
-    // service (même ordre que la colonne « Département » de Utilisateurs &
-    // Accès, voir UserList::departementLabelDe()). Mémoïsé : lu à chaque page.
+    // Donne l'entité affichée dans le menu du compte, selon l'ordre de la colonne « Département ».
     public function entitePrincipale(): ?OrganizationUnit
     {
         return once(fn () => OrganizationUnit::where('responsible_user_id', $this->id)->first()
@@ -261,9 +223,7 @@ class User extends Authenticatable implements PasskeyUser
             ?? ($this->service_id ? OrganizationUnit::where('service_id', $this->service_id)->first() : null));
     }
 
-    /**
-     * Get the user's initials
-     */
+    /** Donne les initiales de l'utilisateur. */
     public function initials(): string
     {
         $initials = Str::initials($this->name, true);
@@ -273,12 +233,7 @@ class User extends Authenticatable implements PasskeyUser
             : $initials;
     }
 
-    // Page "Utilisateurs & Accès" (2026-09-21) — photo de profil optionnelle,
-    // stockée sur S3 (Règle n°4, jamais le disque local) via AvatarService.
-    // `initials()` ci-dessus reste le repli d'affichage tant qu'aucune photo
-    // n'a été téléversée. 2026-10-26 — servie par l'application
-    // (UtilisateurPhotoController), jamais par un lien direct vers le bucket
-    // privé ; `v` change avec chaque nouvelle photo (cache navigateur).
+    // Donne l'adresse de la photo de profil, servie par l'application, avec les initiales en repli.
     public function photoUrl(): ?string
     {
         return $this->photo_path
@@ -286,31 +241,7 @@ class User extends Authenticatable implements PasskeyUser
             : null;
     }
 
-    // Garde-fou anti-verrouillage (même principe que
-    // PrivilegePolicy::gerer(), voir DECISIONS.md "Système de privilèges")
-    // — un Administrateur reçoit déjà TOUS les privilèges automatiquement
-    // (PrivilegeSeeder, "admin should have all the privileges") : sans ce
-    // repli, il resterait bloqué par la confidentialité (niveau par défaut
-    // 1) sur ses propres courriers "confidentiel"/"très confidentiel" tant
-    // que personne ne lui assigne explicitement un niveau plus élevé — une
-    // régression réelle constatée en testant (voir le journal de développement).
-    //
-    // 2026-09-21 — la DGA N'EST PAS incluse ici, sur correction explicite de
-    // l'utilisateur : "the dga profile will have the permissions or niveau
-    // elevated" — un compte DGA a un niveau de confidentialité ÉLEVÉ parce
-    // que l'administrateur le configure ainsi (donnée réelle, colonne
-    // `niveau_confidentialite`), pas parce que le code fait une exception
-    // cachée basée sur le nom du profil. Contrairement à Administrateur
-    // (garde-fou anti-verrouillage volontaire, précédent déjà établi par
-    // PrivilegePolicy::gerer()), rien n'empêche techniquement une DGA
-    // d'avoir un niveau insuffisant si elle n'a jamais été configurée —
-    // c'est une responsabilité d'administration, pas une garantie du code.
-    // Plafond partagé par le garde-fou Administrateur ci-dessous et par la
-    // validation du niveau (voir UserList::ajouter()/enregistrerEdition()),
-    // un seul endroit à changer si l'échelle évolue encore. Configurable
-    // depuis l'UI ("Group A", 2026-09-24, voir DECISIONS.md "Paramètres
-    // système configurables — Groupe A/B") — ex-`const NIVEAU_CONFIDENTIALITE_MAX`,
-    // remplacée par ce lookup dynamique sur Parametre.
+    // Donne le plafond de confidentialité, relevé pour l'administrateur pour qu'il ne soit pas bloqué sur ses propres courriers.
     public static function niveauConfidentialiteMax(): int
     {
         return Parametre::actuel()->niveau_confidentialite_max;

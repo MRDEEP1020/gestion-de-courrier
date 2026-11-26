@@ -21,11 +21,10 @@ use Symfony\Component\Process\Process;
 use Tests\TestCase;
 use ZipArchive;
 
-// 2026-11-11 (« je les veux aussi dans le pc … si un jour l'appli crash on
-// pourra récupérer les doc ») — copie de secours sur le PC, rangée par
-// dossier de classement, un ZIP chiffré AES-256 par courrier : copie
-// complète au passe-partout + une copie par personne (son mot de passe de
-// sauvegarde, limitée à ce qu'elle voit dans GEC).
+// — copie de secours sur le PC, rangée par dossier de classement, un ZIP
+// chiffré AES-256 par courrier : copie complète au passe-partout + une copie
+// par personne (son mot de passe de sauvegarde, limitée à ce qu'elle voit dans
+// GEC).
 class SauvegardeLocaleTest extends TestCase
 {
     use RefreshDatabase;
@@ -263,8 +262,8 @@ class SauvegardeLocaleTest extends TestCase
         $this->assertSame('3', trim($this->qpdf(['--show-npages', '--password='.self::MOT_DE_PASSE, $pdf])->getOutput()));
         $this->assertSame(2, $this->qpdf(['--show-npages', '--password=mauvais', $pdf])->getExitCode());
         $this->assertSame(2, $this->qpdf(['--show-npages', $pdf])->getExitCode());
-        // Avec son mot de passe : lecture seule (« on ne peut pas le
-        // télécharger ou imprimer ») ; le passe-partout est le propriétaire.
+        // Avec son mot de passe : lecture seule; le passe-partout est le
+        // propriétaire.
         $chiffrement = $this->qpdf(['--show-encryption', '--password=perso-tresorerie', $pdf])->getOutput();
         $this->assertStringContainsString('AESv3', $chiffrement);
         $this->assertStringContainsString('Supplied password is user password', $chiffrement);

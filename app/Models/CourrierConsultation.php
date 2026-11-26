@@ -10,19 +10,14 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Request;
 use Throwable;
 
-// Module 9 — journal des consultations (2026-10-30, conformité de
-// l'archivage, voir DECISIONS.md) : qui a ouvert la fiche, prévisualisé,
-// téléchargé ou imprimé un document, et quand. Écriture seule (EcritureSeule).
+// Journal des consultations : qui a ouvert, prévisualisé ou imprimé un document, et quand.
 class CourrierConsultation extends Model
 {
     use EcritureSeule;
 
     const UPDATED_AT = null;
 
-    // 2026-11-09 — plus aucun téléchargement possible (aperçu sécurisé) :
-    // les trois libellés « téléchargé(e) » restent pour les lignes déjà
-    // inscrites, « impression » ne concerne que les documents générés
-    // (bordereau, accusé de réception).
+    // Garde les libellés de téléchargement pour les anciennes lignes, la consultation se faisant désormais en aperçu.
     public const ACTIONS = [
         'fiche' => 'Fiche consultée',
         'apercu' => 'Document consulté',
@@ -52,14 +47,7 @@ class CourrierConsultation extends Model
         return __(self::ACTIONS[$this->action] ?? $this->action);
     }
 
-    // Une simple insertion (jamais lourde, Règle n°1) ; un échec du journal
-    // ne doit jamais empêcher la consultation elle-même, mais reste tracé.
-    // Une même consultation (personne, courrier, action, pièce) n'est
-    // inscrite qu'une fois par minute : la visionneuse PDF interroge l'aperçu
-    // plusieurs fois, en parallèle, pour un seul affichage (doublons à la
-    // même seconde constatés sur la vraie base le 2026-11-06). Verrou
-    // atomique du cache plutôt qu'une lecture de la table, que deux requêtes
-    // simultanées verraient vide toutes les deux.
+    // Inscrit la consultation au plus une fois par minute, sans qu'un échec du journal bloque l'utilisateur.
     public static function enregistrer(int $courrierId, string $action, ?int $pieceJointeId = null): void
     {
         try {

@@ -4,23 +4,7 @@ namespace App\Services;
 
 use RuntimeException;
 
-// Module 9 — chiffrement des fichiers au repos (2026-11-09, demande « le
-// cryptage partout », voir DECISIONS.md « Fichiers : chiffrement, aperçu
-// sécurisé, aucun téléchargement »).
-//
-// AES-256-GCM par blocs (1 Mio par défaut), construction « STREAM » : le
-// nonce de chaque bloc = préfixe aléatoire du fichier ‖ numéro du bloc ‖
-// drapeau « dernier bloc ». Chiffrement et déchiffrement en flux, à mémoire
-// constante, et toute modification, troncature (bloc final retiré) ou
-// permutation de blocs fait échouer le déchiffrement. Clé dédiée
-// (GEC_FICHIERS_CLE), distincte d'APP_KEY et de la base : une copie du
-// stockage ou de la sauvegarde seule est illisible.
-//
-// Format : « GECF » ‖ version (1 octet) ‖ identifiant de clé (1) ‖ log2 de la
-// taille de bloc (1) ‖ préfixe de nonce (7) = 14 octets, authentifiés avec
-// chaque bloc (données associées) ; puis chaque bloc chiffré suivi de son
-// étiquette de 16 octets. L'identifiant de clé permet d'en changer plus
-// tard sans perdre les anciens fichiers (GEC_FICHIERS_CLES_PRECEDENTES).
+// Chiffre les fichiers au repos en AES-256-GCM par blocs avec une clé dédiée, et toute modification du fichier fait échouer le déchiffrement.
 class ChiffrementFichiers
 {
     public const MAGIE = 'GECF';
@@ -67,7 +51,7 @@ class ChiffrementFichiers
         return new self($cles, $courante);
     }
 
-    // « base64:… » (format de php artisan gec:cle-fichiers), 32 octets.
+    // Lit la clé au format « base64:… », sur 32 octets.
     private static function decoderCle(string $valeur): ?string
     {
         $valeur = trim($valeur);
@@ -81,9 +65,28 @@ class ChiffrementFichiers
         return $this->cleCourante !== null && isset($this->cles[$this->cleCourante]);
     }
 
+    public function idCleCourante(): ?int
+    {
+        return $this->cleConfiguree() ? $this->cleCourante : null;
+    }
+
+    /**
+     * @return array<int, int> identifiants des anciennes clés gardées pour la lecture seule
+     */
+    public function idsClesPrecedentes(): array
+    {
+        return array_values(array_diff(array_keys($this->cles), [$this->cleCourante]));
+    }
+
     public static function estChiffre(string $debut): bool
     {
         return strlen($debut) >= 5 && str_starts_with($debut, self::MAGIE) && ord($debut[4]) === self::VERSION;
+    }
+
+    // Donne la clé qui a chiffré le fichier, ou rien si l'en-tête est incomplet.
+    public static function idCle(string $debut): ?int
+    {
+        return self::estChiffre($debut) && strlen($debut) >= 6 ? ord($debut[5]) : null;
     }
 
     /**
@@ -103,8 +106,7 @@ class ChiffrementFichiers
 
         $this->ecrire($sortie, $entete);
 
-        // Un bloc d'avance : on ne sait qu'un bloc est le dernier qu'en
-        // constatant qu'il n'y a rien après lui.
+        // Garde un bloc d'avance pour savoir quel est le dernier.
         $courant = $this->lire($entree, $tailleBloc);
 
         for ($index = 0; ; $index++) {
@@ -178,9 +180,7 @@ class ChiffrementFichiers
         return $this->viaFlux($chiffre, fn ($entree, $sortie) => $this->dechiffrerFlux($entree, $sortie));
     }
 
-    // Taille du contenu en clair, calculée sans déchiffrer (en-tête +
-    // taille stockée) : les blocs sont de taille fixe, seul le dernier est
-    // plus court, et chacun porte une étiquette de 16 octets.
+    // Calcule la taille du contenu en clair sans déchiffrer, à partir de la taille stockée.
     public function tailleClaire(string $entete, int $tailleChiffree): int
     {
         $tailleBlocChiffre = (1 << ord($entete[6])) + self::TAILLE_ETIQUETTE;

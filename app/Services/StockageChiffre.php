@@ -7,19 +7,10 @@ use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemAdapter;
 use League\MimeTypeDetection\ExtensionMimeTypeDetector;
 
-// Module 9 — disque chiffré (2026-11-09, voir DECISIONS.md « Fichiers :
-// chiffrement, aperçu sécurisé, aucun téléchargement »). Enveloppe
-// l'adaptateur S3 des disques `s3` et `s3_backup` (pilote « s3-chiffre »,
-// AppServiceProvider) : tout ce qui est écrit est chiffré, tout ce qui est
-// lu est déchiffré, sans toucher un seul appelant (dépôts, OCR, PDF/A,
-// copies de secours, déplacements à l'acceptation, avatars). Un fichier
-// encore en clair (antérieur au chiffrement) reste lisible jusqu'à sa
-// conversion par ChiffrerFichiersExistantsJob. Déplacer ou copier un
-// fichier recopie le contenu chiffré tel quel.
+// Enveloppe le stockage S3 pour chiffrer tout ce qui s'écrit et déchiffrer tout ce qui se lit, sans changer les appelants.
 class StockageChiffre implements FilesystemAdapter
 {
-    // Au-delà, le flux déchiffré déborde de la mémoire vers un fichier
-    // temporaire (php://temp).
+    // Déborde vers un fichier temporaire au-delà de cette taille.
     private const MEMOIRE_TAMPON = 4 * 1024 * 1024;
 
     public function __construct(
@@ -27,8 +18,7 @@ class StockageChiffre implements FilesystemAdapter
         private ChiffrementFichiers $chiffrement,
     ) {}
 
-    // Adaptateur sous-jacent (contenu brut, chiffré) : seulement pour la
-    // conversion des fichiers existants.
+    // Donne l'adaptateur de stockage brut, pour la conversion des fichiers existants.
     public function interne(): FilesystemAdapter
     {
         return $this->interne;
@@ -90,8 +80,7 @@ class StockageChiffre implements FilesystemAdapter
         return $sortie;
     }
 
-    // Taille du contenu en clair (en-tête de réponse HTTP d'un avatar, par
-    // exemple), jamais celle du contenu chiffré.
+    // Donne la taille du contenu en clair, jamais celle du contenu chiffré.
     public function fileSize(string $path): FileAttributes
     {
         $attributs = $this->interne->fileSize($path);
@@ -180,9 +169,7 @@ class StockageChiffre implements FilesystemAdapter
         }
     }
 
-    // Le type MIME se déduit du contenu en clair : sur le contenu chiffré,
-    // la détection automatique du stockage tomberait au hasard. On le fixe
-    // d'après l'extension du fichier (pdf, jpg, png…).
+    // Déduit le type du fichier de son extension, la détection sur le contenu chiffré étant aléatoire.
     private function avecTypeMime(string $path, Config $config): Config
     {
         $type = (new ExtensionMimeTypeDetector)->detectMimeTypeFromPath($path) ?? 'application/octet-stream';

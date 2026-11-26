@@ -32,8 +32,7 @@ class ListeReference extends Model
     }
 
     /**
-     * Valeurs actives d'une liste, dans l'ordre — c'est cette liste qui
-     * alimente les <select> de saisie et les Rule::in() de validation.
+     * Donne les valeurs actives d'une liste, dans l'ordre, pour les sélecteurs et la validation.
      *
      * @return array<int, string>
      */
@@ -50,10 +49,7 @@ class ListeReference extends Model
         );
     }
 
-    /**
-     * Toutes les valeurs d'une liste (actives et inactives), dans l'ordre
-     * — utilisé uniquement par l'écran d'administration.
-     */
+    /** Donne toutes les valeurs d'une liste, actives ou non, pour l'administration. */
     public static function toutes(string $type)
     {
         return self::query()

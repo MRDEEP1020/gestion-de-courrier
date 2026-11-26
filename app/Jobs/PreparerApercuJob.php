@@ -13,13 +13,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — prépare les pages de l'aperçu sécurisé d'un document
-// (2026-11-09, voir App\Services\ApercuSecurise). Règle n°1 : Ghostscript ne
-// tourne jamais dans une requête. Déclenché à l'arrivée d'un fichier
-// (modèles Courrier, PieceJointe, CourrierBrouillon), à la première
-// consultation d'un document ancien, et par le rattrapage horaire.
-// ShouldBeUnique : plusieurs consultations simultanées d'un document pas
-// encore prêt ne lancent qu'un seul rendu.
+// Prépare en arrière-plan les pages de l'aperçu sécurisé, un seul rendu à la fois par document.
 class PreparerApercuJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -47,8 +41,7 @@ class PreparerApercuJob implements ShouldBeUnique, ShouldQueue
         $cible = $apercus->cible($this->type, $this->id);
 
         if ($cible !== null) {
-            // Temps réel indisponible (Reverb arrêté) : la visionneuse garde
-            // son bouton « Réessayer », le rendu lui-même a réussi.
+            // Garde le bouton « Réessayer » de la visionneuse quand le temps réel est indisponible.
             rescue(fn () => ApercuPret::dispatch($this->type, $this->id, $apercus->canal($cible)), report: true);
         }
     }

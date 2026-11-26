@@ -1,0 +1,355 @@
+/* Thème des e-mails GEC aux couleurs de NSIA Assurances (2026-11-26).
+   Laravel recopie ces règles dans l'attribut style de chaque élément (les messageries ignorent souvent <style>).
+   Couleurs : bleu marine #15296B, or #D4A72C ; texte #000000 / #404040 seulement. */
+
+/* Police : Kumbh Sans quand la messagerie la charge, sinon Segoe UI (Outlook Windows) ou Arial. */
+body,
+table,
+td,
+p,
+a,
+h1,
+h2,
+h3,
+span,
+strong,
+div,
+li {
+    font-family: 'Kumbh Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #EEF1F6;
+    color: #404040;
+    height: 100%;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol {
+    color: #404040;
+    font-size: 15px;
+    line-height: 1.65;
+    margin: 0 0 14px;
+    text-align: left;
+}
+
+a {
+    color: #15296B;
+}
+
+a img {
+    border: none;
+}
+
+strong {
+    color: #000000;
+}
+
+h1 {
+    color: #000000;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0 0 14px;
+    text-align: left;
+}
+
+h2 {
+    color: #000000;
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0 0 12px;
+}
+
+/* Page et carte */
+
+.wrapper {
+    background-color: #EEF1F6;
+    margin: 0;
+    padding: 32px 12px;
+    width: 100%;
+}
+
+.content {
+    margin: 0 auto;
+    padding: 0;
+    width: 600px;
+}
+
+.carte {
+    background-color: #FFFFFF;
+    border: 1px solid #DDE3EE;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+/* Bandeau NSIA */
+
+.header {
+    background-color: #15296B;
+    border-radius: 14px 14px 0 0;
+    padding: 16px 28px;
+}
+
+.logo {
+    border: 0;
+    display: block;
+    height: 52px;
+    width: 106px;
+}
+
+.header-titre {
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    line-height: 1.35;
+    text-align: right;
+}
+
+.header-sous-titre {
+    color: #D5DCF2;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+}
+
+.header-filet {
+    background-color: #D4A72C;
+    font-size: 0;
+    height: 4px;
+    line-height: 0;
+}
+
+/* Contenu */
+
+.content-cell {
+    padding: 32px 36px 28px;
+}
+
+.etiquette-table {
+    margin: 0 0 14px;
+}
+
+.etiquette {
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    line-height: 1;
+    padding: 6px 12px;
+    text-transform: uppercase;
+}
+
+.etiquette-info {
+    background-color: #E6ECFA;
+    color: #15296B;
+}
+
+.etiquette-succes {
+    background-color: #E2F4E8;
+    color: #166534;
+}
+
+.etiquette-attention {
+    background-color: #FCEFD7;
+    color: #92400E;
+}
+
+.etiquette-danger {
+    background-color: #FBE4E4;
+    color: #B91C1C;
+}
+
+/* Fiche de détails (référence, objet, date limite…) */
+
+.details {
+    background-color: #F6F8FC;
+    border: 1px solid #DFE5EF;
+    border-left: 4px solid #15296B;
+    border-radius: 10px;
+    margin: 4px 0 26px;
+}
+
+.details-libelle {
+    border-bottom: 1px solid #E5E9F1;
+    color: #404040;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    line-height: 1.5;
+    padding: 12px 12px 12px 16px;
+    text-transform: uppercase;
+    vertical-align: top;
+    width: 118px;
+}
+
+.details-valeur {
+    border-bottom: 1px solid #E5E9F1;
+    color: #000000;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    padding: 11px 16px 11px 0;
+    vertical-align: top;
+}
+
+.details-dernier {
+    border-bottom: 0;
+}
+
+/* Bouton */
+
+.action {
+    margin: 0 0 6px;
+}
+
+.button-cell {
+    border-radius: 8px;
+}
+
+.button-cell-primary {
+    background-color: #15296B;
+}
+
+.button-cell-success {
+    background-color: #15803D;
+}
+
+.button-cell-error {
+    background-color: #B91C1C;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 8px;
+    color: #FFFFFF;
+    display: inline-block;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.button-primary {
+    background-color: #15296B;
+    border-bottom: 13px solid #15296B;
+    border-left: 30px solid #15296B;
+    border-right: 30px solid #15296B;
+    border-top: 13px solid #15296B;
+}
+
+.button-success {
+    background-color: #15803D;
+    border-bottom: 13px solid #15803D;
+    border-left: 30px solid #15803D;
+    border-right: 30px solid #15803D;
+    border-top: 13px solid #15803D;
+}
+
+.button-error {
+    background-color: #B91C1C;
+    border-bottom: 13px solid #B91C1C;
+    border-left: 30px solid #B91C1C;
+    border-right: 30px solid #B91C1C;
+    border-top: 13px solid #B91C1C;
+}
+
+.note {
+    color: #404040;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 10px 0 24px;
+    text-align: center;
+}
+
+/* Signature */
+
+.signature {
+    margin: 24px 0 0;
+}
+
+.signature-equipe {
+    color: #000000;
+    font-weight: 700;
+}
+
+.signature-societe {
+    color: #15296B;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Lien de secours sous le bouton */
+
+.subcopy {
+    border-top: 1px solid #E5E9F1;
+    margin-top: 24px;
+}
+
+.subcopy-cell {
+    padding-top: 18px;
+}
+
+.subcopy p {
+    color: #404040;
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.subcopy a {
+    color: #15296B;
+}
+
+.break-all {
+    word-break: break-all;
+}
+
+/* Pied de page, sous la carte */
+
+.footer-cell {
+    padding: 22px 28px 6px;
+    text-align: center;
+}
+
+.footer-cell p {
+    color: #404040;
+    font-size: 12px;
+    line-height: 1.55;
+    margin: 0 0 6px;
+    text-align: center;
+}
+
+.footer-cell a {
+    color: #15296B;
+}
+
+/* Tableaux Markdown éventuels */
+
+.table table {
+    margin: 20px auto;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid #DFE5EF;
+    color: #000000;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #404040;
+    font-size: 14px;
+    line-height: 20px;
+    margin: 0;
+    padding: 10px 0;
+}

@@ -4,13 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// 2026-10-27 (liste « Phase 7 » de l'utilisateur : « Dark theme: it should
-// only appear on the user account, not on all accounts even if logout and
-// connect with another ») — l'apparence (clair / sombre / système) est
-// enregistrée sur le COMPTE, plus seulement dans le navigateur : le choix d'un
-// utilisateur ne s'applique plus à la personne suivante sur le même poste.
-// Clair par défaut (thème de la charte GEC, voir DECISIONS.md "Thème clair
-// par défaut").
+// Enregistre l'apparence choisie sur le compte, clair par défaut, pour qu'elle ne s'applique pas à la personne suivante sur le poste.
 return new class extends Migration
 {
     public function up(): void

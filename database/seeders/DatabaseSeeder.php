@@ -10,19 +10,14 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
+    /** Remplit la base de données de l'application. */
     public function run(): void
     {
         $this->call(ProfilSeeder::class);
-        // Système de privilèges (2026-09-15) — dépend des profils ci-dessus,
-        // voir DECISIONS.md "Système de privilèges".
+        // Crée les privilèges, qui dépendent des profils ci-dessus.
         $this->call(PrivilegeSeeder::class);
         $this->call(ServiceSeeder::class);
-        // Comptes de démonstration pour tester le circuit courrier entrant
-        // dans le navigateur — voir ComptesTestPiloteSeeder (local/testing
-        // uniquement, garde-fou dans le seeder lui-même).
+        // Crée les comptes de démonstration, seulement en local et en test.
         $this->call(ComptesTestPiloteSeeder::class);
 
         // User::factory(10)->create();

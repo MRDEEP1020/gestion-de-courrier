@@ -14,9 +14,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — rattrapage horaire de l'aperçu sécurisé (2026-11-09) : les
-// documents déposés avant cette fonctionnalité sont préparés par petits
-// lots, pour qu'ils s'affichent sans attente à leur première consultation.
+// Prépare chaque heure, par petits lots, l'aperçu des anciens documents.
 class PreparerApercusManquantsJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;

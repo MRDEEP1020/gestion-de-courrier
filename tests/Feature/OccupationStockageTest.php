@@ -14,8 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 9 — occupation du stockage (2026-11-09, demande « on doit aussi
-// pouvoir voir l'espace de stockage », voir DECISIONS.md).
+// Module 9 — occupation du stockage.
 class OccupationStockageTest extends TestCase
 {
     use RefreshDatabase;
@@ -69,7 +68,7 @@ class OccupationStockageTest extends TestCase
         $this->assertSame('0 o', OccupationStockage::taille(0));
         $this->assertSame('1,5 Ko', OccupationStockage::taille(1536));
         $this->assertSame('37,6 Mo', OccupationStockage::taille(39426457));
-        $this->assertSame('—', OccupationStockage::taille(null));
+        $this->assertSame('-', OccupationStockage::taille(null));
     }
 
     public function test_le_premier_affichage_lance_le_calcul_en_file_dattente(): void

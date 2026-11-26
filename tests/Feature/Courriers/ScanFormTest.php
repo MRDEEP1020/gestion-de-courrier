@@ -79,7 +79,7 @@ class ScanFormTest extends TestCase
             return $job->courrier->id === $courrier->id;
         });
 
-        // Règle n°4 (complétée) — copie de secours asynchrone (voir DECISIONS.md).
+        // copie de secours asynchrone.
         Queue::assertPushedOn('replication', ReplicateFichierJob::class, fn (ReplicateFichierJob $job) => $job->chemin === $courrier->fichier_path);
     }
 
@@ -119,10 +119,9 @@ class ScanFormTest extends TestCase
         Queue::assertPushedOn('ocr', ProcessDocumentOcr::class);
     }
 
-    // "Group A" (2026-09-24, voir DECISIONS.md "Paramètres système
-    // configurables — Groupe A/B") : ex-`const RESOLUTION_MINIMALE`,
-    // désormais lu dynamiquement sur Parametre — une image qui passait à
-    // 600 px doit être refusée si l'administrateur relève le seuil.
+    // "Group A" : ex-`const RESOLUTION_MINIMALE`, désormais lu dynamiquement
+    // sur Parametre — une image qui passait à 600 px doit être refusée si
+    // l'administrateur relève le seuil.
     public function test_le_seuil_de_resolution_minimale_est_configurable(): void
     {
         Parametre::actuel()->update(['scan_resolution_minimale' => 2000]);

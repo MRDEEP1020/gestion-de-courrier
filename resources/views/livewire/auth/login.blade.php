@@ -1,10 +1,4 @@
-{{-- 2026-10-14, demande explicite de l'utilisateur ("design the login page",
-     puis "redesing it") — voir layouts/auth/split.blade.php pour le panneau
-     de marque NSIA. En-tête aligné à gauche écrit ici plutôt que via
-     x-auth-header (centré, partagé par les autres pages d'authentification
-     restées scaffold — hors périmètre). La clé d'accès (passkey) passe SOUS
-     le formulaire principal : la grande majorité des comptes, créés par un
-     administrateur, n'ont qu'un mot de passe. --}}
+{{-- Affiche la page de connexion, avec le panneau de marque dans la mise en page. --}}
 <x-layouts::auth.split :title="__('Connexion')">
     <div class="flex flex-col gap-7">
         <div>
@@ -58,13 +52,13 @@
 
             <flux:checkbox name="remember" :label="__('Rester connecté sur cet appareil')" :checked="old('remember')" />
 
-            <flux:button variant="primary" type="submit" icon:trailing="arrow-right" class="mt-1 w-full" data-test="login-button">
+            {{-- Passe en chargement dès l'envoi (roue + texte), voir le composant bouton-envoi. --}}
+            <x-bouton-envoi class="mt-1 w-full" data-test="login-button" icone-fin="arrow-right" :chargement="__('Connexion en cours…')">
                 {{ __('Se connecter') }}
-            </flux:button>
+            </x-bouton-envoi>
         </form>
 
-        {{-- Clés d'accès désactivées le 2026-10-26 (page Sécurité retirée) :
-             bouton affiché seulement si la fonctionnalité est réactivée. --}}
+        {{-- Affiche le bouton des clés d'accès seulement si la fonctionnalité est réactivée. --}}
         @if (Laravel\Fortify\Features::canManagePasskeys())
             <x-passkey-verify
                 separator-position="before"
@@ -74,10 +68,7 @@
             />
         @endif
 
-        {{-- Inscription publique désactivée (2026-09-23, config/fortify.php) :
-             les comptes sont créés par un administrateur — dit explicitement
-             ici plutôt que de laisser l'utilisateur chercher un lien
-             d'inscription qui n'existe pas. --}}
+        {{-- Précise que l'inscription publique est désactivée, les comptes étant créés par un administrateur. --}}
         @if (Route::has('register'))
             <div class="space-x-1 text-center text-sm text-zinc-600 rtl:space-x-reverse dark:text-zinc-400">
                 <span>{{ __('Vous n\'avez pas de compte ?') }}</span>

@@ -8,10 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 2 — texte extrait par l'OCR (alimentera l'index de recherche
-        // plein-texte du Module 8) et statut du traitement, pour informer
-        // l'utilisateur ("en traitement" — Règle n°1 CONVENTIONS.md) sans le
-        // confondre avec `statut` (l'étape du circuit de validation, Module 4).
+        // Ajoute le texte extrait par l'OCR et son statut, distincts de l'étape du circuit.
         Schema::table('courriers', function (Blueprint $table) {
             $table->longText('texte_ocr')->nullable()->after('fichier_path');
             $table->enum('ocr_statut', ['non_traite', 'en_cours', 'reussi', 'echec_qualite', 'echec'])

@@ -5,13 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service et
-// acceptation") — un transfert d'un courrier vers un service par l'accueil.
-// Le service l'accepte (numéro de décharge, preuve avant la remise de
-// l'original papier) ou le refuse avec un motif ; l'accueil marque ensuite
-// l'original comme remis. Jamais une transition de circuit à lui seul : le
-// statut du courrier est piloté par WorkflowService, cette ligne n'en
-// garde que le détail.
+// Transfert d'un courrier vers un service par l'accueil, que le service accepte ou refuse, avant la remise de l'original.
 class TransfertService extends Model
 {
     public const EN_ATTENTE = 'en_attente';
@@ -22,8 +16,7 @@ class TransfertService extends Model
 
     protected $table = 'transferts_service';
 
-    // Même piège que Courrier/User (voir leurs commentaires) : create() ne
-    // relit pas le DEFAULT SQL sur l'instance en mémoire.
+    // Charge la valeur par défaut de la base, que create() ne relit pas.
     protected $attributes = [
         'statut' => self::EN_ATTENTE,
     ];
@@ -39,7 +32,7 @@ class TransfertService extends Model
         'numero_decharge',
         'original_remis_par_id',
         'original_remis_le',
-        // Signature électronique de la réception de l'original (2026-10-28).
+        // Signature électronique de la réception de l'original.
         'reception_signee_par_id',
         'reception_signee_le',
     ];
@@ -93,12 +86,7 @@ class TransfertService extends Model
         return $this->statut === self::REFUSE;
     }
 
-    // Numéro de décharge dérivé de l'id (unique par construction), attribué
-    // seulement à l'acceptation — un transfert refusé n'en a jamais. Même
-    // patron que Decharge::booted() pour les emprunts d'originaux archivés.
-    // 2026-10-28 — préfixe et nombre de chiffres réglables dans Paramètres
-    // système (Parametre::formaterNumeroDecharge()) ; la séquence reste l'id du
-    // transfert, donc unique quel que soit le format choisi.
+    // Donne le numéro de décharge, attribué seulement à l'acceptation d'un transfert.
     public function genererNumeroDecharge(): string
     {
         return Parametre::actuel()->formaterNumeroDecharge($this->id);

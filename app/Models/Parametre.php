@@ -5,18 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
-// Module 1/5/7 — paramètres système configurables depuis l'UI (2026-09-23,
-// voir DECISIONS.md "Paramètres système configurables") : remplace
-// config/gec.php (fichier, modifiable seulement en éditant le code et en
-// redéployant) par une ligne singleton en base, éditable par un
-// administrateur sur "Paramètres système".
-//
-// Ligne UNIQUE (id=1, créée par la migration) — jamais d'autre ligne créée.
-// Lue très souvent (App\Services\NumeroReferenceGenerator à CHAQUE
-// enregistrement, App\Services\SlaCalculatorService à CHAQUE sauvegarde
-// d'un courrier via Courrier::booted()) : mise en cache Redis (Règle n°3),
-// invalidée explicitement à chaque modification depuis l'UI plutôt que
-// relue en base à chaque appel.
+// Paramètres du système, stockés dans une seule ligne en base, mise en cache et rechargée à chaque modification.
 class Parametre extends Model
 {
     public const CLE_CACHE = 'gec.parametres';
@@ -30,27 +19,26 @@ class Parametre extends Model
         'sla_escalade_jours',
         'sla_par_type',
         'notifications_defaut',
-        // "Group A" (2026-09-24) — anciennes public const codées en dur,
-        // voir DECISIONS.md "Paramètres système configurables — Groupe A/B".
+        // Anciennes constantes codées en dur.
         'niveau_confidentialite_max',
         'scan_resolution_minimale',
         'ocr_confiance_minimale',
         'ocr_longueur_minimale_texte',
         'dashboard_delai_moyen_periode_jours',
-        // Modèle de décharge (2026-10-28) — voir modeleDecharge().
+        // Modèle de décharge.
         'decharge_modele',
-        // Format du numéro de décharge (2026-10-28) — voir TransfertService::genererNumeroDecharge().
+        // Textes modifiables des autres documents PDF (bordereau, accusé de réception, rapports).
+        'modeles_documents',
+        // Format du numéro de décharge.
         'decharge_numero_prefixe',
         'decharge_numero_chiffres',
-        // Durée de conservation par défaut des archives (2026-10-30, Module 9).
+        // Durée de conservation par défaut des archives.
         'conservation_annees_defaut',
-        // Validité d'un mot de passe en jours, 0 = jamais (2026-11-11).
+        // Validité d'un mot de passe en jours, 0 pour ne jamais l'expirer.
         'mot_de_passe_expiration_jours',
     ];
 
-    // Repères remplacés à l'impression d'une décharge (voir
-    // resources/views/pdf/decharge-remise.blade.php) — affichés comme aide
-    // dans Paramètres système.
+    // Repères remplacés à l'impression d'une décharge.
     public const REPERES_DECHARGE = [
         '{recu_par}' => 'personne qui a accepté le courrier pour le service',
         '{titre_chef}' => 'son titre (Responsable, Chef de département, Directeur…)',
@@ -78,12 +66,12 @@ class Parametre extends Model
             'ocr_longueur_minimale_texte' => 'integer',
             'dashboard_delai_moyen_periode_jours' => 'integer',
             'decharge_modele' => 'array',
+            'modeles_documents' => 'array',
             'decharge_numero_chiffres' => 'integer',
         ];
     }
 
-    // Numéro de décharge au format choisi (préfixe-année-séquence) — même
-    // présentation que le numéro de référence des courriers.
+    // Donne le numéro de décharge au format choisi, comme le numéro de référence.
     public function formaterNumeroDecharge(int $sequence, ?int $annee = null): string
     {
         $prefixe = $this->decharge_numero_prefixe ?: 'ACC';
@@ -92,28 +80,68 @@ class Parametre extends Model
         return sprintf('%s-%d-%0'.$chiffres.'d', $prefixe, $annee ?? (int) now()->year, $sequence);
     }
 
-    // Textes de la décharge de remise de l'original (2026-10-28, « je veux
-    // qu'elle soit modifiable à partir de l'interface ») — modifiés par un
-    // administrateur dans Paramètres système ; un champ jamais enregistré
-    // garde le texte par défaut. Un champ facultatif vidé masque sa partie.
+    // Textes de la décharge, avec le texte par défaut pour un champ jamais enregistré.
     public static function modeleDechargeParDefaut(): array
     {
         return [
-            'societe' => "NSIA Assurances — Service Courrier\nGestion Électronique du Courrier (GEC)",
+            'societe' => "NSIA Assurances - Service Courrier\nGestion Électronique du Courrier (GEC)",
             'ville' => (string) config('app.ville'),
             'titre' => 'DÉCHARGE',
             'sous_titre' => 'REMISE DE L\'ORIGINAL D\'UN COURRIER',
-            'formule' => 'Je soussigné(e), {recu_par}, {titre_chef} — {service}, reconnais avoir reçu de {remis_par} l\'original papier du courrier désigné ci-dessous, dont la réception par mon service a été acceptée dans GEC le {date_acceptation}.',
-            'cadre_remis' => 'Remis par — Service Courrier',
-            'cadre_recu' => 'Reçu par — {service}',
+            'formule' => 'Je soussigné(e), {recu_par}, {titre_chef} - {service}, reconnais avoir reçu de {remis_par} l\'original papier du courrier désigné ci-dessous, dont la réception par mon service a été acceptée dans GEC le {date_acceptation}.',
+            'cadre_remis' => 'Remis par - Service Courrier',
+            'cadre_recu' => 'Reçu par - {service}',
             'observations' => 'Observations / réserves éventuelles',
             'mention' => 'En foi de quoi, la présente décharge est délivrée pour servir et valoir ce que de droit.',
             'pied' => 'Toute remise est également tracée dans l\'historique du courrier.',
         ];
     }
 
-    // Règles communes à l'enregistrement (ParametreSysteme) et à l'aperçu
-    // PDF (ApercuModeleDechargeController), par champ du modèle.
+    // Documents PDF dont les textes se modifient dans Paramètres › Modèles de documents (la décharge a sa propre section).
+    // clé => [libellé, description, champs => [champ => [libellé, texte par défaut, longueur maximale]]].
+    // Repères : {date} = date et heure de génération, {niveau} = niveau de confidentialité, {titre} = titre du rapport.
+    public const MODELES_DOCUMENTS = [
+        'bordereau' => [
+            'libelle' => 'Bordereau d\'enregistrement',
+            'description' => 'Fiche imprimée à l\'enregistrement d\'un courrier.',
+            'champs' => [
+                'titre' => ['Titre', 'GEC - Bordereau d\'enregistrement', 120],
+                'pied' => ['Pied de page', 'Document généré le {date} - GEC Nsia Assurances.', 300],
+            ],
+        ],
+        'accuse_reception' => [
+            'libelle' => 'Accusé de réception (courrier confidentiel)',
+            'description' => 'Preuve d\'enregistrement d\'un pli confidentiel, sans son contenu.',
+            'champs' => [
+                'titre' => ['Titre', 'GEC - Accusé de réception (courrier confidentiel)', 120],
+                'mention' => ['Mention encadrée', 'Confidentiel - Niveau {niveau}', 120],
+                'pied' => ['Pied de page', 'Document généré le {date} - GEC Nsia Assurances. Courrier non ouvert, non scanné : ce document est la seule preuve d\'enregistrement.', 400],
+            ],
+        ],
+        'rapport' => [
+            'libelle' => 'Rapports PDF',
+            'description' => 'Bandeau et pied de page de tous les rapports (courriers, transferts, décharges…).',
+            'champs' => [
+                'marque' => ['Texte du bandeau', 'GEC · Gestion électronique du courrier', 120],
+                'pied' => ['Pied de page', 'GEC · {titre} · {date}', 200],
+            ],
+        ],
+    ];
+
+    // Donne le texte d'un champ d'un document, avec le texte par défaut tant qu'il est vide, et ses repères remplacés.
+    public static function texteDocument(string $document, string $champ, array $reperes = []): string
+    {
+        $defaut = (string) (self::MODELES_DOCUMENTS[$document]['champs'][$champ][1] ?? '');
+        $saisi = self::actuel()->modeles_documents[$document][$champ] ?? null;
+        $texte = is_string($saisi) && trim($saisi) !== '' ? $saisi : $defaut;
+
+        return strtr($texte, ['{date}' => now()->format('d/m/Y à H:i')] + array_combine(
+            array_map(fn ($k) => '{'.$k.'}', array_keys($reperes)),
+            array_map('strval', array_values($reperes)),
+        ));
+    }
+
+    // Règles de validation du modèle de décharge, partagées avec l'aperçu PDF.
     public static function reglesModeleDecharge(): array
     {
         return [
@@ -138,13 +166,7 @@ class Parametre extends Model
         return array_map(fn ($valeur) => (string) $valeur, array_merge($parDefaut, $enregistre));
     }
 
-    // Ne met en cache QUE le tableau d'attributs bruts, jamais l'objet
-    // Eloquent complet : mis en cache (driver 'database' ou Redis), un
-    // modèle sérialisé/désérialisé directement revient parfois en
-    // `__PHP_Incomplete_Class` (constaté en testant contre la vraie base) —
-    // piège Laravel connu, la même raison pour laquelle les Jobs en file
-    // d'attente utilisent SerializesModels (classe+id) plutôt qu'une
-    // sérialisation brute. Un tableau de scalaires ne casse jamais.
+    // Met en cache seulement les attributs bruts, car un modèle complet revient corrompu du cache.
     public static function actuel(): self
     {
         $attributs = Cache::rememberForever(self::CLE_CACHE, fn () => self::query()->findOrFail(1)->getAttributes());
@@ -156,16 +178,13 @@ class Parametre extends Model
         return $instance;
     }
 
-    // Appelé après toute modification depuis l'UI — jamais implicite dans
-    // un observer de modèle (même principe que RefreshDashboardStatsJob :
-    // explicite au point d'appel, pas caché dans un événement).
+    // Invalide le cache après une modification depuis l'interface.
     public static function invaliderCache(): void
     {
         Cache::forget(self::CLE_CACHE);
     }
 
-    // Délai SLA pour un type de document donné — repli sur le délai par
-    // défaut si le type n'a pas de délai spécifique (voir sla_par_type).
+    // Donne le délai de traitement d'un type de document, ou le délai par défaut.
     public function delaiSlaPour(?string $typeDocument): int
     {
         if ($typeDocument !== null && array_key_exists($typeDocument, $this->sla_par_type ?? [])) {

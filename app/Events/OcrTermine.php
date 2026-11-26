@@ -8,10 +8,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-// Module 2 — Règle n°1 : "informer l'utilisateur… + notification quand le job
-// est terminé". Diffusé immédiatement depuis le job (ShouldBroadcastNow, pas
-// de second passage par la queue) sur un canal privé par courrier, dont
-// l'accès est contrôlé par CourrierPolicy::view (routes/channels.php).
+// Prévient en direct, sur le canal du courrier, que l'OCR est terminé.
 class OcrTermine implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;

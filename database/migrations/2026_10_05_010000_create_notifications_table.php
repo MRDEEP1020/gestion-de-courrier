@@ -4,10 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 7 — centre de notifications in-app (2026-10-05). Schéma standard
-// Laravel (canal "database" des Notifications natives, voir
-// Illuminate\Notifications\DatabaseNotification) — CourrierEnRetardNotification
-// l'utilise désormais en plus du mail (voir Notifications/CourrierEnRetardNotification.php).
+// Crée la table standard des notifications de Laravel, pour le centre de notifications de l'application.
 return new class extends Migration
 {
     public function up(): void

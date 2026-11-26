@@ -6,18 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // Module 8 — "recherche ... plein-texte si le temps le permet" (PRD.md) :
-    // demande explicite de l'utilisateur (2026-09-08) — retrouver un
-    // courrier par un fragment de texte OCR (montant, capital social, nom
-    // d'organisation...) même quand l'expéditeur/objet exact est oublié.
-    // Règle n°3 CONVENTIONS.md : index obligatoire sur toute colonne utilisée
-    // dans un filtre de recherche — un simple `LIKE '%terme%'` (joker en
-    // tête) ne peut utiliser AUCUN index B-tree classique, d'où un index
-    // FULLTEXT dédié (voir CourrierList::resultats() pour la requête
-    // MATCH()/AGAINST() associée). SQLite (utilisé par la suite de tests,
-    // voir phpunit.xml) n'a pas d'équivalent FULLTEXT — ignoré ici, la
-    // requête bascule sur un LIKE simple dans cet environnement (dataset de
-    // test toujours minuscule, aucun souci de performance).
+    // Ajoute un index plein texte sur le texte OCR pour la recherche, ignoré avec SQLite qui n'en a pas.
     public function up(): void
     {
         if (Schema::getConnection()->getDriverName() !== 'mysql') {

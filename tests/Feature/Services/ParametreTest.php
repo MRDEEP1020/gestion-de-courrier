@@ -8,8 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
-// Ligne singleton "Paramètres système" (2026-09-23, voir DECISIONS.md
-// "Paramètres système configurables").
+// Ligne singleton "Paramètres système".
 class ParametreTest extends TestCase
 {
     use RefreshDatabase;
@@ -71,9 +70,8 @@ class ParametreTest extends TestCase
         $this->assertSame(10, $parametre->fresh()->delaiSlaPour(null));
     }
 
-    // "Group A" (2026-09-24, voir DECISIONS.md "Paramètres système
-    // configurables — Groupe A/B") : mêmes valeurs par défaut que les
-    // anciennes public const remplacées (User::NIVEAU_CONFIDENTIALITE_MAX,
+    // "Group A" : mêmes valeurs par défaut que les anciennes public const
+    // remplacées (User::NIVEAU_CONFIDENTIALITE_MAX,
     // ScanForm::RESOLUTION_MINIMALE, ProcessDocumentOcr::CONFIANCE_MINIMALE/
     // LONGUEUR_MINIMALE_TEXTE, RefreshDashboardStatsJob::PERIODE_JOURS).
     public function test_les_5_reglages_group_a_ont_les_memes_valeurs_par_defaut_que_les_anciennes_const(): void

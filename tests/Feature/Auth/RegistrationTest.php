@@ -5,10 +5,9 @@ namespace Tests\Feature\Auth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Inscription publique désactivée (2026-09-23, voir DECISIONS.md
-// "Inscription publique désactivée") : les comptes sont créés par un
-// administrateur ("Utilisateurs & Accès"). Remplace les tests du starter
-// kit qui vérifiaient l'inscription libre.
+// Inscription publique désactivée : les comptes sont créés par un
+// administrateur ("Utilisateurs & Accès"). Remplace les tests du starter kit
+// qui vérifiaient l'inscription libre.
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;

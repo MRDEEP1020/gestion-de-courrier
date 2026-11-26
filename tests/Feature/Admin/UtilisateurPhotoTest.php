@@ -9,8 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-// 2026-10-26 (retour utilisateur : « l'image profil ne fonctionne pas ») — la
-// photo est servie par l'application (UtilisateurPhotoController), jamais
+// — la photo est servie par l'application (UtilisateurPhotoController), jamais
 // par un lien direct vers le bucket privé du stockage.
 class UtilisateurPhotoTest extends TestCase
 {

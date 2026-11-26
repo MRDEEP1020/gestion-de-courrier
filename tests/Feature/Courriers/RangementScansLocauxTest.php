@@ -19,10 +19,9 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 // Module 1/2 — scans du dossier surveillé conservés et rangés sur le poste de
-// numérisation (2026-11-09, voir DECISIONS.md « Scans conservés et rangés sur
-// le poste de numérisation »). Le déplacement du fichier lui-même se fait
-// dans le navigateur (resources/js/scan-watcher.js) ; ici : le lien
-// scan → courrier et ce que le serveur accepte d'en dire.
+// numérisation. Le déplacement du fichier lui-même se fait dans le navigateur
+// (resources/js/scan-watcher.js); ici : le lien scan → courrier et ce que le
+// serveur accepte d'en dire.
 class RangementScansLocauxTest extends TestCase
 {
     use RefreshDatabase;
@@ -103,8 +102,8 @@ class RangementScansLocauxTest extends TestCase
         $this->assertSame('GEC-2026-TST-000321', $infos[0]['reference']);
     }
 
-    // Règle n°6 — le serveur ne révèle la référence que de courriers que la
-    // personne peut voir.
+    // Le serveur ne révèle la référence que de courriers que la personne peut
+    // voir.
     public function test_un_courrier_hors_perimetre_nest_jamais_revele(): void
     {
         $courrier = Courrier::create([

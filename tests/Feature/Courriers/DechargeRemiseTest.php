@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-27 (« arrange the décharge design as a real décharge ») — décharge
+// (« arrange the décharge design as a real décharge ») — décharge
 // imprimable (PDF) de la remise de l'original papier au service qui a
 // accepté le transfert : mêmes droits que la fiche du courrier.
 class DechargeRemiseTest extends TestCase
@@ -108,7 +108,7 @@ class DechargeRemiseTest extends TestCase
             ->assertNotFound();
     }
 
-    // 2026-10-28 — format réglable dans Paramètres système ; la séquence
+    // format réglable dans Paramètres système ; la séquence
     // reste l'id du transfert.
     public function test_le_numero_suit_le_format_choisi_dans_les_parametres(): void
     {
@@ -120,7 +120,7 @@ class DechargeRemiseTest extends TestCase
         $this->assertSame(sprintf('DCH-%d-%04d', now()->year, $transfert->id), $transfert->numero_decharge);
     }
 
-    // 2026-10-28 (« la date et heure de la décharge et la possibilité de mettre
+    // (« la date et heure de la décharge et la possibilité de mettre
     // le nom comme signature au cas où on ne veut pas imprimer »).
     private function htmlDecharge(TransfertService $transfert, Courrier $courrier): string
     {
@@ -129,7 +129,7 @@ class DechargeRemiseTest extends TestCase
         return view('pdf.decharge-remise', ['transfert' => $transfert, 'courrier' => $courrier->load('piecesJointes')])->render();
     }
 
-    // 2026-11-09 (« only the person receiving the doc should sign, the agent
+    // (« only the person receiving the doc should sign, the agent
     // shouldn't sign ») — l'accueil confirme la remise sans signer ; seul le
     // destinataire signe, et la décharge n'a qu'un cadre de signature.
     public function test_seul_le_destinataire_signe_et_son_nom_figure_sur_la_decharge(): void
@@ -151,7 +151,7 @@ class DechargeRemiseTest extends TestCase
         $html = $this->htmlDecharge($transfert, $courrier);
         $this->assertStringNotContainsString('<div class="signature">'.e($agent->name).'</div>', $html);
         $this->assertStringContainsString('Confirmée par '.e($agent->name), $html);
-        $this->assertStringContainsString('Remise confirmée dans GEC — sans signature', $html);
+        $this->assertStringContainsString('Remise confirmée dans GEC - sans signature', $html);
 
         $this->actingAs($responsable);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])

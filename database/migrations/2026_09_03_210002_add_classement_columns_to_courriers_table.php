@@ -8,9 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 3 — la proposition du système est stockée à part des valeurs
-        // saisies (type_document, service_id) : "l'agent peut valider ou corriger
-        // la classification proposée". La règle à l'origine est conservée (traçabilité).
+        // Garde la proposition du système à part des valeurs saisies, avec la règle d'origine pour la traçabilité.
         Schema::table('courriers', function (Blueprint $table) {
             $table->enum('classement_statut', ['non_classe', 'propose', 'valide', 'ignore'])
                 ->default('non_classe')->after('ocr_traite_le');

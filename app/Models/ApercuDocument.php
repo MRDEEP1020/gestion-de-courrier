@@ -4,8 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-// Module 9 — pages préparées pour l'aperçu sécurisé d'un document (2026-11-09,
-// voir App\Services\ApercuSecurise).
+// Pages préparées pour l'aperçu sécurisé d'un document.
 class ApercuDocument extends Model
 {
     public $timestamps = false;

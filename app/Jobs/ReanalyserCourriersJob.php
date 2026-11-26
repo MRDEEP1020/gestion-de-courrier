@@ -18,20 +18,10 @@ class ReanalyserCourriersJob implements ShouldQueue
 
     public int $tries = 3;
 
-    // Module 3 — relance le classement automatique sur les courriers existants :
-    // après création/modification d'une règle par l'administrateur, ou pour les
-    // courriers enregistrés avant la mise en service du module. Un seul job
-    // "chef d'orchestre" qui parcourt la table par paquets (Règle n°3) et
-    // délègue chaque courrier à IndexCourrierJob (Règle n°1) — jamais une boucle
-    // sur toute la table dans une action Livewire.
+    // Relance le classement automatique sur les courriers existants, par paquets, en déléguant chacun à l'indexation.
     public function __construct(public bool $tous = false) {}
 
-    /**
-     * Courriers concernés : par défaut ceux sans décision de l'agent
-     * (non classés ou proposition en attente). Avec $tous, également les
-     * validés/ignorés — IndexCourrierJob ne les touche que si la proposition
-     * change réellement.
-     */
+    /** Liste les courriers concernés : ceux sans décision de l'agent, ou tous avec l'option. */
     public static function cibles(bool $tous = false): Builder
     {
         return Courrier::query()
@@ -52,7 +42,7 @@ class ReanalyserCourriersJob implements ShouldQueue
         Log::info('Réanalyse du classement automatique planifiée', ['courriers' => $total, 'tous' => $this->tous]);
     }
 
-    // Règle n°1 — échec loggé de façon exploitable.
+    // Journalise l'échec de façon exploitable.
     public function failed(?Throwable $exception): void
     {
         Log::error('Échec de la réanalyse du classement automatique', [

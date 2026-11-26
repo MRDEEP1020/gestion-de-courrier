@@ -10,7 +10,7 @@ use App\Models\Profil;
 use App\Models\Service;
 use App\Models\User;
 use App\Notifications\CompteUtilisateurNotification;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\ReinitialisationMotDePasseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -33,7 +33,7 @@ class UserListTest extends TestCase
         return User::factory()->create(array_merge(['profil_id' => $profil->id], $attributs));
     }
 
-    // 2026-09-23, demande explicite de l'utilisateur ("we assign them in a
+    // demande explicite de l'utilisateur ("we assign them in a
     // department first before service") — un Département RACINE ponté au
     // service réel donné, même patron que CircuitCourrierTest::
     // departementPonte() (Module "Organisation" v2).
@@ -46,7 +46,7 @@ class UserListTest extends TestCase
         ]);
     }
 
-    // 2026-10-26 — tout utilisateur appartient à une entité (voir
+    // tout utilisateur appartient à une entité (voir
     // UserList::ajouter()/enregistrerEdition()) : rattache $user à un
     // département ponté, comme le ferait la cascade.
     private function rattacherAUneEntite(User $user): OrganizationUnit
@@ -114,7 +114,7 @@ class UserListTest extends TestCase
         $component->set('statutFiltre', 'actif')->assertDontSee('Filtrable');
     }
 
-    // 2026-09-23, demande explicite de l'utilisateur ("on the table...
+    // demande explicite de l'utilisateur ("on the table...
     // change the service to department... since we assign them in a
     // department first before service") — la colonne affiche le Département
     // de l'organigramme, pas le nom brut du service, même quand le pont est
@@ -141,7 +141,7 @@ class UserListTest extends TestCase
             ->assertDontSee('Sinistre Santé');
     }
 
-    // 2026-09-23, demande explicite de l'utilisateur ("i added one
+    // demande explicite de l'utilisateur ("i added one
     // collaborateur under a department but it doesn't show it on user
     // list") — un rattachement de TRAVAIL direct (organization_unit_user,
     // ajouté depuis l'onglet "Utilisateurs" de la page Organisation) doit
@@ -176,7 +176,7 @@ class UserListTest extends TestCase
             ->assertSee('Collaborateur DI');
     }
 
-    // 2026-09-23, demande explicite de l'utilisateur ("what about those
+    // demande explicite de l'utilisateur ("what about those
     // responsable too") — être le RESPONSABLE désigné d'une entité
     // (responsible_user_id, "Définir comme responsable" sur la page
     // Organisation) doit aussi apparaître ici, même sans rattachement de
@@ -259,10 +259,10 @@ class UserListTest extends TestCase
         $this->assertSame(2, $cree->niveau_confidentialite);
         $this->assertTrue($cree->actif);
 
-        Notification::assertSentTo($cree, ResetPassword::class);
+        Notification::assertSentTo($cree, ReinitialisationMotDePasseNotification::class);
     }
 
-    // 2026-10-09 — retour utilisateur direct ("WHY IF I CHOSE DEPARTMENT
+    // retour utilisateur direct ("WHY IF I CHOSE DEPARTMENT
     // AND SITE AND ORGANISATION WHEN CREATING OR MODIFYING ET USER IT
     // DOESN'T AUTOMATICALLY ADD THEM ON THE ORGANISATIONS HIERACHARY") :
     // la cascade ne résolvait jusqu'ici QUE users.service_id (le pont),
@@ -306,7 +306,7 @@ class UserListTest extends TestCase
             ->assertHasErrors(['ajoutNom', 'ajoutPrenom', 'ajoutEmail', 'ajoutProfilId']);
     }
 
-    // 2026-10-26 (« chaque user doit être dans une direction, département,
+    // (« chaque user doit être dans une direction, département,
     // service ») — remplace l'ancienne règle « une réceptionniste sans
     // service » : sans entité, le compte n'est pas créé.
     public function test_ajouter_un_utilisateur_sans_entite_est_refuse(): void
@@ -410,12 +410,12 @@ class UserListTest extends TestCase
         $this->assertSame(3, $apres->niveau_confidentialite);
         $this->assertFalse($apres->actif);
         $this->assertTrue($apres->organizationUnits()->where('organization_units.id', $autreDepartement->id)->wherePivot('is_primary', true)->exists());
-        // 2026-10-09 (audit "list me all") — actif a changé ICI, priorité
+        // (audit "list me all") — actif a changé ICI, priorité
         // sur "modifie" (voir UserList::enregistrerEdition()).
         Notification::assertSentTo($agent, CompteUtilisateurNotification::class, fn ($n) => $n->action === 'desactive' && $n->envoyePar?->id === $admin->id);
     }
 
-    // 2026-10-09 (audit "list me all") — niveau de confidentialité changé,
+    // (audit "list me all") — niveau de confidentialité changé,
     // actif INCHANGÉ : branche "modifie", pas "desactive".
     public function test_modifier_le_niveau_de_confidentialite_notifie_modifie(): void
     {
@@ -502,7 +502,7 @@ class UserListTest extends TestCase
 
     public function test_retirer_lentite_dun_utilisateur_est_refuse(): void
     {
-        // 2026-10-26 — même règle que la création : un compte ne peut plus
+        // même règle que la création : un compte ne peut plus
         // être laissé sans entité (remplace la règle du 2026-09-22).
         $admin = $this->utilisateurAvecProfil('Administrateur');
         $serviceInitial = Service::factory()->create();
@@ -558,7 +558,7 @@ class UserListTest extends TestCase
 
         $component->call('basculerActif', $agent->id);
         $this->assertFalse($agent->fresh()->actif);
-        // 2026-10-09 (audit "list me all") — un compte désactivé ne
+        // (audit "list me all") — un compte désactivé ne
         // comprendrait sinon jamais pourquoi il ne peut plus se connecter.
         Notification::assertSentTo($agent, CompteUtilisateurNotification::class, fn ($n) => $n->action === 'desactive' && $n->envoyePar?->id === $admin->id);
 
@@ -567,8 +567,8 @@ class UserListTest extends TestCase
         Notification::assertSentTo($agent, CompteUtilisateurNotification::class, fn ($n) => $n->action === 'active' && $n->envoyePar?->id === $admin->id);
     }
 
-    // Un compte désactivé ne peut réellement plus se connecter (Règle n°6 —
-    // "Activer le compte" doit avoir un effet réel, voir
+    // Un compte désactivé ne peut réellement plus se connecter ("Activer le
+    // compte" doit avoir un effet réel, voir
     // FortifyServiceProvider::authenticateUsing()).
     public function test_un_compte_desactive_ne_peut_plus_se_connecter(): void
     {
@@ -589,7 +589,7 @@ class UserListTest extends TestCase
 
         Livewire::test(UserList::class)->call('reinitialiserMotDePasse', $agent->id);
 
-        Notification::assertSentTo($agent, ResetPassword::class);
+        Notification::assertSentTo($agent, ReinitialisationMotDePasseNotification::class);
     }
 
     // ===== Gestion des permissions =====
@@ -700,8 +700,7 @@ class UserListTest extends TestCase
         $this->assertSame($component->get('modules')->count(), $resume['modulesActifs']);
     }
 
-    // ===== Destinataires de transfert (relocalisé depuis l'ancienne page,
-    // voir DECISIONS.md "Destinataires de transfert") =====
+    // ===== Destinataires de transfert =====
 
     public function test_ajouter_puis_retirer_un_destinataire_autorise(): void
     {
@@ -758,14 +757,12 @@ class UserListTest extends TestCase
 
         $this->assertNotContains($agent->id, $disponibles);
 
-        // Règle n°6 — même si l'id posté est le sien, l'action reste un no-op.
+        // Même si l'id posté est le sien, l'action reste un no-op.
         $component->call('ajouterDestinataire', $agent->id);
         $this->assertFalse(User::find($agent->id)->destinatairesTransfert->contains('id', $agent->id));
     }
 
-    // 2026-10-07 — même patron "deux boîtes" que les destinataires
-    // personne, sur Service (voir DECISIONS.md "Destinataires de
-    // transfert — services").
+    // même patron "deux boîtes" que les destinataires personne, sur Service.
     public function test_ajouter_puis_retirer_un_service_destinataire(): void
     {
         $admin = $this->utilisateurAvecProfil('Administrateur');
@@ -809,7 +806,7 @@ class UserListTest extends TestCase
         $this->assertFalse($agentApres->destinatairesTransfertServices->contains('id', $dg->id));
     }
 
-    // 2026-09-24 — lien "Gérer cet utilisateur" de la page Organisation :
+    // lien "Gérer cet utilisateur" de la page Organisation :
     // ouvre directement la modale "Modifier" de ce compte, cascade
     // pré-remplie depuis son service réel.
     public function test_le_parametre_modifier_ouvre_directement_la_fiche_du_compte(): void
@@ -826,7 +823,7 @@ class UserListTest extends TestCase
             ->assertSet('editionDepartementSelectionneId', $departement->id);
     }
 
-    // 2026-09-24 ("make the all modify modal to show the correct
+    // ("make the all modify modal to show the correct
     // informations") — la modale affiche la même position que la colonne
     // "Département" de la table, pas seulement le pont service_id.
     public function test_la_modale_preremplit_lentite_dont_lutilisateur_est_responsable(): void
@@ -872,7 +869,7 @@ class UserListTest extends TestCase
         $this->assertSame($service->id, $collaborateur->fresh()->service_id);
     }
 
-    // 2026-10-26 — un compte relié à un service absent de l'organigramme
+    // un compte relié à un service absent de l'organigramme
     // (agent "AC") n'a pas d'entité : son service n'est jamais effacé en
     // silence (bug réel du 2026-09-24), mais l'admin doit lui choisir une
     // entité avant d'enregistrer.

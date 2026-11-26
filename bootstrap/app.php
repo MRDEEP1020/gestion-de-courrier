@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Middleware\DeconnecterCompteDesactive;
+use App\Http\Middleware\EntetesSecurite;
 use App\Http\Middleware\ExigerMotDePasseAJour;
+use App\Http\Middleware\ForcerHttps;
 use App\Http\Middleware\SetLocale;
 use App\Jobs\ArchiverCourriersTraitesJob;
 use App\Jobs\CalculerOccupationStockageJob;
-use App\Models\OccupationStockage;
 use App\Jobs\ConvertirArchivesPdfaJob;
 use App\Jobs\PreparerApercusManquantsJob;
 use App\Jobs\RecalculerConservationJob;
@@ -13,14 +15,17 @@ use App\Jobs\RefreshStatistiquesJob;
 use App\Jobs\SauvegarderDocumentsLocalementJob;
 use App\Jobs\SendMailAlertJob;
 use App\Jobs\VerifierIntegriteFichiersJob;
+use App\Models\OccupationStockage;
 use App\Services\EtatSysteme;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,47 +35,42 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Bascule FR/EN demandée par l'utilisateur (2026-09-07) — voir
-        // App\Http\Middleware\SetLocale et DECISIONS.md.
-        // 2026-11-11 — ExigerMotDePasseAJour : mot de passe expiré ou jamais
-        // choisi, renouvellement obligatoire avant toute page.
-        $middleware->web(append: [SetLocale::class, ExigerMotDePasseAJour::class]);
+        // Ajoute les middlewares de langue, de renouvellement du mot de passe, de déconnexion des comptes désactivés, de limitation de débit et de session unique après un changement de mot de passe.
+        // LimiterAccesRestreint : un lien d'e-mail ouvert sans être connecté ne donne accès qu'à son courrier.
+        $middleware->web(append: [SetLocale::class, AuthenticateSession::class, DeconnecterCompteDesactive::class, \App\Http\Middleware\LimiterAccesRestreint::class, ExigerMotDePasseAJour::class, ThrottleRequests::using('web')]);
+
+        // Limite les hôtes acceptés à celui de l'application et ses sous-domaines, pour qu'un hôte inventé ne fabrique pas de liens vers un autre site.
+        $middleware->trustHosts();
+
+        // Impose le https et ajoute les en-têtes de sécurité sur toutes les routes.
+        $middleware->append([ForcerHttps::class, EntetesSecurite::class]);
     })
     ->withSchedule(function (Schedule $schedule): void {
-        // Module 9 — PREMIÈRE tâche planifiée de tout ce projet (voir
-        // DECISIONS.md : le Scheduler n'avait jamais été câblé avant ce
-        // changement, "Dossiers & Archives", 2026-09-21). Nécessite un vrai
-        // cron `* * * * * php artisan schedule:run` en production (ou
-        // `php artisan schedule:work` en développement) — sans ça, rien ne
-        // se déclenche, y compris en production.
+        // Déclare les tâches planifiées, qui exigent un vrai cron ou la commande de planification pour se déclencher.
         $schedule->job(new ArchiverCourriersTraitesJob)
             ->everyFifteenMinutes()
             ->name('archiver-courriers-traites')
             ->withoutOverlapping();
 
-        // Module 5/7 — alertes SLA "bientôt en retard"/"en retard" + relances
-        // (2026-09-23, voir DECISIONS.md "SLA et alertes"). Toutes les
-        // heures : le SLA se compte en jours, l'anti-doublon est dans le job.
+        // Envoie toutes les heures les alertes de retard et les relances.
         $schedule->job(new SendMailAlertJob)
             ->hourly()
             ->name('alertes-sla')
             ->withoutOverlapping();
 
-        // Module 10 — délai moyen de traitement du tableau de bord.
+        // Recalcule le délai moyen de traitement du tableau de bord.
         $schedule->job(new RefreshDashboardStatsJob)
             ->everyFifteenMinutes()
             ->name('statistiques-tableau-de-bord')
             ->withoutOverlapping();
 
-        // Module 10 étendu (2026-10-30) — cubes de la page « Dashboard statistiques ».
+        // Recalcule les chiffres de la page des statistiques.
         $schedule->job(new RefreshStatistiquesJob)
             ->everyFifteenMinutes()
             ->name('statistiques-page')
             ->withoutOverlapping();
 
-        // Module 9 — conformité de l'archivage (2026-10-30, voir DECISIONS.md) :
-        // intégrité des fichiers chaque nuit, échéances de conservation chaque
-        // nuit, rattrapage des copies PDF/A chaque heure.
+        // Lance les contrôles d'archivage : intégrité chaque nuit, échéances chaque nuit et copies PDF/A chaque heure.
         $schedule->job(new VerifierIntegriteFichiersJob)
             ->dailyAt('02:00')
             ->name('integrite-fichiers')
@@ -81,13 +81,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ->name('conservation-archives')
             ->withoutOverlapping();
 
-        // Rattrapage (2026-11-09) : une tâche de nuit manquée (machine éteinte
-        // à 02:00/03:00) n'est jamais rejouée par le planificateur — constaté
-        // du 30/10 au 05/11 sur le poste de développement. Si le dernier
-        // passage date de plus de 26 h (ou n'a jamais eu lieu), elle repart à
-        // la demi-heure suivante ; sur un serveur allumé la nuit, la
-        // condition n'est jamais vraie. À la demi-heure pour ne jamais tomber
-        // en même temps que 02:00/03:00.
+        // Rattrape une tâche de nuit manquée si le dernier passage date de plus de 26 heures.
         $enRetard = fn (string $cle) => fn () => ($dernier = Cache::get($cle)) === null
             || Carbon::parse($dernier)->lt(now()->subHours(26));
 
@@ -108,8 +102,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ->name('archives-pdfa')
             ->withoutOverlapping();
 
-        // 2026-11-09 — occupation du stockage (Sécurité & Audit › Stockage) :
-        // chaque nuit, avec le même rattrapage que les tâches ci-dessus.
+        // Calcule chaque nuit l'occupation du stockage, avec le même rattrapage.
         $schedule->job(new CalculerOccupationStockageJob)
             ->dailyAt('04:00')
             ->name('occupation-stockage')
@@ -121,32 +114,39 @@ return Application::configure(basePath: dirname(__DIR__))
             ->name('occupation-stockage-rattrapage')
             ->withoutOverlapping();
 
-        // 2026-11-09 — pages de l'aperçu sécurisé des documents antérieurs
-        // (voir App\Services\ApercuSecurise), par lots.
+        // Prépare par lots les pages d'aperçu des anciens documents.
         $schedule->job(new PreparerApercusManquantsJob)
             ->hourlyAt(15)
             ->when(fn () => (bool) config('services.archivage.apercu_auto'))
             ->name('apercus-securises')
             ->withoutOverlapping();
 
-        // 2026-11-11 — copie de secours sur le PC, rangée par dossier de
-        // classement (ZIP chiffrés, voir App\Services\SauvegardeLocale) :
-        // incrémentale, chaque heure ; rien tant qu'elle n'est pas configurée.
+        // Synchronise chaque heure la copie de secours sur le PC, une fois configurée.
         $schedule->job(new SauvegarderDocumentsLocalementJob)
             ->hourlyAt(50)
             ->name('sauvegarde-locale')
             ->withoutOverlapping();
 
-        // Battement du planificateur (2026-10-30) : s'il cesse (aucun
-        // schedule:run / schedule:work), alertes, archivage et statistiques
-        // s'arrêtent sans erreur visible — constaté du 20 au 30/10. Sécurité
-        // & Audit et un bandeau administrateur le signalent (voir
-        // App\Services\EtatSysteme).
+        // Fait battre le planificateur, pour signaler son arrêt dans la page de sécurité et le bandeau administrateur.
         $schedule->call(fn () => Cache::forever(EtatSysteme::CLE_BATTEMENT, now()->toIso8601String()))
             ->everyMinute()
             ->name('battement-planificateur');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Alimente le « Moniteur d'erreurs » : réponses 4xx/5xx du web, et exceptions des commandes et des files.
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $reponse, Throwable $e, Request $requete) {
+            \App\Models\JournalErreur::enregistrer($e, $requete, $reponse->getStatusCode());
+
+            return $reponse;
+        });
+        $exceptions->report(function (Throwable $e) {
+            // Ignore les commandes inconnues (ex. l'extension de l'éditeur qui appelle ide-helper).
+            if (app()->runningInConsole() && ! app()->runningUnitTests()
+                && ! $e instanceof \Symfony\Component\Console\Exception\CommandNotFoundException) {
+                \App\Models\JournalErreur::enregistrer($e);
+            }
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

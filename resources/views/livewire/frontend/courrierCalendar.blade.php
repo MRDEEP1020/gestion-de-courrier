@@ -1,10 +1,4 @@
-{{-- Vue "Calendrier" des échéances SLA (2026-10-05, référence visuelle
-     Outlook fournie par l'utilisateur) : chrome de navigation calqué sur la
-     capture (mini-calendrier, Aujourd'hui/flèches, colonnes de jour), mais
-     SANS grille horaire — date_limite est une DATE, pas de composante heure
-     (voir commentaire d'en-tête de CourrierCalendar.php). Les courriers
-     apparaissent en puces "toute la journée" sous l'en-tête de chaque
-     colonne, comme Outlook le fait déjà pour ses événements sans heure. --}}
+{{-- Affiche le calendrier des échéances, calqué sur Outlook, avec un mini-calendrier et la navigation par semaine. --}}
 <section class="w-full">
     <flux:breadcrumbs>
         <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
@@ -16,10 +10,10 @@
     <flux:subheading>{{ __('Courriers par échéance SLA (date_limite), semaine de travail Lun-Ven.') }}</flux:subheading>
 
     <div class="mt-4 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        {{-- Mini-calendrier : navigation par mois, clic sur un jour pour y déplacer la semaine affichée. --}}
+        {{-- Navigue par mois dans le mini-calendrier, un clic sur un jour déplaçant la semaine affichée. --}}
         <div class="shrink-0">
             <div class="flex items-center justify-between">
-                <flux:text class="font-semibold capitalize">{{ $this->libelleMoisMini() }}</flux:text>
+                <flux:text class="font-semibold capitalize">{{ $this->libelleMoisMini }}</flux:text>
                 <div class="flex items-center gap-1">
                     <flux:button size="xs" variant="ghost" icon="chevron-up" wire:click="moisPrecedent" :aria-label="__('Mois précédent')" />
                     <flux:button size="xs" variant="ghost" icon="chevron-down" wire:click="moisSuivant" :aria-label="__('Mois suivant')" />
@@ -32,7 +26,7 @@
                 @endforeach
             </div>
 
-            @foreach ($this->joursMoisMini() as $semaine)
+            @foreach ($this->joursMoisMini as $semaine)
                 <div class="grid grid-cols-7 gap-y-1 text-center text-sm">
                     @foreach ($semaine as $jour)
                         <button
@@ -53,7 +47,7 @@
             @endforeach
         </div>
 
-        {{-- Semaine de travail : en-tête de navigation + 5 colonnes Lun-Ven. --}}
+        {{-- Affiche la semaine de travail : navigation en en-tête et cinq colonnes du lundi au vendredi. --}}
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-3">
                 <flux:button variant="outline" wire:click="allerAujourdhui">{{ __("Aujourd'hui") }}</flux:button>
@@ -61,15 +55,14 @@
                     <flux:button size="sm" variant="ghost" icon="chevron-left" wire:click="semainePrecedente" :aria-label="__('Semaine précédente')" />
                     <flux:button size="sm" variant="ghost" icon="chevron-right" wire:click="semaineSuivante" :aria-label="__('Semaine suivante')" />
                 </div>
-                <flux:heading level="2" class="capitalize">{{ $this->libellePeriode() }}</flux:heading>
+                <flux:heading level="2" class="capitalize">{{ $this->libellePeriode }}</flux:heading>
             </div>
 
-            <div class="mt-4 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
-                {{-- En-têtes de jour (numéro + libellé) : seule partie qui reste
-                     hors de la zone qui défile. --}}
+            <div class="mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:bg-transparent dark:border-zinc-700">
+                {{-- Garde les en-têtes de jour hors de la zone qui défile. --}}
                 <div class="grid grid-cols-[3rem_repeat(5,1fr)] gap-px bg-zinc-200 dark:bg-zinc-700">
                     <div class="bg-white dark:bg-zinc-900"></div>
-                    @foreach ($this->joursSemaine() as $jour)
+                    @foreach ($this->joursSemaine as $jour)
                         <div class="bg-white p-2 dark:bg-zinc-900">
                             <div class="flex items-baseline gap-1.5 {{ $jour['estAujourdhui'] ? 'text-brand-accent' : '' }}">
                                 <span class="text-lg font-semibold">{{ $jour['numero'] }}</span>
@@ -79,16 +72,7 @@
                     @endforeach
                 </div>
 
-                {{-- Grille horaire (2026-10-05, "THE SHOULD BE TIME LIKE FOR
-                     OUTLOOK") — le bandeau "toute la journée" (courriers sans
-                     heure, date_limite seule) VIT DÉSORMAIS DANS la même zone
-                     qui défile que les heures ("WHY THERE UP IT SHOULD BE
-                     INSIDE THE TIMELINE", 2026-10-05) : épinglé en haut via
-                     `sticky` au lieu d'être dans un bloc séparé au-dessus,
-                     comme Outlook le fait réellement (bandeau collé en haut
-                     de la grille horaire, pas une boîte à part). Un courrier
-                     AVEC une heure réelle (chrono_fin_le) est positionné dans
-                     la grille en dessous à sa vraie heure. --}}
+                {{-- Affiche la grille horaire, avec le bandeau « toute la journée » dans la même zone. --}}
                 <div
                     class="relative max-h-[70vh] overflow-y-auto border-t border-zinc-200 dark:border-zinc-700"
                     x-data
@@ -107,14 +91,14 @@
                 >
                     <div x-ref="bandeauJournee" class="sticky top-0 z-30 grid grid-cols-[3rem_repeat(5,1fr)] gap-px bg-zinc-200 dark:bg-zinc-700">
                         <div class="bg-white dark:bg-zinc-900"></div>
-                        @foreach ($this->joursSemaine() as $jour)
-                            @php $donneesJour = $this->courriersParJour()[$jour['date']]; @endphp
+                        @foreach ($this->joursSemaine as $jour)
+                            @php $donneesJour = $this->courriersParJour[$jour['date']]; @endphp
                             <div class="space-y-1 bg-white p-2 dark:bg-zinc-900">
                                 @foreach ($donneesJour['puces'] as $puce)
                                     @php
                                         $titre = $puce['numero_reference'];
                                         if ($puce['affecte_nom']) {
-                                            $titre .= ' — '.__('Affecté à :nom', ['nom' => $puce['affecte_nom']]);
+                                            $titre .= ' - '.__('Affecté à :nom', ['nom' => $puce['affecte_nom']]);
                                         }
                                         if ($puce['affecte_par_nom'] && $puce['affecte_par_nom'] !== $puce['affecte_nom']) {
                                             $titre .= ' ('.__('par :nom', ['nom' => $puce['affecte_par_nom']]).')';
@@ -137,10 +121,7 @@
                                                 <span class="mt-0.5 block truncate opacity-80">{{ $puce['expediteur'] }}</span>
                                             @endif
                                         </div>
-                                        {{-- Avatars empilés : "affecté par" derrière, "affecté à" devant
-                                             (2026-10-05, "the persone who affected it to them should also
-                                             appear on the collaborateur side too") — masqué si c'est la
-                                             même personne (auto-affectation), pour ne pas doubler l'avatar. --}}
+                                        {{-- Empile les avatars, « affecté par » derrière et « affecté à » devant. --}}
                                         @if ($puce['affecte_initiales'])
                                             <div class="flex shrink-0 -space-x-1.5">
                                                 @if ($puce['affecte_par_initiales'] && $puce['affecte_par_nom'] !== $puce['affecte_nom'])
@@ -165,26 +146,21 @@
                         @endforeach
                     </div>
 
-                    {{-- Contexte de positionnement local, isolé du bandeau
-                         sticky ci-dessus : son propre "top: 0" correspond au
-                         début de 00:00, quelle que soit la hauteur (variable)
-                         du bandeau. --}}
+                    {{-- Crée un contexte de positionnement local, isolé du bandeau fixe. --}}
                     <div class="relative">
                         <div class="grid grid-cols-[3rem_repeat(5,1fr)] gap-px bg-zinc-200 dark:bg-zinc-700">
                             @foreach (range(0, 23) as $heure)
                                 <div class="h-16 bg-white px-1 pt-0.5 text-right text-[10px] text-zinc-400 dark:bg-zinc-900">
                                     {{ sprintf('%02d:00', $heure) }}
                                 </div>
-                                @foreach ($this->joursSemaine() as $jour)
+                                @foreach ($this->joursSemaine as $jour)
                                     <div class="h-16 border-t border-dashed border-zinc-100 bg-white dark:border-zinc-800 dark:bg-zinc-900"></div>
                                 @endforeach
                             @endforeach
                         </div>
 
-                        {{-- Confinée à la colonne d'AUJOURD'HUI uniquement (2026-10-05,
-                             "CHECK THE OVERLAP" — s'étendait sur toute la largeur de la
-                             semaine et traversait des événements d'autres jours). --}}
-                        @php $indexAujourdhui = collect($this->joursSemaine())->search(fn ($j) => $j['estAujourdhui']); @endphp
+                        {{-- Limite la ligne de l'heure actuelle à la colonne d'aujourd'hui. --}}
+                        @php $indexAujourdhui = collect($this->joursSemaine)->search(fn ($j) => $j['estAujourdhui']); @endphp
                         @if ($indexAujourdhui !== false)
                             <div
                                 x-ref="ligneMaintenant"
@@ -196,16 +172,14 @@
                             </div>
                         @endif
 
-                        {{-- Courriers à heure fixe (chrono_fin_le) : placés dans la
-                             bonne cellule heure/jour via grid-row + grid-column,
-                             décalés verticalement dans l'heure par la minute. --}}
+                        {{-- Place les courriers à heure fixe dans la bonne cellule, décalés selon la minute. --}}
                         <div class="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-[3rem_repeat(5,1fr)] grid-rows-[repeat(24,4rem)]">
-                            @foreach ($this->joursSemaine() as $i => $jour)
-                                @foreach ($this->courriersParJour()[$jour['date']]['minutees'] as $evenement)
+                            @foreach ($this->joursSemaine as $i => $jour)
+                                @foreach ($this->courriersParJour[$jour['date']]['minutees'] as $evenement)
                                     @php
-                                        $titreEvenement = $evenement['heure_libelle'].' — '.$evenement['numero_reference'];
+                                        $titreEvenement = $evenement['heure_libelle'].' - '.$evenement['numero_reference'];
                                         if ($evenement['affecte_nom']) {
-                                            $titreEvenement .= ' — '.__('Affecté à :nom', ['nom' => $evenement['affecte_nom']]);
+                                            $titreEvenement .= ' - '.__('Affecté à :nom', ['nom' => $evenement['affecte_nom']]);
                                         }
                                     @endphp
                                     <a
@@ -220,11 +194,7 @@
                                             'bg-brand-danger-light border-brand-danger-dark text-brand-danger-dark' => $evenement['statut_sla'] === \App\Services\SlaCalculatorService::EN_RETARD,
                                         ])
                                     >
-                                        {{-- Pas d'heure dans le titre (2026-10-05, "LOOK HOW THE
-                                             TIME BOXE IS STRUCTURED") — Outlook ne répète jamais
-                                             l'heure dans la carte, la position dans la grille la
-                                             porte déjà ; l'heure reste disponible au survol (title
-                                             de l'<a>, voir $titreEvenement ci-dessus). --}}
+                                        {{-- Retire l'heure du titre, la position dans la grille la portant déjà. --}}
                                         <span class="truncate font-semibold">{{ $evenement['objet'] ?: $evenement['numero_reference'] }}</span>
                                         @if ($evenement['expediteur'] || $evenement['affecte_nom'])
                                             <span class="truncate opacity-80">{{ $evenement['expediteur'] ?: $evenement['affecte_nom'] }}</span>

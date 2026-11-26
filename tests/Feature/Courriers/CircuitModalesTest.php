@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-28 (« all button in the circuit de traitement should have a modal
+// (« all button in the circuit de traitement should have a modal
 // … well design ») — chaque action de l'onglet Circuit ouvre une modale
 // <x-circuit.modale> ; refermée par ShowCourrier::executer() après l'action,
 // laissée ouverte quand un champ obligatoire manque (erreur affichée dedans).
@@ -127,7 +127,7 @@ class CircuitModalesTest extends TestCase
         $this->assertSame('enregistre', $courrier->refresh()->statut);
     }
 
-    // 2026-10-29 (« it should appear only when a condition is met not all of
+    // (« it should appear only when a condition is met not all of
     // it like that », ordre choisi : remise → signature → affectation) — une
     // étape à la fois, chacune dans sa modale, refusée côté serveur avant son
     // tour.
@@ -199,7 +199,7 @@ class CircuitModalesTest extends TestCase
         $this->assertGreaterThan($debutGeneral, $lienBordereau, 'lien du bordereau dans l\'onglet Général, plus dans l\'en-tête');
     }
 
-    // 2026-10-30, bug réel (capture : « Choisissez un collaborateur du
+    // bug réel (capture : « Choisissez un collaborateur du
     // service. » alors que le menu affichait « Collaborateur Trésorerie ») —
     // signer la réception sur la fiche remettait la présélection à vide ;
     // « Affecter » juste après échouait sans que le menu ait été touché.
@@ -222,7 +222,7 @@ class CircuitModalesTest extends TestCase
         $this->assertSame($collaborateur->id, $courrier->affectationCourante->user_id);
     }
 
-    // 2026-10-30 (capture du collaborateur, choix « bouton direct, pas de
+    // (capture du collaborateur, choix « bouton direct, pas de
     // menu ») — une seule action secondaire (« Mettre en attente » pour le
     // collaborateur affecté) : bouton direct, pas de menu « Autres actions ».
     public function test_une_seule_action_secondaire_saffiche_en_bouton_direct(): void
@@ -245,7 +245,7 @@ class CircuitModalesTest extends TestCase
             ->assertSee(__('Autres actions'));
     }
 
-    // 2026-10-29 (« le bouton Marquer original doit être marqué avant de
+    // (« le bouton Marquer original doit être marqué avant de
     // traiter le courrier ») — filet de sécurité : même affecté par un autre
     // chemin que l'écran, le courrier ne se traite pas avant la remise.
     public function test_le_traitement_attend_la_remise_de_loriginal(): void
@@ -273,7 +273,7 @@ class CircuitModalesTest extends TestCase
         $this->assertSame('en_traitement', $courrier->refresh()->statut);
     }
 
-    // 2026-10-29 (« i wanted the circuit to appear beside those buttons rather
+    // (« i wanted the circuit to appear beside those buttons rather
     // than in the tab since they are hidden there ») — boutons dans l'en-tête,
     // modales hors des onglets, plus rien d'actionnable dans l'onglet Circuit.
     public function test_les_actions_de_letape_sont_dans_len_tete_et_plus_dans_longlet(): void
@@ -301,7 +301,7 @@ class CircuitModalesTest extends TestCase
         $this->assertStringNotContainsString(__('Valider'), $onglet);
         $this->assertStringContainsString(e(__('Les actions de l\'étape en cours sont en haut de la page, à côté de « Retour à la liste ».')), $onglet);
 
-        // 2026-10-29 (« rename the circuit de traitement since it now
+        // (« rename the circuit de traitement since it now
         // displays only the décharge ») — l'onglet s'appelle « Décharge ».
         $this->assertStringNotContainsString(__('Circuit de traitement'), $html);
         $this->assertMatchesRegularExpression('/onglet = \'circuit\'".*?'.preg_quote(__('Décharge'), '/').'/s', $html);

@@ -10,7 +10,7 @@ class RegleClassement extends Model
 {
     use HasFactory;
 
-    // Module 3 — règle simple, éditable par un Administrateur (voir RegleClassementPolicy).
+    // Règle de classement simple, modifiable par un administrateur.
     protected $table = 'regles_classement';
 
     public const CHAMPS = ['objet', 'expediteur', 'texte_ocr'];

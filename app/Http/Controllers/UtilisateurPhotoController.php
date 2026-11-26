@@ -11,17 +11,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class UtilisateurPhotoController extends Controller
 {
-    // 2026-10-26 (retour utilisateur : « l'image profil ne fonctionne pas »)
-    // — la photo était affichée par un lien DIRECT vers le stockage
-    // (http://127.0.0.1:9000/gec/avatars/…) : le bucket est privé (403), et un
-    // lien http sur la page https://gecs.test serait de toute façon bloqué.
-    // L'application la sert elle-même, comme l'aperçu des documents
-    // (CourrierDocumentApercuController) : même origine, utilisateur connecté.
-    // Toute personne connectée peut voir la photo d'un collègue (elle apparaît
-    // dans les listes, l'affectation, l'organisation).
+    // Sert la photo d'un utilisateur depuis l'application, car le stockage est privé, à toute personne connectée.
     public function __invoke(User $user): StreamedResponse
     {
-        if (! $user->photo_path) {
+        // Tire le type de l'image d'une liste fermée, jamais du fichier stocké.
+        $type = match (strtolower(pathinfo((string) $user->photo_path, PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            default => null,
+        };
+
+        if ($type === null) {
             throw new NotFoundHttpException;
         }
 
@@ -32,10 +32,10 @@ class UtilisateurPhotoController extends Controller
                 throw new NotFoundHttpException;
             }
 
-            // Le chemin change à chaque nouvelle photo (identifiant unique,
-            // voir AvatarService) : l'URL peut être mise en cache sans risque.
+            // Permet la mise en cache, car le chemin change à chaque nouvelle photo.
             return Storage::disk('s3')->response($user->photo_path, null, [
                 'Cache-Control' => 'private, max-age=86400',
+                'Content-Type' => $type,
             ]);
         } catch (FilesystemException $e) {
             Log::error('Stockage S3 injoignable lors de l\'affichage d\'une photo de profil', ['user_id' => $user->id, 'exception' => $e->getMessage()]);

@@ -1,20 +1,15 @@
-{{-- Fond posé ICI directement, pas seulement sur <body> (2026-09-18,
-     demande explicite de l'utilisateur : le fond de la zone de contenu
-     principal ne correspondait pas à celui de l'image) — la zone
-     [grid-area:main] de <flux:main> n'a par défaut AUCUN fond propre
-     (transparente, voir vendor/livewire/flux/stubs/.../flux/main.blade.php),
-     dépendant donc de ce qui est visuellement derrière elle plutôt que
-     d'afficher la couleur de façon garantie. Posé explicitement sur cette
-     boîte précise pour ne plus dépendre de cette transparence. Couleur
-     exacte #F5F8FC (2026-09-18, demande explicite de l'utilisateur) — déjà
-     le token --color-brand-surface (app.css, "fond de page général") plutôt
-     qu'une nouvelle valeur ad hoc. --}}
+{{-- Accès limité à un courrier (lien d'e-mail ou de push sans être connecté) : mise en page sans menu ni navigation. --}}
+@if (\App\Services\AccesRestreint::actif())
+<x-layouts::app.restreint :title="$title ?? null">
+    {{ $slot }}
+</x-layouts::app.restreint>
+@else
+{{-- Pose le fond directement sur la zone de contenu, pas seulement sur le corps de la page. --}}
 <x-layouts::app.sidebar :title="$title ?? null">
     <flux:main class="bg-brand-surface dark:bg-zinc-800">
-        {{-- Garde-fou de déploiement (2026-10-30, voir DECISIONS.md "Archivage :
-             conformité") : un planificateur arrêté coupe alertes, relances,
-             archivage et contrôles sans aucune erreur visible — signalé ici
-             aux seuls profils qui ont accès à Sécurité & Audit. --}}
+        {{-- Invite à activer les notifications de bureau tant que ce navigateur ne les a pas autorisées (comme WhatsApp Web). --}}
+        <x-push-banniere />
+        {{-- Signale un planificateur arrêté, qui coupe alertes, relances, archivage et contrôles sans erreur visible. --}}
         @if (auth()->user()?->hasPrivilege('administration.audit') && ! App\Services\EtatSysteme::planificateurActif())
             <flux:callout variant="danger" icon="exclamation-triangle" class="mb-6">
                 <flux:callout.heading>{{ __('Le planificateur ne tourne pas') }}</flux:callout.heading>
@@ -24,8 +19,7 @@
                 </flux:callout.text>
             </flux:callout>
         @endif
-        {{-- 2026-11-11 — préavis d'expiration du mot de passe
-             (User::MOT_DE_PASSE_PREAVIS_JOURS), puis confirmation du renouvellement. --}}
+        {{-- Prévient de l'expiration prochaine du mot de passe, puis confirme son renouvellement. --}}
         @if (($joursMotDePasse = auth()->user()?->joursAvantExpirationMotDePasse()) !== null)
             <flux:callout variant="warning" icon="key" class="mb-6">
                 <flux:callout.text>
@@ -42,3 +36,4 @@
         {{ $slot }}
     </flux:main>
 </x-layouts::app.sidebar>
+@endif

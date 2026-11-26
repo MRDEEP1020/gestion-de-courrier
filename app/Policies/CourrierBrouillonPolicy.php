@@ -7,26 +7,9 @@ use App\Models\User;
 
 class CourrierBrouillonPolicy
 {
-    // Module 1/2 — "panier personnel" : un brouillon n'est utilisable que par
-    // l'agent qui l'a scanné, ou qui a le privilège `brouillons.utiliser_tout`
-    // (Règle n°6 — vérifié côté serveur à l'ouverture du formulaire pré-rempli
-    // ET à la finalisation, jamais fait confiance à l'ID passé en query
-    // string). 2026-09-15 — Système de privilèges (voir DECISIONS.md) : la
-    // branche "propriétaire" reste un `||` en dur, ce n'est pas un privilège
-    // assignable (tout le monde peut utiliser SES PROPRES brouillons).
+    // Réserve un brouillon à l'agent qui l'a scanné ou à qui a le privilège de les utiliser tous.
     //
-    // 2026-10-08 — troisième branche pour un brouillon venant du DOSSIER
-    // SURVEILLÉ (retour utilisateur réel : l'import est attribué à
-    // Auth::id() de QUELLE QUE SOIT la session active au moment précis de
-    // l'import — pas forcément celle de l'agent qui ouvre ensuite
-    // "Enregistrer un courrier" sur le même poste partagé). Volontairement
-    // PAS brouillons.utiliser_tout (explicitement refusé par l'utilisateur,
-    // "not the whole thing the admin can see" — ce privilège couvrirait
-    // AUSSI les brouillons scannés manuellement par d'autres agents, hors
-    // sujet ici) : un import "dossier_surveille" est par nature une
-    // ressource du POSTE, pas personnelle à qui était connecté à cet
-    // instant précis — courriers.creer (déjà le pré-requis de base pour
-    // atteindre ce formulaire) suffit, pas un privilège à part.
+    // Ouvre aussi les brouillons du dossier surveillé, ressource du poste et non d'une personne.
     public function utiliser(User $user, CourrierBrouillon $brouillon): bool
     {
         return $user->hasPrivilege('brouillons.utiliser_tout')
@@ -34,6 +17,5 @@ class CourrierBrouillonPolicy
             || ($brouillon->source === CourrierBrouillon::SOURCE_DOSSIER_SURVEILLE && $user->hasPrivilege('courriers.creer'));
     }
 
-    // « Télécharger » retiré le 2026-11-09 : le document scanné se consulte
-    // en aperçu sécurisé seulement (voir CourrierPolicy::imprimerBordereau()).
+    // Ne propose plus de téléchargement, le document se consultant en aperçu sécurisé.
 }

@@ -4,8 +4,5 @@ namespace App\Services;
 
 use RuntimeException;
 
-// Fichier chiffré illisible (2026-11-09) : en-tête inconnu, clé inconnue,
-// bloc modifié, tronqué ou déplacé. Distinct des erreurs du stockage
-// (League\Flysystem, stockage injoignable) : la vérification d'intégrité le
-// traite comme un fichier altéré, jamais comme une panne passagère.
+// Signale un fichier chiffré illisible ou altéré, à distinguer d'une panne passagère du stockage.
 class FichierChiffreInvalide extends RuntimeException {}

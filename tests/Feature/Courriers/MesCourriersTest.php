@@ -15,11 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 1/4 — page dédiée réceptionniste (2026-09-15, "new page for
-// receptionist", suite de "where can i see all receptionist register doc
-// enttand and with buttons for select bulk and transfere to a supervisor")
-// — voir DECISIONS.md "Synchronisation avec le nouveau document SRS-GEC.pdf".
-// 2026-10-23 (voir DECISIONS.md "Transfert direct au service et acceptation")
+// Module 1/4 — page dédiée réceptionniste ("new page for receptionist", suite
+// de "where can i see all receptionist register doc enttand and with buttons
+// for select bulk and transfere to a supervisor") —.
+// 
 // — transfert vers un service (plus vers une personne), onglet "Acceptés" et
 // remise des originaux papier.
 class MesCourriersTest extends TestCase
@@ -127,7 +126,7 @@ class MesCourriersTest extends TestCase
             ->assertDontSee($enAttente->numero_reference);
     }
 
-    // 2026-10-30 (« they have to also see the search and filter inside Mes
+    // (« they have to also see the search and filter inside Mes
     // courriers ») — recherche (référence, objet, expéditeur) et filtres dans
     // l'onglet courant, réinitialisables ; jamais au-delà de ses courriers.
     public function test_la_recherche_et_les_filtres_trient_ses_courriers(): void
@@ -164,7 +163,7 @@ class MesCourriersTest extends TestCase
             ->assertSee($facture->numero_reference);
     }
 
-    // 2026-10-30 (« there is no select all button ») — case « Tout
+    // (« there is no select all button ») — case « Tout
     // sélectionner » dans l'en-tête des onglets à sélection en masse.
     public function test_la_case_tout_selectionner_est_dans_les_onglets_a_selection(): void
     {
@@ -221,9 +220,9 @@ class MesCourriersTest extends TestCase
         $this->assertSame(2, CourrierHistorique::whereIn('courrier_id', [$premier->id, $second->id])->where('action', 'transfert')->count());
     }
 
-    // Règle n°6 — jamais fait confiance aux ids postés : un courrier qui
-    // n'appartient pas à l'agent est silencieusement ignoré, pas transféré,
-    // et ne fait pas échouer le reste de la sélection.
+    // Jamais fait confiance aux ids postés : un courrier qui n'appartient pas à
+    // l'agent est silencieusement ignoré, pas transféré, et ne fait pas échouer
+    // le reste de la sélection.
     public function test_le_transfert_en_masse_ignore_les_courriers_qui_ne_sont_pas_les_siens(): void
     {
         $agent = $this->utilisateur('Agent');

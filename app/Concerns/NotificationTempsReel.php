@@ -3,33 +3,74 @@
 namespace App\Concerns;
 
 use Illuminate\Notifications\Messages\BroadcastMessage;
+use Illuminate\Support\Str;
+use NotificationChannels\WebPush\WebPushMessage;
 
-// Module 7 (2026-10-27, tâche « Real time alert without the need of
-// refreshing the page ») — toute notification GEC est aussi diffusée en
-// direct sur le canal privé de son destinataire (App.Models.User.{id},
-// autorisé dans routes/channels.php pour lui seul), via Reverb. La cloche
-// (NotificationBell) l'écoute : compteur, liste et toast se mettent à jour
-// sans recharger la page. Le contenu diffusé est l'enveloppe commune de
-// toDatabase() (libelle, sous_libelle, lien, icone, couleur).
-//
-// La diffusion part en file d'attente (BroadcastNotificationCreated est
-// ShouldBroadcast, Règle n°1) : si Reverb est indisponible, seul ce job de
-// diffusion échoue — l'email et la notification en base ne sont jamais
-// renvoyés en double. Utilisation : ajouter 'broadcast' à via().
+// Diffuse aussi chaque notification en direct sur le canal privé de son destinataire, pour que la cloche se mette à jour sans rechargement.
 trait NotificationTempsReel
 {
-    // Nom d'événement fixe, écouté par NotificationBell (au lieu du nom de
-    // classe Laravel complet, pénible à écrire dans un attribut #[On]).
+    // Donne un nom d'événement fixe, écouté par la cloche.
     public function broadcastAs(): string
     {
         return 'notification.gec';
     }
 
-    // Même contenu que la notification en base (toDatabase(), défini par
-    // chaque classe) : la cloche affiche en direct exactement ce qu'elle
-    // affichera après un rechargement.
+    // Diffuse le même contenu que la notification en base, sur la file prioritaire elle aussi.
     public function toBroadcast(object $notifiable): BroadcastMessage
     {
-        return new BroadcastMessage($this->toDatabase($notifiable));
+        return (new BroadcastMessage($this->toDatabase($notifiable)))->onQueue('notifications');
+    }
+
+    // File « notifications », traitée AVANT l'OCR et les tâches lourdes (voir taches-windows.ps1) :
+    // un e-mail, la cloche ou une alerte push ne patiente plus derrière un scan ou une conversion PDF/A.
+    public function viaQueues(): array
+    {
+        return array_fill_keys(['mail', 'database', 'broadcast', \App\Notifications\CanalPush::class], 'notifications');
+    }
+
+    // Notification système (PWA), même onglet fermé : titre court de l'événement, puis une ligne par information
+    // (référence et objet, auteur, commentaire), boutons « Ouvrir » et « Toutes les notifications ».
+    // Une notification peut fournir son propre contenu via contenuPush() ; sinon, celui de la cloche est repris.
+    // Le sous-libellé est déjà vide pour un courrier confidentiel : son objet n'apparaît donc jamais à l'écran.
+    public function toWebPush(object $notifiable, $notification): WebPushMessage
+    {
+        $donnees = $this->toDatabase($notifiable);
+        $contenu = method_exists($this, 'contenuPush') ? $this->contenuPush() : [];
+
+        $lignes = $contenu['lignes'] ?? [
+            $donnees['sous_libelle'] ?? null,
+            filled($donnees['envoye_par'] ?? null) ? __('Par :nom', ['nom' => $donnees['envoye_par']]) : null,
+        ];
+        $urgent = (bool) ($contenu['urgent'] ?? false);
+
+        $message = (new WebPushMessage)
+            ->title(Str::limit($contenu['titre'] ?? ($donnees['libelle'] ?? 'GEC'), 80))
+            ->body(Str::limit(implode("\n", array_filter($lignes, 'filled')), 220))
+            ->icon(\App\Notifications\CanalPush::icone())
+            ->badge('/icons/badge-96.png')
+            ->lang('fr')
+            ->tag('gec-'.$this->id)
+            ->renotify()
+            // Une alerte urgente (retard, relance) reste à l'écran jusqu'à ce qu'on la traite.
+            ->requireInteraction($urgent)
+            ->action(__('Ouvrir'), 'ouvrir')
+            ->action(__('Toutes les notifications'), 'toutes')
+            ->data([
+                // Même lien que le bouton de l'e-mail (lienExterne), sinon celui de la cloche.
+                'url' => method_exists($this, 'lienExterne') ? $this->lienExterne($notifiable) : ($donnees['lien'] ?? route('notifications.index')),
+                'toutes' => route('notifications.index'),
+                'horodatage' => now()->getTimestampMs(),
+            ]);
+
+        return $urgent ? $message->options(['urgency' => 'high']) : $message;
+    }
+
+    // Lien d'e-mail ou de push vers un courrier : sans être connecté, un accès limité à ce seul courrier
+    // (jamais le compte complet) ; adresse simple pour un destinataire sans compte.
+    protected function lienCourrier(object $notifiable, \App\Models\Courrier $courrier, ?string $onglet = null): string
+    {
+        return $notifiable instanceof \App\Models\User
+            ? \App\Services\LienConnexion::pourCourrier($notifiable, $courrier, $onglet)
+            : route('courriers.show', array_filter(['courrierId' => $courrier->id, 'onglet' => $onglet]));
     }
 }

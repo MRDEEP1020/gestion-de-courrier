@@ -9,16 +9,7 @@ use Illuminate\Support\Carbon;
 
 class SlaCalculatorService
 {
-    // Module 5 — Suivi et traçabilité avec gestion des délais SLA.
-    // Phase 1 : délai fixe par type de courrier, ajustable par courrier
-    // (sla_jours) ou remplacé par une échéance explicite (echeance) — voir
-    // App\Models\Parametre (page "Paramètres système") et DECISIONS.md "SLA
-    // et alertes". Règles complexes (jours ouvrés, pause pendant "en attente
-    // d'information") hors scope.
-    //
-    // 2026-09-23 — les délais viennent désormais de Parametre::actuel()
-    // (éditable depuis l'UI, mis en cache) au lieu de config/gec.php (fichier
-    // figé, modification = redéploiement).
+    // Calcule le délai de traitement d'un courrier selon son type, ajustable par courrier, à partir des paramètres.
 
     public const A_TEMPS = 'a_temps';
 
@@ -26,8 +17,7 @@ class SlaCalculatorService
 
     public const EN_RETARD = 'en_retard';
 
-    // Délai applicable en jours calendaires : sla_jours du courrier, sinon
-    // délai de son type, sinon délai par défaut.
+    // Donne le délai en jours : celui du courrier, sinon celui de son type, sinon le délai par défaut.
     public static function delaiJours(?int $slaJours, ?string $typeDocument): int
     {
         if ($slaJours !== null) {
@@ -37,8 +27,7 @@ class SlaCalculatorService
         return Parametre::actuel()->delaiSlaPour($typeDocument);
     }
 
-    // Statique et sur valeurs brutes : utilisée aussi par la migration de
-    // rattrapage (DB::table, sans modèle Eloquent).
+    // Travaille sur des valeurs brutes pour servir aussi à la migration de rattrapage.
     public static function calculerDateLimite(
         CarbonInterface|string|null $echeance,
         ?int $slaJours,
@@ -56,7 +45,7 @@ class SlaCalculatorService
         return Carbon::parse($dateMouvement)->startOfDay()->addDays(self::delaiJours($slaJours, $typeDocument));
     }
 
-    // Un courrier clôturé (traité, archivé, rejeté) n'est jamais "en retard".
+    // Ne considère jamais en retard un courrier clôturé.
     public function calculerStatutDelai(Courrier $courrier): string
     {
         if ($courrier->date_limite === null || ! in_array($courrier->statut, WorkflowService::statutsActifs(), true)) {

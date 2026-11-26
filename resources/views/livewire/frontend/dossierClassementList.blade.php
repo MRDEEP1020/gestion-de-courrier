@@ -1,7 +1,4 @@
-{{-- Module 3/9 — "Dossiers & Archives" (2026-09-21, reconstruit depuis une
-     maquette fournie par l'utilisateur). Arbre de dossiers (gauche) +
-     contenu du dossier sélectionné (centre) + "Détails du dossier" (droite,
-     sticky — RÈGLE PERMANENTE, voir notes internes). --}}
+{{-- Affiche l'arbre des dossiers à gauche, le contenu du dossier sélectionné au centre et ses détails à droite. --}}
 <section class="w-full">
     <flux:breadcrumbs>
         <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
@@ -24,20 +21,16 @@
             @can('create', App\Models\DossierClassement::class)
                 <flux:button variant="primary" icon="plus" wire:click="ouvrirCreation">{{ __('Nouveau dossier') }}</flux:button>
             @endcan
-            {{-- "Importer" (maquette) : aucune fonctionnalité réelle
-                 derrière à ce jour — même principe que courrierList.blade.php
-                 (désactivé avec infobulle, jamais fabriqué). --}}
+            {{-- Désactive « Importer » avec une infobulle, car il n'a pas encore de fonction. --}}
             <flux:tooltip content="{{ __('Bientôt disponible') }}">
                 <flux:button variant="outline" icon="arrow-down-tray" disabled>{{ __('Importer') }}</flux:button>
             </flux:tooltip>
         </div>
     </div>
 
-    {{-- Grille à 3 colonnes englobant TOUT le contenu principal (arbre +
-         table), pas seulement la table — convention permanente (voir notes internes). Les deux colonnes latérales sont
-         sticky (notes internes). --}}
+    {{-- Englobe tout le contenu principal dans une grille à trois colonnes, pas seulement le tableau. --}}
     <div class="mt-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
-        {{-- ===== Colonne gauche — arborescence ===== --}}
+        {{-- ===== Colonne de gauche : arborescence ===== --}}
         <div class="sticky top-20 self-start space-y-3">
             <div class="rounded-2xl border border-brand-border bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div class="mb-2 flex items-center justify-between px-1">
@@ -48,7 +41,7 @@
                     <button type="button" wire:click="selectionnerNoeud('')"
                         class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium {{ $dossierId === null && $noeud === '' ? 'bg-brand-accent-pale text-brand-accent' : 'text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60' }}">
                         <span class="flex items-center gap-2"><flux:icon.squares-2x2 class="size-4" />{{ __('Tous les dossiers') }}</span>
-                        <span class="text-xs text-zinc-400">{{ $this->tousLesDossiersAccessibles->sum('courriers_count') }}</span>
+                        <span class="text-xs text-zinc-400">{{ $this->totalTousLesCourriers }}</span>
                     </button>
 
                     <button type="button" wire:click="selectionnerNoeud('generaux')"
@@ -68,7 +61,7 @@
 
                     <div class="my-2 border-t border-brand-border dark:border-zinc-700"></div>
 
-                    {{-- dossiers_classement.archives (2026-09-23) — aussi vérifié côté serveur. --}}
+                    {{-- Vérifie aussi côté serveur le privilège des archives. --}}
                     @if (auth()->user()->hasPrivilege('dossiers_classement.archives'))
                         <button type="button" wire:click="selectionnerNoeud('archives')"
                             class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm {{ $noeud === 'archives' ? 'bg-brand-accent-pale font-medium text-brand-accent' : 'text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60' }}">
@@ -76,10 +69,7 @@
                         </button>
                     @endif
 
-                    {{-- "Dossier surveillé" — confirmé avec l'utilisateur :
-                         même fonctionnalité déjà réelle (scan auto-importé),
-                         simple lien, aucun état de ce composant. Même
-                         privilège que la page cible (ScanPremier). --}}
+                    {{-- Donne un simple lien vers le dossier surveillé, avec le même privilège que sa page. --}}
                     @can('numeriser', App\Models\Courrier::class)
                         <flux:link href="{{ route('courriers.numeriser-nouveau') }}" wire:navigate class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60">
                             <flux:icon.eye class="size-4" />{{ __('Dossier surveillé') }}
@@ -89,24 +79,18 @@
             </div>
         </div>
 
-        {{-- ===== Colonne centrale — contenu du dossier sélectionné ===== --}}
+        {{-- ===== Colonne centrale : contenu du dossier sélectionné ===== --}}
         <div class="space-y-4">
             <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <flux:heading level="2">{{ __('Contenu du dossier') }}</flux:heading>
                 <flux:subheading>{{ __('Tous les courriers contenus dans le dossier sélectionné.') }}</flux:subheading>
             </div>
 
-            {{-- Format de tableau commun (2026-10-29, « same format on all the
-                 tables of the project ») — celui de « Tous les courriers »
-                 (voir le commentaire de courrierList.blade.php) : en-têtes en
-                 petites capitales soulignés navy, lignes sur UNE
-                 seule ligne (texte trop long coupé, lisible en entier au
-                 survol ; statut et chronomètre côte à côte), 16 px en haut et en bas de chaque
-                 cellule. --}}
+            {{-- Met le tableau au même format que « Tous les courriers ». --}}
             <div x-data="squeletteMinimum()" class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
                 <table class="w-full text-sm">
-                    <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                    <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                         <tr>
                             <th class="w-px whitespace-nowrap py-3 pr-3 @min-[60rem]:pr-5 pl-4">{{ __('N° Courrier') }}</th>
                             <th class="py-3 pr-3 @min-[60rem]:pr-5">{{ __('Objet') }}</th>
@@ -116,16 +100,13 @@
                             <th class="relative w-px py-3 pr-4"><span class="sr-only">{{ __('Actions') }}</span></th>
                         </tr>
                     </thead>
-                    {{-- Visibilité pilotée par l'état `visible` de
-                         squeletteMinimum() (x-data ci-dessus), durée
-                         minimale garantie — voir le commentaire équivalent
-                         dans courrierList.blade.php (2026-09-24). --}}
+                    {{-- Pilote la visibilité par l'état du squelette, avec une durée minimale garantie. --}}
                     <tbody x-show="visible" x-cloak class="divide-y divide-zinc-200 dark:divide-zinc-700">
                         <x-skeleton.table-rows :cols="6" />
                     </tbody>
                     <tbody x-show="!visible" class="divide-y divide-zinc-200 dark:divide-zinc-700">
                         @forelse ($this->courriersDuNoeud as $courrier)
-                            @php($expediteurLigne = $courrier->expediteur_nom ?: $courrier->expediteur_organisation ?: '—')
+                            @php($expediteurLigne = $courrier->expediteur_nom ?: $courrier->expediteur_organisation ?: '-')
                             <tr wire:key="courrier-{{ $courrier->id }}" class="hover:bg-zinc-50 dark:hover:bg-zinc-800">
                                 <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 pl-4 font-medium"><span class="block max-w-36 truncate" title="{{ $courrier->numero_reference }}">{{ $courrier->numero_reference }}</span></td>
                                 <td class="w-[60%] min-w-28 py-4 pr-3 @min-[60rem]:pr-5">
@@ -134,15 +115,9 @@
                                 <td class="w-[40%] min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-600 dark:text-zinc-400">
                                     <div class="w-0 min-w-full truncate" title="{{ $expediteurLigne }}">{{ $expediteurLigne }}</div>
                                 </td>
-                                <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-600 dark:text-zinc-400">{{ $courrier->date_mouvement?->format('d/m/Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-600 dark:text-zinc-400">{{ $courrier->date_mouvement?->format('d/m/Y') ?? '-' }}</td>
                                 <td class="py-4 pr-3 @min-[60rem]:pr-5">
-                                    {{-- Chronomètre à côté du statut (2026-09-28, "when the date
-                                         is comming soon the colours should change") — compte à
-                                         rebours toujours visible sur cette page ; 2026-10-29 :
-                                         sur la même ligne que le statut (format commun), même
-                                         en carte étroite (colonne centrale de 1366 px) : le
-                                         tableau y défile déjà, des lignes empilées ne feraient
-                                         que les rendre plus hautes. --}}
+                                    {{-- Affiche le chronomètre à côté du statut, avec le compte à rebours toujours visible. --}}
                                     <div class="flex items-center gap-1 whitespace-nowrap">
                                         <x-statut-badge :statut="$courrier->statut" class="rounded-md! px-2! font-semibold!" />
                                         <x-chronometre :courrier="$courrier" />
@@ -153,9 +128,7 @@
                                         <flux:button variant="ghost" size="xs" icon="ellipsis-horizontal" square :aria-label="__('Actions')" />
                                         <flux:menu>
                                             <flux:menu.item icon="eye" :href="route('courriers.show', $courrier->id)" wire:navigate>{{ __('Voir') }}</flux:menu.item>
-                                            {{-- "Retirer du dossier" n'a de sens que sur un vrai
-                                                 nœud dossier — pas sur "Tous les dossiers"/
-                                                 "Courriers généraux"/"Archives". --}}
+                                            {{-- Propose « Retirer du dossier » seulement sur un vrai dossier. --}}
                                             @if ($dossierId !== null && auth()->user()->hasPrivilege('courriers.classer'))
                                                 <flux:menu.item icon="folder-minus" variant="danger" wire:click="retirerCourrierDuDossier({{ $courrier->id }})">{{ __('Retirer du dossier') }}</flux:menu.item>
                                             @endif
@@ -175,14 +148,10 @@
             <div>{{ $this->courriersDuNoeud->links() }}</div>
         </div>
 
-        {{-- ===== Colonne droite — "Détails du dossier" ===== --}}
+        {{-- ===== Colonne de droite : détails du dossier ===== --}}
         <div x-data="squeletteMinimum()" class="sticky top-20 self-start space-y-4">
             <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
-            {{-- Squelette (2026-09-24) — sélectionner un autre nœud
-                 (selectionnerDossier/selectionnerNoeud) redéclenche une
-                 requête Livewire qui recharge ce panneau. Durée minimale
-                 garantie via squeletteMinimum(), voir resources/js/app.js
-                 (2026-09-24, "am not seeing animation... in page"). --}}
+            {{-- Affiche un squelette de chargement quand on sélectionne un autre nœud. --}}
             <div x-show="visible" x-cloak class="rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <x-skeleton.panel :lignes="4" />
             </div>
@@ -214,7 +183,7 @@
                             <flux:icon.user class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                             <div class="min-w-0">
                                 <dt class="text-xs text-zinc-500">{{ __('Responsable') }}</dt>
-                                <dd class="truncate">{{ $dossier->responsable?->name ?? '—' }}</dd>
+                                <dd class="truncate">{{ $dossier->responsable?->name ?? '-' }}</dd>
                             </div>
                         </div>
                         <div class="flex items-start gap-2">
@@ -253,13 +222,8 @@
                 <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <flux:text class="mb-2 text-xs font-medium uppercase text-zinc-500">{{ __('Actions rapides') }}</flux:text>
                     <div class="space-y-1">
-                        {{-- Module 3/9 — "Ajouter des courriers" (2026-09-22,
-                             demande explicite de l'utilisateur, "les trois"
-                             points d'entrée) : toujours actionnable dès qu'un
-                             vrai dossier est ouvert, $dossier n'existe ici que
-                             si dossierSelectionne l'a déjà réautorisé via
-                             view() (voir le computed correspondant). --}}
-                        {{-- courriers.classer (2026-09-23). --}}
+                        {{-- Permet d'ajouter des courriers dès qu'un vrai dossier est ouvert. --}}
+                        {{-- Réserve l'action au privilège de classer. --}}
                         @if (auth()->user()->hasPrivilege('courriers.classer'))
                             <button type="button" wire:click="ouvrirAjoutCourriers" class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                                 <span class="flex items-center gap-2"><flux:icon.document-plus class="size-4 text-zinc-400" />{{ __('Ajouter des courriers') }}</span>
@@ -302,7 +266,7 @@
         </div>
     </div>
 
-    {{-- ===== Modale "Nouveau dossier" ===== --}}
+    {{-- ===== Fenêtre « Nouveau dossier » ===== --}}
     <flux:modal name="dossier-creation" class="w-full max-w-lg">
         <form wire:submit="creerDossier" class="space-y-6">
             <div class="flex items-center gap-3">
@@ -315,14 +279,11 @@
                 </div>
             </div>
 
-            <flux:input wire:model="nomDossier" :label="__('Nom du dossier')" required />
+            <flux:input wire:model="nomDossier" :label="__('Nom du dossier')" required label:class="champ-obligatoire" />
             <flux:textarea wire:model="descriptionDossier" :label="__('Description')" rows="2" />
-            {{-- Pas de :placeholder (2026-10-12) — voir showCourrier.blade.php
-                 "Classer dans un dossier" pour le mécanisme exact (option
-                 désactivée peu fiable après un morph Livewire, le <select>
-                 natif retombe sur la première option RÉELLE). --}}
+            {{-- N'ajoute pas de texte indicatif, qui est peu fiable après une mise à jour de Livewire. --}}
             <flux:select wire:model="serviceIdDossier" :label="__('Service')">
-                <flux:select.option value="">{{ __('— Aucun —') }}</flux:select.option>
+                <flux:select.option value="">{{ __('Aucun') }}</flux:select.option>
                 @foreach ($this->services as $service)
                     <flux:select.option value="{{ $service->id }}">{{ $service->nom }}</flux:select.option>
                 @endforeach
@@ -336,11 +297,11 @@
         </form>
     </flux:modal>
 
-    {{-- ===== Modale "Renommer" ===== --}}
+    {{-- ===== Fenêtre « Renommer » ===== --}}
     <flux:modal name="dossier-renommage" class="w-full max-w-lg">
         <form wire:submit="renommerDossier" class="space-y-6">
             <flux:heading level="2">{{ __('Modifier le dossier') }}</flux:heading>
-            <flux:input wire:model="nomRenommage" :label="__('Nom du dossier')" required />
+            <flux:input wire:model="nomRenommage" :label="__('Nom du dossier')" required label:class="champ-obligatoire" />
             <flux:textarea wire:model="descriptionRenommage" :label="__('Description')" rows="2" />
             <div class="flex justify-end gap-2 border-t border-brand-border pt-4 dark:border-zinc-700">
                 <flux:modal.close><flux:button variant="ghost">{{ __('Annuler') }}</flux:button></flux:modal.close>
@@ -349,14 +310,13 @@
         </form>
     </flux:modal>
 
-    {{-- ===== Modale "Déplacer" ===== --}}
+    {{-- ===== Fenêtre « Déplacer » ===== --}}
     <flux:modal name="dossier-deplacement" class="w-full max-w-lg">
         <div class="space-y-6">
             <flux:heading level="2">{{ __('Déplacer le dossier') }}</flux:heading>
-            {{-- Pas de :placeholder (2026-10-12) — voir showCourrier.blade.php
-                 "Classer dans un dossier" pour le mécanisme exact. --}}
+            {{-- N'ajoute pas de texte indicatif, comme plus haut. --}}
             <flux:select wire:model="nouveauParentId" :label="__('Nouveau dossier parent')">
-                <flux:select.option value="">{{ __('— Racine —') }}</flux:select.option>
+                <flux:select.option value="">{{ __('Racine') }}</flux:select.option>
                 @foreach ($this->tousLesDossiersAccessibles as $candidat)
                     @if ($candidat->id !== $dossierADeplacerId)
                         <flux:select.option value="{{ $candidat->id }}">{{ $candidat->cheminComplet($this->tousLesDossiersAccessibles) }}</flux:select.option>
@@ -370,15 +330,14 @@
         </div>
     </flux:modal>
 
-    {{-- ===== Modale "Partager" — deux boîtes, même pattern que
-         "Destinataires de transfert" (userList.blade.php) ===== --}}
+    {{-- ===== Fenêtre « Partager » avec deux boîtes ===== --}}
     <flux:modal name="dossier-partage" class="w-full max-w-2xl">
         <div class="space-y-6">
             <flux:heading level="2">{{ __('Partager le dossier') }}</flux:heading>
             <flux:subheading>{{ __('Choisissez qui peut voir ce dossier, en plus de vous.') }}</flux:subheading>
 
             <div class="grid gap-4 sm:grid-cols-2">
-                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                     <flux:input wire:model.live.debounce.300ms="recherchePartageDisponibles" icon="magnifying-glass" placeholder="{{ __('Rechercher...') }}" size="sm" />
                     <div class="mt-2 max-h-64 space-y-1 overflow-y-auto">
                         @forelse ($this->partageDisponibles as $utilisateur)
@@ -396,7 +355,7 @@
                     <flux:button variant="outline" size="sm" class="mt-2 w-full" wire:click="ajouterSelectionPartage">{{ __('Ajouter la sélection') }}</flux:button>
                 </div>
 
-                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                     <flux:input wire:model.live.debounce.300ms="recherchePartageAssignes" icon="magnifying-glass" placeholder="{{ __('Rechercher...') }}" size="sm" />
                     <div class="mt-2 max-h-64 space-y-1 overflow-y-auto">
                         @forelse ($this->partageAssignes as $utilisateur)
@@ -421,11 +380,11 @@
         </div>
     </flux:modal>
 
-    {{-- ===== Modale "Supprimer" ===== --}}
+    {{-- ===== Fenêtre « Supprimer » ===== --}}
     <flux:modal name="dossier-suppression" class="w-full max-w-md">
         <div class="space-y-6">
             <flux:heading level="2">{{ __('Supprimer ce dossier ?') }}</flux:heading>
-            <flux:text class="text-sm text-zinc-500">{{ __('Un dossier contenant des sous-dossiers ou des courriers ne peut pas être supprimé — déplacez-les d\'abord.') }}</flux:text>
+            <flux:text class="text-sm text-zinc-500">{{ __('Un dossier contenant des sous-dossiers ou des courriers ne peut pas être supprimé - déplacez-les d\'abord.') }}</flux:text>
             <div class="flex justify-end gap-2 border-t border-brand-border pt-4 dark:border-zinc-700">
                 <flux:modal.close><flux:button variant="ghost">{{ __('Annuler') }}</flux:button></flux:modal.close>
                 <flux:button variant="danger" icon="trash" wire:click="supprimerDossier">{{ __('Supprimer') }}</flux:button>
@@ -433,7 +392,7 @@
         </div>
     </flux:modal>
 
-    {{-- ===== Modale "Ajouter des courriers" (2026-09-22) ===== --}}
+    {{-- ===== Fenêtre « Ajouter des courriers » ===== --}}
     <flux:modal name="dossier-ajout-courriers" class="w-full max-w-lg">
         <div class="space-y-4">
             <flux:heading level="2">{{ __('Ajouter des courriers au dossier') }}</flux:heading>
@@ -444,7 +403,7 @@
                     <label class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                         <span class="flex min-w-0 items-center gap-2">
                             <flux:checkbox value="{{ $courrier->id }}" />
-                            <span class="truncate">{{ $courrier->numero_reference }} — {{ $courrier->objet }}</span>
+                            <span class="truncate">{{ $courrier->numero_reference }} - {{ $courrier->objet }}</span>
                         </span>
                     </label>
                 @empty
@@ -454,10 +413,7 @@
                 @endforelse
             </flux:checkbox.group>
 
-            {{-- rechercheCourriersAAjouter vide renvoie une Collection simple
-                 (pas de pagination tant qu'il n'y a rien à paginer) —
-                 ->links() n'existe que sur le LengthAwarePaginator retourné
-                 une fois une recherche tapée. --}}
+            {{-- Teste les liens de pagination seulement s'il y en a, une liste simple n'en ayant pas. --}}
             @if (trim($rechercheCourriersAAjouter) !== '')
                 <div>{{ $this->courriersDisponiblesPourAjout->links() }}</div>
             @endif

@@ -23,18 +23,15 @@ class IndexCourrierJob implements ShouldQueue
 
     public int $tries = 3;
 
-    // Module 3 — Classement et indexation automatiques. Lancé à l'enregistrement
-    // (sur objet/expéditeur) puis après un OCR réussi (sur le texte complet).
-    // Jamais en synchrone (Règle n°1). L'index plein-texte (Module 8) viendra
-    // se brancher ici.
+    // Classe et indexe automatiquement un courrier, à l'enregistrement puis après l'OCR, jamais en synchrone.
+    // Abandonne sans échec si le courrier n'existe plus (ex. tâche relancée après sa suppression).
+    public $deleteWhenMissingModels = true;
+
     public function __construct(public Courrier $courrier) {}
 
     public function handle(ClassificationService $classification): void
     {
-        // Calculée hors transaction, sur les champs métier (objet, expéditeur,
-        // texte OCR) : ils ne font pas partie de la course décrite ci-dessous
-        // (deux *analyses* concurrentes, pas deux modifications concurrentes du
-        // courrier lui-même).
+        // Calcule la proposition hors transaction, sur les champs métier.
         $courrierPourClassement = $this->courrier->fresh(['motsCles']);
         $proposition = $classification->classer($courrierPourClassement);
         $texteOcr = $courrierPourClassement->texteOcrExploitable();
@@ -44,33 +41,22 @@ class IndexCourrierJob implements ShouldQueue
         $changement = false;
 
         DB::transaction(function () use ($courrierId, $classification, $proposition, $texteOcr, &$changement, &$premiereAnalyse) {
-            // Relu et verrouillé DANS la transaction (pas avant) : deux jobs
-            // d'analyse concurrents sur le même courrier (ex. job d'enregistrement
-            // encore en file d'attente + job dispatché juste après par l'OCR) ne
-            // doivent ni dupliquer l'entrée d'historique, ni laisser la proposition
-            // la plus pauvre (objet seul) écraser la plus riche (texte OCR complet)
-            // selon le seul hasard de l'ordre d'exécution — constat de revue,
-            // corrigé le 2026-09-04.
+            // Relit et verrouille le courrier dans la transaction, pour que deux analyses simultanées ne dupliquent pas l'historique.
             $courrier = Courrier::whereKey($courrierId)->lockForUpdate()->firstOrFail();
 
             $premiereAnalyse = $courrier->classement_analyse_le === null;
 
-            // Tags : règles + mots-clés extraits du texte OCR, en une seule passe
-            // (un même libellé peut venir des deux — la règle l'emporte). Jamais
-            // d'écrasement d'un tag posé à la main (source "manuel").
+            // Calcule les étiquettes des règles et des mots-clés en une passe, sans écraser celles posées à la main.
             $this->attacher($courrier, [
                 'regle' => $proposition['tags'],
                 'ocr' => $classification->extraireMotsCles($texteOcr),
             ]);
 
-            // Toujours horodater l'analyse : la fiche distingue ainsi « pas encore
-            // analysé (job en attente) » de « analysé, aucune règle ne correspond ».
+            // Date toujours l'analyse, pour distinguer « pas encore analysé » de « aucune règle ne correspond ».
             $courrier->update(['classement_analyse_le' => now()]);
 
             if ($proposition['type_document'] === null && $proposition['service_id'] === null) {
-                // Une proposition encore en attente de décision qui ne tient plus
-                // (objet/expéditeur modifiés) est retirée ; une décision déjà
-                // prise par l'agent (validé/ignoré) n'est jamais touchée.
+                // Retire une proposition en attente qui ne tient plus, sans toucher à une décision déjà prise.
                 if ($courrier->classement_statut === 'propose') {
                     $courrier->update([
                         'classement_statut' => 'non_classe',
@@ -96,8 +82,7 @@ class IndexCourrierJob implements ShouldQueue
             $identique = $courrier->type_document_propose === $proposition['type_document']
                 && (int) $courrier->service_propose_id === (int) $proposition['service_id'];
 
-            // Une décision déjà prise par l'agent (validé/ignoré) n'est remise en
-            // question que si la proposition change (ex. texte OCR arrivé après coup).
+            // Ne remet en cause une décision de l'agent que si la proposition change.
             if ($identique && $courrier->classement_statut !== 'non_classe') {
                 return;
             }
@@ -110,10 +95,7 @@ class IndexCourrierJob implements ShouldQueue
                 'classement_propose_le' => now(),
             ]);
 
-            // Règle n°5 — traçabilité immuable. Le service peut venir d'une règle
-            // de mots-clés différente du type (ex. règle "Sinistre" pour le type,
-            // historique de l'expéditeur pour le service) — le message distingue
-            // les deux origines plutôt que d'attribuer les deux à une seule règle.
+            // Trace l'analyse en distinguant l'origine du type et celle du service.
             $segmentService = match ($proposition['service_source']) {
                 'historique' => ", service proposé d'après l'historique de cet expéditeur",
                 'regle' => ', service proposé',
@@ -147,8 +129,7 @@ class IndexCourrierJob implements ShouldQueue
     /** @param array<string, string[]> $libellesParSource  source => libellés, par ordre de priorité */
     private function attacher(Courrier $courrier, array $libellesParSource): void
     {
-        // Libellés déjà présents (toutes sources), relus en base : la relation
-        // chargée avant l'analyse ne doit pas servir de référence.
+        // Relit en base les libellés déjà présents, sans se fier à la relation chargée avant l'analyse.
         $existants = $courrier->motsCles()->pluck('libelle')->all();
 
         foreach ($libellesParSource as $source => $libelles) {
@@ -163,8 +144,7 @@ class IndexCourrierJob implements ShouldQueue
                     $motCle = MotCle::firstOrCreate(['libelle' => $libelle]);
                     $courrier->motsCles()->attach($motCle->id, ['source' => $source]);
                 } catch (UniqueConstraintViolationException) {
-                    // Deux analyses du même courrier en parallèle (OCR terminé
-                    // pendant l'indexation initiale) : le tag existe déjà, on passe.
+                    // Ignore l'étiquette qui existe déjà, ajoutée par une analyse parallèle.
                 }
 
                 $existants[] = $libelle;
@@ -172,7 +152,7 @@ class IndexCourrierJob implements ShouldQueue
         }
     }
 
-    // Règle n°1 — échec loggé de façon exploitable.
+    // Journalise l'échec de façon exploitable.
     public function failed(?Throwable $exception): void
     {
         Log::error('Échec du classement automatique', [

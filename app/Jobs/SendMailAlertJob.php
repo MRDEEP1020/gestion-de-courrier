@@ -22,16 +22,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
-// Module 7 — alertes et relances automatiques (déclenché par le Scheduler,
-// voir bootstrap/app.php et DECISIONS.md "SLA et alertes") :
-//   - "bientôt en retard" : une fois par date limite, quand il reste au plus
-//     Parametre::actuel()->sla_seuil_risque_jours jours ;
-//   - "en retard" : dès le dépassement, puis relance tant que le courrier
-//     reste actif, à l'intervalle de chaque destinataire
-//     (User::frequenceRelanceSlaHeures(), sinon Parametre::actuel()->
-//     sla_relance_jours de l'administrateur). Délais éditables depuis "Paramètres système" (2026-09-23,
-//     remplace config/gec.php), pas de redéploiement nécessaire pour les changer.
-// Règle n°1 : Job planifié, jamais une vérification au chargement d'une page.
+// Envoie les alertes et relances automatiques de retard, selon les délais réglés dans les paramètres.
 class SendMailAlertJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -57,13 +48,7 @@ class SendMailAlertJob implements ShouldQueue
             enRetard: false,
         );
 
-        // 2e palier — escalade (2026-10-05, Module 7, "l'escalade vers le
-        // responsable hiérarchique doit être configurable selon le niveau
-        // de retard") : une seule fois par date limite (alerte_escalade_le),
-        // jamais répétée comme la relance "en retard" ci-dessus — sinon le
-        // niveau supérieur recevrait autant de relances que le collaborateur
-        // initial, ce qui n'est pas le but d'une escalade ponctuelle.
-        // sla_escalade_jours nullable = fonctionnalité désactivée (défaut).
+        // Escalade une seule fois par date limite vers le niveau supérieur, si les paramètres l'activent.
         if ($parametres->sla_escalade_jours !== null) {
             $this->traiterEscalade(
                 Courrier::query()
@@ -83,9 +68,7 @@ class SendMailAlertJob implements ShouldQueue
                     try {
                         $this->alerter($courrier, $enRetard);
                     } catch (Throwable $e) {
-                        // Un courrier en échec (SMTP indisponible...) ne doit
-                        // jamais bloquer les autres ; non marqué comme alerté,
-                        // il sera repris au prochain passage du Scheduler.
+                        // Reprend au prochain passage un courrier en échec, sans bloquer les autres.
                         report($e);
                         Log::error('Échec de l\'alerte SLA', [
                             'courrier_id' => $courrier->id,
@@ -125,18 +108,15 @@ class SendMailAlertJob implements ShouldQueue
             return;
         }
 
-        // Une seule trace pour un courrier sans destinataire autorisé ; le
-        // marqueur n'empêche pas un futur destinataire activé de recevoir sa
-        // relance, car l'anti-doublon est désormais suivi par utilisateur.
+        // Ne laisse qu'une trace pour un courrier sans destinataire autorisé.
         if ($enRetard && $courrier->alerte_retard_le !== null) {
             return;
         }
 
-        // saveQuietly : ne pas redéclencher le recalcul de date limite, qui
-        // réarme les alertes.
+        // Enregistre sans recalculer la date limite, qui réarmerait les alertes.
         $courrier->forceFill([$enRetard ? 'alerte_retard_le' : 'alerte_risque_le' => now()])->saveQuietly();
 
-        // Règle n°5 — l'alerte est une action du système sur le courrier.
+        // Note l'alerte comme une action du système.
         CourrierHistorique::create([
             'courrier_id' => $courrier->id,
             'auteur_id' => null,
@@ -166,11 +146,7 @@ class SendMailAlertJob implements ShouldQueue
         return $destinataires->filter(function (User $user) use ($derniereRelanceParUtilisateur, $dateLimite) {
             $derniereRelance = $derniereRelanceParUtilisateur->get($user->id);
 
-            // Intervalle en heures (2026-11-11), compté depuis le DÉBUT de
-            // l'heure du dernier envoi : le job passe chaque heure à quelques
-            // secondes près — envoyé à 10:00:03, une relance de 24 h n'était
-            // pas due à 10:00:01 le lendemain et glissait d'une heure à
-            // chaque envoi.
+            // Compte l'intervalle depuis le début de l'heure du dernier envoi, car la tâche passe à quelques secondes près.
             return $derniereRelance === null
                 || $derniereRelance->date_limite !== $dateLimite
                 || Carbon::parse($derniereRelance->notifie_le)
@@ -198,10 +174,7 @@ class SendMailAlertJob implements ShouldQueue
         }
     }
 
-    // "Les bonnes personnes" (PRD §1.6) : qui doit agir maintenant selon
-    // l'étape du circuit, plus le responsable du service en cas de retard.
-    // Filtré par CourrierPolicy::view() — jamais d'alerte (et donc de lien)
-    // vers quelqu'un qui n'a pas le droit de voir ce courrier.
+    // Désigne qui doit agir selon l'étape du circuit, sans alerter quelqu'un qui ne peut pas voir le courrier.
     private function destinataires(Courrier $courrier, bool $enRetard): Collection
     {
         $collaborateur = $courrier->affectationCourante?->collaborateur;
@@ -267,16 +240,12 @@ class SendMailAlertJob implements ShouldQueue
         ]);
     }
 
-    // Destinataires du palier "en retard" + le responsable du NIVEAU
-    // HIÉRARCHIQUE SUPÉRIEUR à celui du service, si résolvable.
+    // Ajoute au palier « en retard » le responsable du niveau supérieur, si on le trouve.
     private function destinatairesEscalade(Courrier $courrier): Collection
     {
         $destinataires = $this->destinataires($courrier, enRetard: true);
 
-        // 2026-11-10 (« if it is the responsible doing the traitement some of
-        // the workflow process should not send notif ») — le responsable qui
-        // traite lui-même le courrier reçoit déjà ses relances « en retard » ;
-        // l'escalade prévient sa hiérarchie, elle ne lui est pas adressée.
+        // N'adresse pas l'escalade au responsable qui traite lui-même, mais à sa hiérarchie.
         if ($this->responsableTraiteLuiMeme($courrier)) {
             $destinataires = $destinataires
                 ->reject(fn (User $user) => $user->id === $courrier->service->responsable_id)
@@ -299,14 +268,7 @@ class SendMailAlertJob implements ShouldQueue
         return $responsableId !== null && $courrier->affectationCourante?->user_id === $responsableId;
     }
 
-    // Remonte l'organigramme (App\Models\OrganizationUnit, voir "Organisation"
-    // v2) depuis le nœud ponté au service du courrier, jusqu'au premier
-    // ancêtre dont le responsable diffère de celui du service lui-même.
-    // Retourne null sans erreur si le service n'est pas encore ponté à
-    // l'organigramme (la majorité des services à ce jour, voir
-    // OrganizationUnit::departementLabelParServiceId()) — l'escalade se
-    // comporte alors comme les paliers précédents (collaborateur + responsable
-    // de service seulement) plutôt que d'échouer ou d'inventer un destinataire.
+    // Remonte l'organigramme jusqu'au premier responsable différent de celui du service, ou rien si le service n'est pas relié.
     private function responsableNiveauSuperieur(Courrier $courrier): ?User
     {
         if ($courrier->service_id === null) {

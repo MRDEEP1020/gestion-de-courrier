@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Affectation extends Model
 {
-    // Append-only (Règle n°5) : chaque (ré)affectation est une nouvelle ligne, jamais une mise à jour.
+    // Ne se modifie jamais : chaque affectation ou réaffectation ajoute une nouvelle ligne.
     const UPDATED_AT = null;
 
     protected $fillable = ['courrier_id', 'user_id', 'affecte_par_id', 'motif_reaffectation'];

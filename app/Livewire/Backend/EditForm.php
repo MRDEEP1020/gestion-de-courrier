@@ -9,7 +9,7 @@ use App\Models\Courrier;
 use App\Models\CourrierHistorique;
 use App\Models\Service;
 use App\Services\PieceJointeService;
-use Carbon\CarbonInterface;
+use Carbon\CarbonInterface;     
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,35 +21,21 @@ use Livewire\WithFileUploads;
 #[Title('Modifier un courrier')]
 class EditForm extends Component
 {
-    // Plusieurs pièces jointes ajoutables d'un coup (2026-10-23).
+    // Permet d'ajouter plusieurs pièces jointes d'un coup.
     use AjoutPiecesJointes;
     use WithFileUploads;
 
-    // Propriété : ID primitif uniquement (pas de modèle Eloquent complet) — Règle n°2.
+    // Ne garde que l'identifiant du courrier, jamais le modèle complet.
     public int $courrierId;
 
     public CourrierForm $form;
 
     public string $numeroReference = '';
 
-    // Module 1 — voir RegistrationForm::$typeDocumentPersonnalise (même
-    // raison ici : un courrier déjà enregistré avant l'introduction de la
-    // liste déroulante, ou classé automatiquement avec une valeur hors
-    // liste, doit rester modifiable sans que sa vraie valeur disparaisse).
+    // Conserve une valeur de type de document hors liste pour qu'elle reste modifiable.
     public bool $typeDocumentPersonnalise = false;
 
-    // Maquette "Modifier le courrier" (2026-09-18, demande explicite de
-    // l'utilisateur : "Add the new fields for real") — champs génuinement
-    // nouveaux, absents du schéma avant cette maquette (Type/Catégorie/
-    // Service émetteur de la maquette sont eux de simples relibellés de
-    // sens/type_document/service_id existants, pas dupliqués ici). Propriétés
-    // directes sur le composant plutôt que sur le CourrierForm partagé avec
-    // RegistrationForm : RegistrationForm n'a aucune UI pour ces champs et ne
-    // doit pas être impacté par leur validation (Règle n°2 — un nombre
-    // raisonnable de champs simples, pas besoin d'un second Form Object).
-    // TOUS nullable : champ net nouveau sur des courriers déjà existants,
-    // jamais rendu required tant qu'aucune règle métier ne l'exige (pas
-    // d'astérisque "obligatoire" dans la vue sur ces champs précis).
+    // Champs ajoutés à la fiche du courrier, tous facultatifs.
     public ?int $directionOrigineId = null;
 
     public ?string $echeance = null;
@@ -60,17 +46,12 @@ class EditForm extends Component
 
     public ?string $noteInterne = null;
 
-    // Maquette "Détail du courrier" (2026-09-18, demande explicite de
-    // l'utilisateur : "Add them for real (Recommended)... wire them into
-    // the edit form too so they're actually editable, not just
-    // displayed") — mêmes principes que le bloc ci-dessus.
+    // Champs de la fiche détail, rendus modifiables ici aussi.
     public ?string $dossierReference = null;
 
     public ?int $slaJours = null;
 
-    // 2026-10-30 — « Service responsable » retiré (fiche et formulaire) :
-    // jamais renseigné par le circuit, il doublait le service destinataire.
-    // La colonne courriers.service_responsable_id reste en base, intacte.
+    // Le « Service responsable » n'est plus affiché, la colonne reste en base.
 
     public ?string $referenceExterne = null;
 
@@ -78,7 +59,7 @@ class EditForm extends Component
     {
         $courrier = Courrier::findOrFail($courrierId);
 
-        // Règle n°6 — jamais confiance en un ID client sans vérifier les droits côté serveur.
+        // Vérifie les droits côté serveur au lieu de faire confiance à l'identifiant envoyé par le navigateur.
         $this->authorize('update', $courrier);
 
         $this->courrierId = $courrierId;
@@ -115,7 +96,7 @@ class EditForm extends Component
             && ! in_array($this->form->type_document, CourrierForm::typesDocument(), true);
     }
 
-    // Bascule "Autre" du select vers le champ libre — voir $typeDocumentPersonnalise.
+    // Passe du choix de la liste au champ libre.
     public function updatedFormTypeDocument(string $valeur): void
     {
         if ($valeur === '__autre__') {
@@ -124,7 +105,7 @@ class EditForm extends Component
         }
     }
 
-    // Retour à la liste depuis le champ libre — voir RegistrationForm (même raison).
+    // Revient du champ libre à la liste.
     public function choisirTypeDocumentDansLaListe(): void
     {
         $this->typeDocumentPersonnalise = false;
@@ -137,17 +118,7 @@ class EditForm extends Component
         return Service::query()->where('actif', true)->orderBy('nom')->get(['id', 'nom']);
     }
 
-    // Règle n°2 — jamais un modèle Eloquent en propriété publique : rechargé
-    // à chaque requête pour le panneau "Aperçu du courrier" (même motif que
-    // ShowCourrier::courrier()). PENTEST (2026-09-24) — $courrierId est une
-    // propriété publique SANS #[Locked] : Livewire accepte de la modifier
-    // directement depuis une requête cliente forgée, même sans wire:model
-    // dans le DOM (mount() n'autorise qu'UNE FOIS, au chargement initial).
-    // Revérifier 'view' ICI, comme ShowCourrier::courrier() le fait déjà,
-    // est donc INDISPENSABLE — sans quoi ce panneau (expéditeur, statut,
-    // confidentialité, pièces jointes) pouvait fuiter le détail d'un
-    // courrier hors du périmètre de l'utilisateur après un simple
-    // changement d'id côté client.
+    // Recharge le courrier à chaque requête et revérifie le droit d'access, car l'identifiant peut être modifié côté client.
     #[Computed]
     public function courrier(): Courrier
     {
@@ -164,8 +135,7 @@ class EditForm extends Component
 
         $this->authorize('update', $courrier);
 
-        // Voir RegistrationForm::enregistrer() — Flux select "— Sans objet —"
-        // lie '' et non null, ce que `nullable` ne dispense pas de Rule::in().
+        // Convertit le choix vide du sélecteur en valeur nulle avant la validation.
         $this->form->sous_type_sinistre = $this->form->sous_type_sinistre ?: null;
 
         $data = $this->form->validate();
@@ -193,15 +163,9 @@ class EditForm extends Component
             'reference_externe' => $donneesSupplementaires['referenceExterne'],
         ]);
 
-        // 2026-09-15 (voir DECISIONS.md, synchronisation SRS-GEC.pdf) : le
-        // champ Service est masqué pour un courrier ENTRANT (voir editForm.blade.php),
-        // donc `form.service_id` garde la dernière valeur chargée même une
-        // fois le champ caché. Uniquement si le Sens BASCULE de sortant vers
-        // entrant pendant cette modification (pas simplement "c'est déjà un
-        // entrant") — sinon un Administrateur qui corrige un autre champ d'un
-        // courrier entrant déjà validé par le DGA effacerait son service.
-        if ($data['sens'] === 'entrant' && $courrier->sens === 'sortant') {
-            $data['service_id'] = null;
+        // Ignore le service envoyé pour un courrier entrant, dont le service ne change que par le circuit.
+        if ($data['sens'] === 'entrant') {
+            $data['service_id'] = $courrier->sens === 'sortant' ? null : $courrier->service_id;
         }
 
         $champsModifies = [];
@@ -213,12 +177,10 @@ class EditForm extends Component
                 return;
             }
 
-            // $courrier porte déjà les nouvelles valeurs : champsModifies() a rempli
-            // le modèle en le comparant (Courrier passé par référence d'objet).
+            // Le courrier porte déjà les nouvelles valeurs après la comparaison des champs.
             $courrier->save();
 
-            // Règle n°5 — toute modification crée une entrée d'historique immuable,
-            // jamais une simple mise à jour de champ sans trace.
+            // Enregistrement de la modification dans l'historique du courrier.
             CourrierHistorique::create([
                 'courrier_id' => $courrier->id,
                 'auteur_id' => Auth::id(),
@@ -227,7 +189,7 @@ class EditForm extends Component
             ]);
         });
 
-        // Module 3 — objet ou expéditeur corrigés : le classement automatique est rejoué.
+        // Rejoue le classement automatique quand l'objet ou l'expéditeur change.
         if (array_intersect($champsModifies, ['objet', 'expediteur_nom', 'expediteur_organisation']) !== []) {
             IndexCourrierJob::dispatch($courrier)->onQueue('indexation');
         }
@@ -245,10 +207,7 @@ class EditForm extends Component
         $this->redirect(route('courriers.show', ['courrierId' => $this->courrierId]), navigate: true);
     }
 
-    // getDirty() compare la valeur brute stockée après fill() à l'original en base ;
-    // pour un cast `date`, le format brut normalisé diffère selon qu'on vient d'un
-    // fill() ou d'une lecture DB, ce qui déclenche un faux positif. On compare donc
-    // les valeurs déjà castées (accesseur), avant/après, champ par champ.
+    // Comparesont des valeurs déjà converties plutôt que les valeurs brutes, pour éviter les faux changements sur les dates.
     private function champsModifies(Courrier $courrier, array $data): array
     {
         $avant = [];

@@ -2,85 +2,36 @@
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Application Name
-    |--------------------------------------------------------------------------
-    |
-    | This value is the name of your application, which will be used when the
-    | framework needs to place the application's name in a notification or
-    | other UI elements where an application name needs to be displayed.
-    |
-    */
+    // Nom de l'application, utilisé dans les notifications et l'interface.
 
     'name' => env('APP_NAME', 'Laravel'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Application Environment
-    |--------------------------------------------------------------------------
-    |
-    | This value determines the "environment" your application is currently
-    | running in. This may determine how you prefer to configure various
-    | services the application utilizes. Set this in your ".env" file.
-    |
-    */
+    // Environnement dans lequel l'application s'exécute, défini dans le fichier .env.
 
     'env' => env('APP_ENV', 'production'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Application Debug Mode
-    |--------------------------------------------------------------------------
-    |
-    | When your application is in debug mode, detailed error messages with
-    | stack traces will be shown on every error that occurs within your
-    | application. If disabled, a simple generic error page is shown.
-    |
-    */
+    // Mode de débogage, qui affiche les erreurs détaillées quand il est activé.
 
     'debug' => (bool) env('APP_DEBUG', false),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Application URL
-    |--------------------------------------------------------------------------
-    |
-    | This URL is used by the console to properly generate URLs when using
-    | the Artisan command line tool. You should set this to the root of
-    | the application so that it's available within Artisan commands.
-    |
-    */
+    // Adresse de base de l'application, utilisée pour générer les liens.
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Application Timezone
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
-    |
-    */
+    // Impose le https : redirection, en-tête HSTS et liens en https, actif par défaut en production.
+    'force_https' => (bool) env('APP_FORCE_HTTPS', env('APP_ENV', 'production') === 'production'),
+
+    // Adresse du serveur web placé devant l'application, sinon la redirection vers le https boucle.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    // Fuseau horaire de l'application, pour les dates et les heures.
 
     'timezone' => env('APP_TIMEZONE', 'Africa/Douala'),
 
-    // Ville imprimée sur les documents (« Douala, le … ») — décharge de remise
-    // de l'original (2026-10-27).
+    // Ville imprimée sur les documents, comme la décharge de remise de l'original.
     'ville' => env('APP_VILLE', 'Douala'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Application Locale Configuration
-    |--------------------------------------------------------------------------
-    |
-    | The application locale determines the default locale that will be used
-    | by Laravel's translation / localization methods. This option can be
-    | set to any locale for which you plan to have translation strings.
-    |
-    */
+    // Langue par défaut de l'application, et langue de repli.
 
     'locale' => env('APP_LOCALE', 'fr'),
 
@@ -88,16 +39,7 @@ return [
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Encryption Key
-    |--------------------------------------------------------------------------
-    |
-    | This key is utilized by Laravel's encryption services and should be set
-    | to a random, 32 character string to ensure that all encrypted values
-    | are secure. You should do this prior to deploying the application.
-    |
-    */
+    // Clé de chiffrement de l'application.
 
     'cipher' => 'AES-256-CBC',
 
@@ -109,22 +51,14 @@ return [
         ),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Maintenance Mode Driver
-    |--------------------------------------------------------------------------
-    |
-    | These configuration options determine the driver used to determine and
-    | manage Laravel's "maintenance mode" status. The "cache" driver will
-    | allow maintenance mode to be controlled across multiple machines.
-    |
-    | Supported drivers: "file", "cache", "array"
-    |
-    */
+    // Pilote du mode maintenance.
 
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
+
+    // Interrupteur de la page des statistiques et rapports, bloquée pour tous quand il est faux.
+    'statistiques_actives' => (bool) env('GEC_STATISTIQUES_ACTIVES', false),
 
 ];

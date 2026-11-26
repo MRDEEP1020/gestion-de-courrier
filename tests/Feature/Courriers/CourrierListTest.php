@@ -41,17 +41,17 @@ class CourrierListTest extends TestCase
         ], $attributs));
     }
 
-    // 2026-09-24 — retour réel de l'utilisateur (capture d'écran) :
-    // "Aperçu du courrier" affichait le CODE JS DU PANNEAU comme texte
-    // visible sur la page. Cause trouvée : un commentaire à l'intérieur de
-    // l'attribut x-data="{ ... }" (délimité par des guillemets DROITS)
-    // contenait lui-même un guillemet droit — pour le navigateur, ce
-    // guillemet referme prématurément l'attribut HTML, et tout le reste du
-    // JS (jusqu'au prochain guillemet droit trouvé par accident) fuit comme
-    // texte de page. Règle : AUCUN guillemet droit " dans un commentaire ou
-    // une chaîne à l'intérieur d'un x-data="..." — guillemets français «»
-    // uniquement (voir notes internes). Ce test extrait le
-    // bloc x-data du panneau d'aperçu et vérifie qu'il n'en contient aucun.
+    // retour réel de l'utilisateur (capture d'écran) : "Aperçu du courrier"
+    // affichait le CODE JS DU PANNEAU comme texte visible sur la page. Cause
+    // trouvée : un commentaire à l'intérieur de l'attribut x-data="{... }"
+    // (délimité par des guillemets DROITS) contenait lui-même un guillemet
+    // droit — pour le navigateur, ce guillemet referme prématurément l'attribut
+    // HTML, et tout le reste du JS (jusqu'au prochain guillemet droit trouvé
+    // par accident) fuit comme texte de page. Règle : AUCUN guillemet droit "
+    // dans un commentaire ou une chaîne à l'intérieur d'un x-data="..." —
+    // guillemets français «» uniquement (voir notes internes). Ce
+    // test extrait le bloc x-data du panneau d'aperçu et vérifie qu'il n'en
+    // contient aucun.
     public function test_lattribut_xdata_du_panneau_apercu_ne_contient_aucun_guillemet_droit(): void
     {
         $admin = $this->utilisateur('Administrateur');
@@ -74,7 +74,7 @@ class CourrierListTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Voir en plein écran'), 'Le bouton de la modale agrandie ne s\'est pas rendu correctement.');
     }
 
-    // 2026-10-02 — demande explicite de l'utilisateur ("remove the time
+    // demande explicite de l'utilisateur ("remove the time
     // just leave the bientot and enretand", puis précisé "only on the tout
     // les courier page the rest shouldn't change") : <x-chronometre> cache
     // désormais son badge compte à rebours (icône horloge + chiffres) SUR
@@ -103,26 +103,41 @@ class CourrierListTest extends TestCase
         $this->assertStringContainsString('tabular-nums', $htmlFiche, 'Le compte à rebours doit rester affiché sur la fiche courrier.');
     }
 
-    // 2026-09-24 — retour réel de l'utilisateur (capture d'écran) : le
-    // squelette de chargement du tableau ("loading animation... not the
-    // loading sp[inner]") restait affiché EN PERMANENCE, empilé au-dessus
-    // des vraies lignes, au lieu d'être caché hors chargement. Cause
-    // trouvée en lisant vendor/livewire/livewire/src/Mechanisms/
-    // FrontendAssets/FrontendAssets.php : wire:loading.table-row-group
-    // n'est pas un modificateur que Livewire reconnaît — son <style> injecté
-    // ne pré-cache (display:none) qu'une liste FIXE de valeurs
-    // (.block/.grid/.flex/.table/.inline/...), jamais .table-row-group.
-    // Corrigé une première fois avec une classe "hidden" directement sur le
-    // <tbody>, PUIS remplacé le 2026-09-24 (même jour, "am not seeing
-    // animation... in page") par le mécanisme définitif : une SENTINELLE
-    // dédiée (jamais affichée elle-même) que resources/js/app.js observe
-    // via MutationObserver pour piloter un état Alpine `visible` PARTAGÉ
-    // (x-show) avec durée minimale garantie — une requête locale trop
-    // rapide ne laissait sinon aucune chance de percevoir le balayage du
-    // squelette. Ce test vérifie que la sentinelle existe bien, porte
-    // "hidden" par défaut et le bon wire:loading, et que le <tbody>
-    // squelette est piloté par x-show (jamais par un wire:loading direct
-    // avec un modificateur non reconnu comme table-row-group).
+    // retour réel de l'utilisateur (capture d'écran) : le squelette de
+    // chargement du tableau ("loading animation... not the loading sp[inner]")
+    // restait affiché EN PERMANENCE, empilé au-dessus des vraies lignes, au
+    // lieu d'être caché hors chargement. Cause trouvée en lisant
+    // vendor/livewire/livewire/src/Mechanisms/
+    // FrontendAssets/FrontendAssets.php : wire:loading.table-row-group n'est
+    // pas un modificateur que Livewire reconnaît — son <style> injecté ne
+    // pré-cache (display:none) qu'une liste FIXE de valeurs
+    // (.block/.grid/.flex/.table/.inline/...), jamais.table-row-group. Corrigé
+    // une première fois avec une classe "hidden" directement sur le <tbody>,
+    // PUIS remplacé le 2026-09-24 (même jour, "am not seeing animation... in
+    // page") par le mécanisme définitif : une SENTINELLE dédiée (jamais
+    // affichée elle-même) que resources/js/app.js observe via MutationObserver
+    // pour piloter un état Alpine `visible` PARTAGÉ (x-show) avec durée
+    // minimale garantie — une requête locale trop rapide ne laissait sinon
+    // aucune chance de percevoir le balayage du squelette. Ce test vérifie que
+    // la sentinelle existe bien, porte "hidden" par défaut et le bon
+    // wire:loading, et que le <tbody> squelette est piloté par x-show (jamais
+    // par un wire:loading direct avec un modificateur non reconnu comme
+    // table-row-group). recherche dans le contenu : chaque mot devient « +mot*
+    // » (début de mot, tous exigés), les opérateurs saisis sont neutralisés,
+    // les mots de moins de 3 caractères sont ignorés, et null = repli sur LIKE.
+    public function test_la_requete_de_recherche_dans_le_contenu_est_nettoyee(): void
+    {
+        $this->assertSame('+partenaire*', CourrierList::requeteBooleenne('partenaire'));
+        $this->assertSame('+partenaire* +Sarl*', CourrierList::requeteBooleenne('partenaire Sarl'));
+        $this->assertSame('+partenaire*', CourrierList::requeteBooleenne('+(partenaire'));
+        $this->assertSame('+partenaire*', CourrierList::requeteBooleenne('"partenaire'));
+        $this->assertSame('+vérification*', CourrierList::requeteBooleenne('vérification'));
+        $this->assertSame('+YAO*', CourrierList::requeteBooleenne('N° RC/YAO'));
+        $this->assertNull(CourrierList::requeteBooleenne('ab'));
+        $this->assertNull(CourrierList::requeteBooleenne(''));
+        $this->assertNull(CourrierList::requeteBooleenne('+-()"~*'));
+    }
+
     public function test_le_squelette_du_tableau_est_cache_par_defaut(): void
     {
         $service = Service::factory()->create(['code' => 'TST']);
@@ -232,9 +247,9 @@ class CourrierListTest extends TestCase
             ->assertDontSee($autre->numero_reference);
     }
 
-    // Module 8/10 — barre de recherche unique de la navbar (2026-09-16, voir
-    // DECISIONS.md "Navigation (navbar + sidebar)") : distincte des filtres
-    // avancés numero/objet/expediteur, cherche dans les trois à la fois.
+    // Module 8/10 — barre de recherche unique de la navbar : distincte des
+    // filtres avancés numero/objet/expediteur, cherche dans les trois à la
+    // fois.
     public function test_le_parametre_q_de_la_navbar_cherche_dans_numero_objet_et_expediteur(): void
     {
         $service = Service::factory()->create(['code' => 'TST']);
@@ -295,7 +310,7 @@ class CourrierListTest extends TestCase
 
     public function test_le_filtre_contenu_cherche_dans_le_texte_ocr(): void
     {
-        // Demande explicite de l'utilisateur (2026-09-08) : retrouver un
+        // Demande explicite de l'utilisateur : retrouver un
         // courrier par un fragment vu sur le document (ici, le capital
         // social d'une organisation), même en ayant oublié
         // l'expéditeur/objet exact. La suite de tests tourne sur SQLite
@@ -319,19 +334,53 @@ class CourrierListTest extends TestCase
             ->assertSee('990 000 FCFA');
     }
 
-    // PENTEST (2026-09-24, "now total courier go throughtly even pentest
-    // it") — extraitTexteOcr() prend un Courrier TYPÉ en paramètre d'action
-    // Livewire : Livewire le résout via resolveRouteBinding() (un simple
-    // Courrier::find($id)), JAMAIS via Courrier::visiblePar() ni une
-    // policy — contrairement à courrierApercu()/supprimerCourrier()
-    // ci-dessus, qui revérifient explicitement l'ID reçu (Règle n°6). Un
-    // Responsable de service (courriers.voir_texte_ocr par défaut, voir
-    // PrivilegeSeeder) pouvait donc appeler extraitTexteOcr() directement
-    // avec l'id d'un courrier HORS de son service — en contournant
-    // entièrement l'UI, qui ne l'affiche jamais dans le tableau — et lire
-    // un extrait de son texte OCR (potentiellement confidentiel). La
-    // policy avait déjà la bonne habileté pour ça (voirTexteOcr(), qui
-    // inclut view()) ; elle n'était simplement pas appelée ici.
+    // : la grande barre de la liste (liée à `numero`) et ?q= cherchent aussi
+    // dans le contenu du document, pas seulement dans la référence.
+    public function test_la_grande_barre_de_recherche_trouve_un_courrier_par_son_contenu(): void
+    {
+        $service = Service::factory()->create(['code' => 'TST']);
+        $cherche = $this->courrier($service, ['objet' => 'Sujet banal', 'texte_ocr' => 'Contrat de partenariat stratégique avec la société Alpha']);
+        $autre = $this->courrier($service, ['objet' => 'Autre sujet', 'texte_ocr' => 'Facture de fournitures de bureau']);
+
+        $this->actingAs($this->utilisateur('Administrateur'));
+
+        foreach (['numero', 'q'] as $barre) {
+            Livewire::test(CourrierList::class)
+                ->set($barre, 'partenariat')
+                ->assertSee($cherche->numero_reference)
+                ->assertDontSee($autre->numero_reference);
+        }
+
+        // La référence, l'objet et l'expéditeur restent trouvables par la même barre.
+        Livewire::test(CourrierList::class)->set('numero', $autre->numero_reference)->assertSee($autre->numero_reference)->assertDontSee($cherche->numero_reference);
+        Livewire::test(CourrierList::class)->set('numero', 'Sujet banal')->assertSee($cherche->numero_reference)->assertDontSee($autre->numero_reference);
+    }
+
+    public function test_la_grande_barre_ne_cherche_pas_le_contenu_sans_le_privilege(): void
+    {
+        $service = Service::factory()->create(['code' => 'TST']);
+        $courrier = $this->courrier($service, ['objet' => 'Sujet banal', 'texte_ocr' => 'Contrat de partenariat stratégique']);
+
+        $utilisateur = $this->utilisateur('Administrateur');
+        Privilege::where('cle', 'courriers.voir_texte_ocr')->firstOrFail()->profils()->detach($utilisateur->profil_id);
+        $this->actingAs($utilisateur);
+
+        Livewire::test(CourrierList::class)->set('numero', 'partenariat')->assertDontSee($courrier->numero_reference);
+    }
+
+    // PENTEST ("now total courier go throughtly even pentest it") —
+    // extraitTexteOcr() prend un Courrier TYPÉ en paramètre d'action Livewire :
+    // Livewire le résout via resolveRouteBinding() (un simple
+    // Courrier::find($id)), JAMAIS via Courrier::visiblePar() ni une policy —
+    // contrairement à courrierApercu()/supprimerCourrier() ci-dessus, qui
+    // revérifient explicitement l'ID reçu. Un Responsable de service
+    // (courriers.voir_texte_ocr par défaut, voir PrivilegeSeeder) pouvait donc
+    // appeler extraitTexteOcr() directement avec l'id d'un courrier HORS de son
+    // service — en contournant entièrement l'UI, qui ne l'affiche jamais dans
+    // le tableau — et lire un extrait de son texte OCR (potentiellement
+    // confidentiel). La policy avait déjà la bonne habileté pour ça
+    // (voirTexteOcr(), qui inclut view()); elle n'était simplement pas appelée
+    // ici.
     public function test_extrait_texte_ocr_refuse_un_courrier_hors_du_perimetre_de_lutilisateur(): void
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -354,7 +403,7 @@ class CourrierListTest extends TestCase
 
     public function test_le_filtre_type_document_fonctionne(): void
     {
-        // Demande explicite de l'utilisateur (2026-09-08) : "type document
+        // Demande explicite de l'utilisateur : "type document
         // (catégorie de document (confidentiel etc))" — texte libre saisi à
         // l'enregistrement (CourrierForm), donc un filtre LIKE comme
         // objet/expéditeur.
@@ -372,10 +421,9 @@ class CourrierListTest extends TestCase
 
     public function test_trier_par_bascule_la_direction_et_reordonne_les_resultats(): void
     {
-        // Maquette "Tous les courriers" (2026-09-18, icône ⇕ sur "N°
-        // Courrier") : tri réel, pas décoratif — colonne whitelistée
-        // (COLONNES_TRIABLES) pour ne jamais passer un nom de colonne
-        // arbitraire à orderBy() (Règle n°6).
+        // Maquette "Tous les courriers" (icône ⇕ sur "N° Courrier") : tri réel,
+        // pas décoratif — colonne whitelistée (COLONNES_TRIABLES) pour ne
+        // jamais passer un nom de colonne arbitraire à orderBy().
         $service = Service::factory()->create(['code' => 'TST']);
         $premier = $this->courrier($service, ['numero_reference' => 'GEC-2026-TST-000001']);
         $second = $this->courrier($service, ['numero_reference' => 'GEC-2026-TST-000002']);
@@ -411,7 +459,7 @@ class CourrierListTest extends TestCase
     public function test_le_filtre_confidentialite_fonctionne(): void
     {
         // Même demande — "catégorie de document (confidentiel etc)" : liste
-        // fermée à 5 niveaux NUMÉRIQUES (2026-09-21, "numbers 1,2,3,4,5
+        // fermée à 5 niveaux NUMÉRIQUES ("numbers 1,2,3,4,5
         // etc", voir CourrierForm::rules()), donc un filtre à choix comme
         // statut/sens.
         $service = Service::factory()->create(['code' => 'TST']);
@@ -425,7 +473,7 @@ class CourrierListTest extends TestCase
             ->assertSee($confidentiel->numero_reference)
             ->assertDontSee($normal->numero_reference)
             // Signalé visuellement dans les résultats, pas seulement filtrable
-            // — libellé "Niveau :n" (2026-09-21, "THE LABEL SHOULD BE
+            // — libellé "Niveau :n" ("THE LABEL SHOULD BE
             // NIVEAU 1 OR LEVEL 1"), jamais un chiffre nu.
             ->assertSee('Niveau 2');
     }
@@ -447,7 +495,7 @@ class CourrierListTest extends TestCase
             ->assertDontSee($apresLaPlage->numero_reference);
     }
 
-    // Module 1/4 — transfert en masse (2026-09-22, demande explicite de
+    // Module 1/4 — transfert en masse (demande explicite de
     // l'utilisateur : "no button to transfer courier in bulk why") — même
     // action que MesCourriers::transfererSelection(), reciblée sur cette
     // page. Le bouton lui-même est gardé par un privilège (jamais un rôle en
@@ -476,7 +524,7 @@ class CourrierListTest extends TestCase
             ->assertDontSee('Transférer la sélection');
     }
 
-    // 2026-09-23 — "make the two button transfer and classe appear only when
+    // "make the two button transfer and classe appear only when
     // we have selected" : barre d'actions absente sans sélection, présente dès
     // une case cochée, de nouveau absente après "Désélectionner".
     public function test_les_boutons_transferer_et_classer_napparaissent_quavec_une_selection(): void
@@ -500,9 +548,8 @@ class CourrierListTest extends TestCase
             ->assertDontSee('Classer la sélection');
     }
 
-    // 2026-10-23 (voir DECISIONS.md "Transfert direct au service et
-    // acceptation") — transfert groupé vers UN service choisi dans la cascade
-    // (plus vers une personne). Département racine ponté au service cible.
+    // — transfert groupé vers UN service choisi dans la cascade (plus vers une
+    // personne). Département racine ponté au service cible.
     private function departementPontePourTransfert(): array
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -539,10 +586,9 @@ class CourrierListTest extends TestCase
         $this->assertSame(2, CourrierHistorique::whereIn('courrier_id', [$premier->id, $second->id])->where('action', 'transfert')->count());
     }
 
-    // Règle n°6 — le privilège REND le bouton visible, mais chaque courrier
-    // reste revérifié individuellement : "transferer_propre" (limité à ses
-    // propres courriers) ne transfère jamais celui d'un autre agent, même
-    // sélectionné.
+    // Le privilège REND le bouton visible, mais chaque courrier reste revérifié
+    // individuellement : "transferer_propre" (limité à ses propres courriers)
+    // ne transfère jamais celui d'un autre agent, même sélectionné.
     public function test_le_transfert_en_masse_ignore_un_courrier_hors_du_perimetre_de_lutilisateur(): void
     {
         $service = Service::factory()->create(['code' => 'TST']);
@@ -599,7 +645,7 @@ class CourrierListTest extends TestCase
             ->assertDontSee($enAttente->numero_reference);
     }
 
-    // Module 3/9 — classement en masse (2026-09-22, "les trois" points
+    // Module 3/9 — classement en masse ("les trois" points
     // d'entrée pour ranger un courrier dans un dossier). Contrairement au
     // transfert, pas de privilège fixe : le bouton dépend seulement de
     // l'existence d'au moins un dossier accessible.
@@ -635,10 +681,10 @@ class CourrierListTest extends TestCase
         $this->assertSame($dossier->id, $second->refresh()->dossier_classement_id);
     }
 
-    // Règle n°6 — même principe que le transfert : le dossier RENDU visible
-    // n'exempte pas chaque courrier d'une revérification individuelle. Ici
-    // classer() délègue à view(), donc un Agent limité à voir_propre ne
-    // classe jamais le courrier d'un autre agent, même sélectionné.
+    // Même principe que le transfert : le dossier RENDU visible n'exempte pas
+    // chaque courrier d'une revérification individuelle. Ici classer() délègue
+    // à view(), donc un Agent limité à voir_propre ne classe jamais le courrier
+    // d'un autre agent, même sélectionné.
     public function test_le_classement_en_masse_ignore_un_courrier_hors_du_perimetre_de_lutilisateur(): void
     {
         $service = Service::factory()->create(['code' => 'TST']);

@@ -15,11 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 1/5/7 — "Paramètres système" (2026-09-23, "those small things
-// that usually need to be coded has to [be] done through the UI now",
-// format du numéro de référence donné en exemple — voir DECISIONS.md
-// "Paramètres système configurables"). Même privilège que l'ancienne
-// entrée "SLA & Alertes" (administration.sla, pas de nouvelle clé).
+// Module 1/5/7 — "Paramètres système". Même privilège que l'ancienne entrée
+// "SLA & Alertes" (administration.sla, pas de nouvelle clé).
 class ParametreSystemeTest extends TestCase
 {
     use RefreshDatabase;
@@ -117,7 +114,7 @@ class ParametreSystemeTest extends TestCase
         $this->assertSame('GEC', Parametre::actuel()->numero_reference_prefixe);
     }
 
-    // ===== Group A (2026-09-24) — 5 réglages ex-`const` codées en dur =====
+    // ===== Group A — 5 réglages ex-`const` codées en dur =====
 
     public function test_enregistrer_les_5_reglages_group_a(): void
     {
@@ -150,7 +147,7 @@ class ParametreSystemeTest extends TestCase
             ->assertHasErrors(['ocrConfianceMinimale']);
     }
 
-    // ===== Group B (2026-09-24) — listes de référence gérables =====
+    // ===== Group B — listes de référence gérables =====
 
     public function test_un_administrateur_peut_ajouter_une_valeur_a_une_liste(): void
     {
@@ -183,7 +180,7 @@ class ParametreSystemeTest extends TestCase
         Livewire::test(ParametreSysteme::class)
             ->set('nouvellePriorite', 'urgente')
             ->call('ajouterPriorite')
-            ->assertHasErrors(['valeur']);
+            ->assertHasErrors(['nouvellePriorite']);
     }
 
     public function test_renommer_une_valeur_non_protegee(): void
@@ -267,8 +264,7 @@ class ParametreSystemeTest extends TestCase
         $this->assertSame($ordreInitial, $suivant->fresh()->ordre);
     }
 
-    // ===== Modèle de décharge (2026-10-28, « je veux qu'elle soit
-    // modifiable à partir de l'interface ») =====
+    // ===== Modèle de décharge =====
 
     private function rendreDecharge(): string
     {
@@ -352,7 +348,7 @@ class ParametreSystemeTest extends TestCase
             ->assertHasErrors('dechargeNumeroPrefixe');
     }
 
-    // Erreur réelle (2026-10-28, « Property [$dechargeNumeroChiffres] not found
+    // Erreur réelle (« Property [$dechargeNumeroChiffres] not found
     // on component ») : vider un champ « chiffres » (wire:model.live) faisait
     // retirer la propriété entière par Livewire, puis l'aperçu plantait.
     public function test_vider_un_champ_chiffres_ne_plante_pas_lapercu(): void

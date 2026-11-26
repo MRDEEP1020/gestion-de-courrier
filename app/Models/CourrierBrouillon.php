@@ -9,15 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CourrierBrouillon extends Model
 {
-    // Module 1/2 — document scanné avant la création du Courrier (flux
-    // scan-first). Voir DECISIONS.md "Flux scan-first" : table isolée, ne
-    // touche à aucune garantie des Modules 3/4/8/9/10.
+    // Document scanné avant la création du courrier, dans une table à part.
 
-    // 2026-09-22 — trace l'origine d'un brouillon (demande explicite de
-    // l'utilisateur : table admin des documents importés spécifiquement via
-    // le dossier surveillé, distincte de la liste générale de
-    // RegistrationForm::brouillonsEnAttente()). Voir
-    // BrouillonScanService::creer() pour les points d'écriture.
+    // Origine du brouillon, pour lister les documents importés par le dossier surveillé.
     public const SOURCE_MANUEL = 'manuel';
 
     public const SOURCE_DOSSIER_SURVEILLE = 'dossier_surveille';
@@ -28,9 +22,7 @@ class CourrierBrouillon extends Model
         'cree_par_id', 'source', 'finalise_le',
     ];
 
-    // 2026-11-09 — aperçu sécurisé du document scanné (pages filigranées,
-    // voir App\Services\ApercuSecurise), préparé dès le dépôt, avant l'OCR
-    // dans la même file : prêt quand le formulaire se pré-remplit.
+    // Aperçu sécurisé du document, préparé dès le dépôt pour être prêt au pré-remplissage.
     protected static function booted(): void
     {
         static::created(function (CourrierBrouillon $brouillon) {

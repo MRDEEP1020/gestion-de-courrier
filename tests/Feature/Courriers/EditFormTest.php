@@ -52,17 +52,17 @@ class EditFormTest extends TestCase
         return $courrier;
     }
 
-    // 2026-09-24 — retour réel de l'utilisateur (capture d'écran) :
-    // "Aperçu du courrier" affichait le CODE JS DU PANNEAU comme texte
-    // visible sur la page. Cause trouvée : un commentaire à l'intérieur de
-    // l'attribut x-data="{ ... }" (délimité par des guillemets DROITS)
-    // contenait lui-même un guillemet droit — pour le navigateur, ce
-    // guillemet referme prématurément l'attribut HTML, et tout le reste du
-    // JS (jusqu'au prochain guillemet droit trouvé par accident) fuit comme
-    // texte de page. Règle : AUCUN guillemet droit " dans un commentaire ou
-    // une chaîne à l'intérieur d'un x-data="..." — guillemets français «»
-    // uniquement (voir notes internes). Ce test extrait le
-    // bloc x-data du panneau d'aperçu et vérifie qu'il n'en contient aucun.
+    // retour réel de l'utilisateur (capture d'écran) : "Aperçu du courrier"
+    // affichait le CODE JS DU PANNEAU comme texte visible sur la page. Cause
+    // trouvée : un commentaire à l'intérieur de l'attribut x-data="{... }"
+    // (délimité par des guillemets DROITS) contenait lui-même un guillemet
+    // droit — pour le navigateur, ce guillemet referme prématurément l'attribut
+    // HTML, et tout le reste du JS (jusqu'au prochain guillemet droit trouvé
+    // par accident) fuit comme texte de page. Règle : AUCUN guillemet droit "
+    // dans un commentaire ou une chaîne à l'intérieur d'un x-data="..." —
+    // guillemets français «» uniquement (voir notes internes). Ce
+    // test extrait le bloc x-data du panneau d'aperçu et vérifie qu'il n'en
+    // contient aucun.
     public function test_lattribut_xdata_du_panneau_apercu_ne_contient_aucun_guillemet_droit(): void
     {
         $admin = $this->utilisateurAvecProfil('Administrateur');
@@ -223,7 +223,7 @@ class EditFormTest extends TestCase
             ->assertForbidden();
     }
 
-    // PENTEST (2026-09-24, "have go throught the view/edit too") —
+    // PENTEST ("have go throught the view/edit too") —
     // courrier() (#[Computed], alimente le panneau "Aperçu du courrier" :
     // statut, expéditeur, niveau de confidentialité, pièces jointes,
     // numéro — voir editForm.blade.php) rechargeait le courrier depuis
@@ -323,7 +323,7 @@ class EditFormTest extends TestCase
             ->count());
     }
 
-    // 2026-10-23 — plusieurs pièces jointes ajoutables d'un coup en
+    // plusieurs pièces jointes ajoutables d'un coup en
     // modification aussi (même mécanisme qu'à l'enregistrement).
     public function test_on_peut_ajouter_plusieurs_pieces_jointes_lors_dune_modification(): void
     {
@@ -348,7 +348,7 @@ class EditFormTest extends TestCase
 
     public function test_les_nouveaux_champs_de_la_maquette_sont_charges_a_lecran_de_modification(): void
     {
-        // Maquette "Modifier le courrier" (2026-09-18) — direction_origine_id/
+        // Maquette "Modifier le courrier" — direction_origine_id/
         // echeance/type_traitement/expediteur_fonction/note_interne sont de
         // vrais nouveaux champs (voir migration 2026_09_18_070000), pas de la
         // vue seulement : doivent être rechargés au montage comme le reste.

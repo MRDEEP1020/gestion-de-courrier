@@ -1,9 +1,4 @@
-{{-- Module "Organisation" v2 (2026-09-22, spec technique complète fournie
-     par l'utilisateur) — hiérarchie dynamique Company → Site → Department →
-     Service → Sub-service. Arbre (gauche) + contenu du nœud sélectionné
-     (centre, avec onglets) + panneau "Détails de l'élément sélectionné"
-     (droite, sticky — RÈGLE PERMANENTE, voir notes internes),
-     même patron que "Dossiers & Archives"/"Services". --}}
+{{-- Affiche l'organigramme : arbre à gauche, contenu de l'entité au centre et détails à droite. --}}
 <section class="w-full">
     <flux:breadcrumbs>
         <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
@@ -29,7 +24,7 @@
         @endcan
     </div>
 
-    {{-- Recherche globale + filtres (spec §12/§13) --}}
+    {{-- Recherche globale et filtres --}}
     <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <flux:input wire:model.live.debounce.300ms="recherche" icon="magnifying-glass" :placeholder="__('Rechercher dans l\'organisation… (nom, code, utilisateur)')" />
 
@@ -50,8 +45,7 @@
         </div>
     </div>
 
-    {{-- Résultats de recherche (spec §12) — remplace la vue arbre/détails
-         tant qu'une recherche est active. --}}
+    {{-- Affiche les résultats de recherche à la place de l'arbre tant qu'une recherche est active. --}}
     @if (trim($recherche) !== '')
         <div class="mt-6 rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
             <div class="border-b border-brand-border p-4 dark:border-zinc-700">
@@ -73,7 +67,7 @@
         </div>
     @else
         <div class="mt-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
-            {{-- ===== Colonne gauche — arborescence ===== --}}
+            {{-- ===== Colonne de gauche : arborescence ===== --}}
             <div class="sticky top-20 self-start space-y-3">
                 <div class="rounded-2xl border border-brand-border bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <div class="mb-2 flex items-center justify-between px-1">
@@ -81,10 +75,7 @@
                     </div>
 
                     <nav class="space-y-[2px]">
-                        {{-- 2026-10-09 — même exclusivité qu'à chaque niveau
-                             plus bas (voir organization-tree-node.blade.php) :
-                             si plusieurs Sites existent un jour (multi-site,
-                             2026-10-05), un seul déplié à la fois ici aussi. --}}
+                        {{-- Ne déplie qu'un site à la fois, comme aux niveaux plus bas. --}}
                         <ui-disclosure-group exclusive>
                             @foreach ($this->arbre as $racine)
                                 <x-organization-tree-node :noeud="$racine" :noeud-id-selectionne="$noeudId" :tous-les-noeuds="$this->tousLesNoeuds" wire:key="unite-racine-{{ $racine['noeud']->id }}" />
@@ -98,7 +89,7 @@
                 </div>
             </div>
 
-            {{-- ===== Colonne centrale — contenu du nœud sélectionné ===== --}}
+            {{-- ===== Colonne centrale : contenu de l'entité sélectionnée ===== --}}
             <div class="space-y-4">
                 @if ($this->noeudSelectionne)
                     @php($unite = $this->noeudSelectionne)
@@ -125,7 +116,7 @@
                             @endcan
                         </div>
 
-                        {{-- Onglets du nœud sélectionné (spec §10) --}}
+                        {{-- Onglets de l'entité sélectionnée --}}
                         <div class="mt-4 flex gap-4 border-b border-brand-border text-sm dark:border-zinc-700">
                             @foreach (['utilisateurs' => __('Utilisateurs'), 'responsable' => $unite->titreDuChef(), 'informations' => __('Informations'), 'parametres' => __('Paramètres')] as $cle => $libelle)
                                 <button type="button" wire:click="$set('ongletDetail', '{{ $cle }}')" class="border-b-2 pb-2 {{ $ongletDetail === $cle ? 'border-brand-accent font-medium text-brand-accent' : 'border-transparent text-zinc-500 hover:text-zinc-700' }}">
@@ -150,15 +141,10 @@
                                     @error('utilisateurAAjouterId') <flux:text class="mb-2 text-sm text-brand-danger">{{ $message }}</flux:text> @enderror
                                 @endcan
 
-                                {{-- Format de tableau commun (2026-10-29, « same format on all
-                                     the tables of the project ») — celui de « Tous les
-                                     courriers » (voir le commentaire de courrierList.blade.php) :
-                                     en-têtes en petites capitales soulignés navy, lignes sur UNE seule ligne (nom et fonction coupés, lisibles
-                                     en entier au survol), 16 px en haut et en bas de chaque
-                                     cellule, bouton d'actions centré. --}}
-                                <div class="@container overflow-x-auto rounded-xl border border-brand-border dark:border-zinc-700">
+                                {{-- Met le tableau au même format que « Tous les courriers ». --}}
+                                <div class="@container overflow-x-auto rounded-xl border border-brand-border bg-white dark:bg-transparent dark:border-zinc-700">
                                     <table class="w-full text-sm">
-                                        <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                                        <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                                             <tr>
                                                 <th class="py-3 pr-3 @min-[60rem]:pr-5 pl-4">{{ __('Nom') }}</th>
                                                 <th class="py-3 pr-3 @min-[60rem]:pr-5">{{ __('Fonction') }}</th>
@@ -181,7 +167,7 @@
                                                             </form>
                                                             @error('fonctionEdition') <flux:text class="mt-1 text-xs text-brand-danger">{{ $message }}</flux:text> @enderror
                                                         @else
-                                                            <div class="w-0 min-w-full truncate" title="{{ $u->pivot->role_in_unit ?? '—' }}">{{ $u->pivot->role_in_unit ?? '—' }}</div>
+                                                            <div class="w-0 min-w-full truncate" title="{{ $u->pivot->role_in_unit ?? '-' }}">{{ $u->pivot->role_in_unit ?? '-' }}</div>
                                                         @endif
                                                     </td>
                                                     <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
@@ -223,22 +209,22 @@
                                     </div>
                                     <div>
                                         <div class="font-medium">{{ $unite->responsable?->name ?? __('Aucun responsable défini') }}</div>
-                                        <flux:text class="text-xs text-zinc-500">{{ $unite->responsable?->email ?? '—' }}</flux:text>
+                                        <flux:text class="text-xs text-zinc-500">{{ $unite->responsable?->email ?? '-' }}</flux:text>
                                     </div>
                                 </div>
                             @elseif ($ongletDetail === 'informations')
                                 <dl class="grid gap-4 sm:grid-cols-2 text-sm">
-                                    <div><dt class="text-xs text-zinc-500">{{ __('Code') }}</dt><dd>{{ $unite->code ?? '—' }}</dd></div>
-                                    <div><dt class="text-xs text-zinc-500">{{ __('Service réel lié') }}</dt><dd>{{ $unite->service?->nom ?? '—' }}</dd></div>
-                                    <div class="sm:col-span-2"><dt class="text-xs text-zinc-500">{{ __('Description') }}</dt><dd>{{ $unite->description ?: '—' }}</dd></div>
+                                    <div><dt class="text-xs text-zinc-500">{{ __('Code') }}</dt><dd>{{ $unite->code ?? '-' }}</dd></div>
+                                    <div><dt class="text-xs text-zinc-500">{{ __('Service réel lié') }}</dt><dd>{{ $unite->service?->nom ?? '-' }}</dd></div>
+                                    <div class="sm:col-span-2"><dt class="text-xs text-zinc-500">{{ __('Description') }}</dt><dd>{{ $unite->description ?: '-' }}</dd></div>
                                     <div><dt class="text-xs text-zinc-500">{{ __('Créée le') }}</dt><dd>{{ $unite->created_at->format('d/m/Y') }}</dd></div>
                                     <div><dt class="text-xs text-zinc-500">{{ __('Modifiée le') }}</dt><dd>{{ $unite->updated_at->format('d/m/Y') }}</dd></div>
                                 </dl>
                             @elseif ($ongletDetail === 'parametres')
-                                <div class="flex items-center justify-between rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="flex items-center justify-between rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <div>
                                         <div class="text-sm font-medium">{{ __('Statut de l\'entité') }}</div>
-                                        <flux:text class="text-xs text-zinc-500">{{ __('Aucune suppression physique n\'est possible — seulement activer/désactiver.') }}</flux:text>
+                                        <flux:text class="text-xs text-zinc-500">{{ __('Aucune suppression physique n\'est possible - seulement activer/désactiver.') }}</flux:text>
                                     </div>
                                     @can('deactivate', $unite)
                                         <flux:button size="sm" variant="{{ $unite->estActif() ? 'danger' : 'primary' }}" wire:click="basculerStatut({{ $unite->id }})">
@@ -257,7 +243,7 @@
                 @endif
             </div>
 
-            {{-- ===== Colonne droite — "Détails de l'élément sélectionné" ===== --}}
+            {{-- ===== Colonne de droite : détails de l'entité sélectionnée ===== --}}
             <div class="sticky top-20 self-start space-y-4">
                 @if ($this->noeudSelectionne)
                     @php($unite = $this->noeudSelectionne)
@@ -274,21 +260,21 @@
                                 <flux:icon.arrow-turn-up-left class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                                 <div class="min-w-0">
                                     <dt class="text-xs text-zinc-500">{{ __('Parent') }}</dt>
-                                    <dd class="truncate">{{ $unite->parent?->name ?? '—' }}</dd>
+                                    <dd class="truncate">{{ $unite->parent?->name ?? '-' }}</dd>
                                 </div>
                             </div>
                             <div class="flex items-start gap-2">
                                 <flux:icon.user class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                                 <div class="min-w-0">
                                     <dt class="text-xs text-zinc-500">{{ $unite->titreDuChef() }}</dt>
-                                    <dd class="truncate">{{ $unite->responsable?->name ?? '—' }}</dd>
+                                    <dd class="truncate">{{ $unite->responsable?->name ?? '-' }}</dd>
                                 </div>
                             </div>
                             <div class="flex items-start gap-2">
                                 <flux:icon.document-text class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                                 <div class="min-w-0">
                                     <dt class="text-xs text-zinc-500">{{ __('Description') }}</dt>
-                                    <dd class="truncate">{{ $unite->description ?: '—' }}</dd>
+                                    <dd class="truncate">{{ $unite->description ?: '-' }}</dd>
                                 </div>
                             </div>
                         </dl>
@@ -329,19 +315,14 @@
                                         <span class="flex items-center gap-2"><flux:icon.plus class="size-4 text-zinc-400" />{{ $unite->type === App\Models\OrganizationUnit::TYPE_SITE ? __('Ajouter une direction') : __('Ajouter une sous-entité') }}</span>
                                         <flux:icon.chevron-right class="size-4 text-zinc-400" />
                                     </button>
-                                    {{-- 2026-10-09 — une unité reportant DIRECTEMENT au site, sans
-                                         Direction intermédiaire (ex. "Département Informatique"),
-                                         reste possible : second bouton explicite plutôt qu'un
-                                         sélecteur de type libre (décision 2026-10-06 maintenue). --}}
+                                    {{-- Garde un bouton explicite pour une unité rattachée directement au site, sans direction. --}}
                                     @if ($unite->type === App\Models\OrganizationUnit::TYPE_SITE)
                                         <button type="button" wire:click="ouvrirCreation({{ $unite->id }}, '{{ App\Models\OrganizationUnit::TYPE_DEPARTMENT }}')" class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                                             <span class="flex items-center gap-2"><flux:icon.plus class="size-4 text-zinc-400" />{{ __('Ajouter un département directement') }}</span>
                                             <flux:icon.chevron-right class="size-4 text-zinc-400" />
                                         </button>
                                     @endif
-                                    {{-- 2026-10-26 (notes de l'utilisateur) — un Service peut
-                                         dépendre directement d'une Direction ou du Site, sans
-                                         Département (ex. « Service Juridique et Contentieux »). --}}
+                                    {{-- Permet à un service de dépendre directement d'une direction ou du site. --}}
                                     @if (in_array($unite->type, [App\Models\OrganizationUnit::TYPE_SITE, App\Models\OrganizationUnit::TYPE_DIRECTION], true))
                                         <button type="button" wire:click="ouvrirCreation({{ $unite->id }}, '{{ App\Models\OrganizationUnit::TYPE_SERVICE }}')" class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                                             <span class="flex items-center gap-2"><flux:icon.plus class="size-4 text-zinc-400" />{{ __('Ajouter un service directement') }}</span>
@@ -368,16 +349,11 @@
         </div>
     @endif
 
-    {{-- ===== Modales "Ajouter/Modifier une entité", une par type =====
-         2026-10-06 ("seperate the site modal, department,service and sou
-         service modal") — remplace l'ancienne modale unique à sélecteur de
-         type : le type d'une entité est toujours déterminé par le contexte
-         (voir OrganisationIndex::modalPourType()), jamais choisi librement,
-         donc chaque bouton "+" ouvre directement la bonne modale. --}}
+    {{-- ===== Fenêtres « Ajouter ou modifier une entité », une par type ===== --}}
     <flux:modal name="organisation-form-site" class="w-full max-w-xl">
         <form wire:submit="enregistrerNoeud" class="space-y-6">
             <flux:heading level="2">{{ $noeudEnEditionId ? __('Modifier le site / l\'agence') : __('Ajouter un site / une agence') }}</flux:heading>
-            <flux:text class="text-xs text-zinc-500">{{ __('Un site/agence physique — le niveau le plus haut, sans parent.') }}</flux:text>
+            <flux:text class="text-xs text-zinc-500">{{ __('Un site/agence physique - le niveau le plus haut, sans parent.') }}</flux:text>
 
             <x-organisation.champs-formulaire :titre-chef="App\Models\OrganizationUnit::titreChef(App\Models\OrganizationUnit::TYPE_SITE)" :responsables="$this->responsablesPotentiels" :services-reels="$this->servicesReels" />
 
@@ -391,10 +367,8 @@
     <flux:modal name="organisation-form-direction" class="w-full max-w-xl">
         <form wire:submit="enregistrerNoeud" class="space-y-6">
             <flux:heading level="2">{{ $noeudEnEditionId ? __('Modifier la direction') : __('Ajouter une direction') }}</flux:heading>
-            {{-- 2026-10-23 — une Direction reçoit désormais du courrier (son
-                 responsable l'accepte puis le transmet à ses départements) :
-                 elle a son service réel, comme un Département. --}}
-            <flux:text class="text-xs text-zinc-500">{{ __('Une Direction — regroupe plusieurs Départements ; son responsable peut recevoir un courrier et le transmettre à l\'un d\'eux.') }}</flux:text>
+            {{-- Donne à une direction son service réel, comme à un département, car elle reçoit du courrier. --}}
+            <flux:text class="text-xs text-zinc-500">{{ __('Une Direction - regroupe plusieurs Départements ; son responsable peut recevoir un courrier et le transmettre à l\'un d\'eux.') }}</flux:text>
 
             <x-organisation.champs-formulaire avec-service-pont :titre-chef="App\Models\OrganizationUnit::titreChef(App\Models\OrganizationUnit::TYPE_DIRECTION)" :responsables="$this->responsablesPotentiels" :services-reels="$this->servicesReels" />
 
@@ -408,7 +382,7 @@
     <flux:modal name="organisation-form-department" class="w-full max-w-xl">
         <form wire:submit="enregistrerNoeud" class="space-y-6">
             <flux:heading level="2">{{ $noeudEnEditionId ? __('Modifier le département') : __('Ajouter un département') }}</flux:heading>
-            <flux:text class="text-xs text-zinc-500">{{ __('Un département/direction — peut recevoir les courriers directement, ou contenir des Services.') }}</flux:text>
+            <flux:text class="text-xs text-zinc-500">{{ __('Un département/direction - peut recevoir les courriers directement, ou contenir des Services.') }}</flux:text>
 
             <x-organisation.champs-formulaire avec-service-pont :titre-chef="App\Models\OrganizationUnit::titreChef(App\Models\OrganizationUnit::TYPE_DEPARTMENT)" :responsables="$this->responsablesPotentiels" :services-reels="$this->servicesReels" />
 
@@ -422,7 +396,7 @@
     <flux:modal name="organisation-form-service" class="w-full max-w-xl">
         <form wire:submit="enregistrerNoeud" class="space-y-6">
             <flux:heading level="2">{{ $noeudEnEditionId ? __('Modifier le service / l\'unité') : __('Ajouter un service / une unité') }}</flux:heading>
-            <flux:text class="text-xs text-zinc-500">{{ __('Un service/unité — rattaché à un département, ou directement à une direction ou au site ; peut lui-même contenir des Sous-services.') }}</flux:text>
+            <flux:text class="text-xs text-zinc-500">{{ __('Un service/unité - rattaché à un département, ou directement à une direction ou au site ; peut lui-même contenir des Sous-services.') }}</flux:text>
 
             <x-organisation.champs-formulaire avec-service-pont creation-auto :titre-chef="App\Models\OrganizationUnit::titreChef(App\Models\OrganizationUnit::TYPE_SERVICE)" :responsables="$this->responsablesPotentiels" :services-reels="$this->servicesReels" />
 
@@ -436,7 +410,7 @@
     <flux:modal name="organisation-form-sub-service" class="w-full max-w-xl">
         <form wire:submit="enregistrerNoeud" class="space-y-6">
             <flux:heading level="2">{{ $noeudEnEditionId ? __('Modifier le sous-service') : __('Ajouter un sous-service') }}</flux:heading>
-            <flux:text class="text-xs text-zinc-500">{{ __('Un sous-service — le niveau le plus fin, rattaché à un Service.') }}</flux:text>
+            <flux:text class="text-xs text-zinc-500">{{ __('Un sous-service - le niveau le plus fin, rattaché à un Service.') }}</flux:text>
 
             <x-organisation.champs-formulaire avec-service-pont creation-auto :titre-chef="App\Models\OrganizationUnit::titreChef(App\Models\OrganizationUnit::TYPE_SUB_SERVICE)" :responsables="$this->responsablesPotentiels" :services-reels="$this->servicesReels" />
 
@@ -447,16 +421,13 @@
         </form>
     </flux:modal>
 
-    {{-- ===== Modale "Déplacer" ===== --}}
+    {{-- ===== Fenêtre « Déplacer » ===== --}}
     <flux:modal name="organisation-deplacement" class="w-full max-w-lg">
         <div class="space-y-6">
             <flux:heading level="2">{{ __('Déplacer l\'entité') }}</flux:heading>
-            {{-- Pas de :placeholder (2026-10-12) — doublon avec l'option vide
-                 déjà présente juste en dessous (qui, elle, est fiable après
-                 un morph Livewire ; voir showCourrier.blade.php "Classer
-                 dans un dossier" pour le mécanisme exact). --}}
+            {{-- N'ajoute pas de texte indicatif, qui doublonne l'option vide juste en dessous. --}}
             <flux:select wire:model="nouveauParentId" :label="__('Nouveau parent')">
-                <flux:select.option value="">{{ __('— Racine —') }}</flux:select.option>
+                <flux:select.option value="">{{ __('Racine') }}</flux:select.option>
                 @foreach ($this->tousLesNoeuds as $candidat)
                     @if ($candidat->id !== $noeudADeplacerId)
                         <flux:select.option value="{{ $candidat->id }}">{{ $candidat->cheminComplet($this->tousLesNoeuds) }}</flux:select.option>

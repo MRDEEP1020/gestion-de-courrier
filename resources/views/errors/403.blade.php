@@ -1,39 +1,11 @@
-{{-- Page d'erreur 403 personnalisée (2026-09-22, demande explicite de
-     l'utilisateur : "rather than showing that page we should show him like
-     what happening" — la page 403 brute de Laravel, sans navigation ni
-     explication, remplacée par une page intégrée au même habillage que le
-     reste de l'app (sidebar/en-tête réels, pas une page isolée) pour que
-     l'utilisateur puisse comprendre ET repartir sans clic "Précédent".
-     Message volontairement générique sur la CAUSE exacte : les gates de
-     CourrierPolicy (confidentialité, dossier de classement, périmètre
-     organisationnel, privilège par profil) sont CUMULATIFS — un refus peut
-     venir de plusieurs à la fois, une raison unique inventée serait fausse
-     dans certains cas. Liste les causes les plus fréquentes à la place,
-     sans jamais fabriquer un motif précis que le code n'a pas réellement
-     déterminé. --}}
+{{-- Affiche une page d'erreur 403 qui explique ce qui se passe, au lieu de la page brute de Laravel. --}}
 @php
-    // Piège trouvé en test (2026-09-22) : $errors n'est partagé
-    // GLOBALEMENT (View::share) que par le middleware ShareErrorsFromSession
-    // du groupe 'web' — absent quand une exception d'autorisation est levée
-    // dans mount() d'un composant Livewire testé via Livewire::test(), qui
-    // ne rejoue pas ce middleware. Le champ de recherche <flux:input> de la
-    // sidebar (partagée par toute page de l'app) a besoin de $errors en
-    // interne (@error) : sans ce garde-fou, 22 tests existants
-    // (->assertForbidden() sur divers composants) échouaient avec
-    // "Undefined variable $errors" au lieu de simplement voir la 403.
-    // Illuminate\View\Factory::shared('errors') (pas $errors local à CETTE
-    // vue) — un composant Blade imbriqué comme <x-layouts::app.sidebar> a sa
-    // propre portée de variables, il ne lit que les données PARTAGÉES
-    // globalement (View::share), jamais les variables locales du gabarit
-    // appelant.
+    // Définit les erreurs partagées quand le middleware web est absent, pour que la barre latérale ne plante pas sur une erreur d'autorisation.
     if (! app('view')->shared('errors')) {
         \Illuminate\Support\Facades\View::share('errors', new \Illuminate\Support\ViewErrorBag);
     }
 @endphp
-{{-- 2026-10-27 — visiteur non connecté (session expirée, ou requête de fond
-     comme l'autorisation d'un canal temps réel /broadcasting/auth venant d'un
-     onglet déconnecté) : la sidebar suppose un utilisateur connecté et
-     plantait en 500 (« hasPrivilege() on null ») au lieu de répondre 403. --}}
+{{-- Gère le visiteur non connecté, pour qui la barre latérale ne peut pas s'afficher. --}}
 @guest
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">

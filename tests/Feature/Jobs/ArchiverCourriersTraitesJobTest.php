@@ -29,7 +29,7 @@ class ArchiverCourriersTraitesJobTest extends TestCase
         ], $attributs));
     }
 
-    // Règle n°1/7 — le job se dispatche bien sur la queue.
+    // le job se dispatche bien sur la queue.
     public function test_le_job_se_dispatche_sur_la_queue(): void
     {
         Queue::fake();

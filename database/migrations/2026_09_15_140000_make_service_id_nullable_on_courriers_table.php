@@ -6,11 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // Module 1 — synchronisation SRS-GEC.pdf (2026-09-15, voir DECISIONS.md) :
-    // le service n'est plus saisi par l'agent pour un courrier ENTRANT — il
-    // reste inconnu (null) jusqu'à ce que le DGA/ADJ DGA le choisisse au
-    // moment de valider le transfert (WorkflowService::validerService()).
-    // Le sortant garde un service requis (inchangé, CourrierForm::rules()).
+    // Rend le service facultatif pour un courrier entrant, inconnu jusqu'à son transfert, un courrier sortant le gardant obligatoire.
     public function up(): void
     {
         Schema::table('courriers', function (Blueprint $table) {

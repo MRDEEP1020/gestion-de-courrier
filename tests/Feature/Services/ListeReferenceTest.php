@@ -7,9 +7,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
-// Listes de référence gérables depuis "Paramètres système" ("Group B",
-// 2026-09-24, voir DECISIONS.md "Paramètres système configurables — Groupe
-// A/B") : type de document, mode de réception, priorité (Module 1).
+// Listes de référence gérables depuis "Paramètres système" : type de document,
+// mode de réception, priorité (Module 1).
 class ListeReferenceTest extends TestCase
 {
     use RefreshDatabase;

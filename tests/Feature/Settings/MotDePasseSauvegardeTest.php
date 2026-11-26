@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-11-11 — mot de passe de sauvegarde (Paramètres › Mon profil) : il
+// mot de passe de sauvegarde (Paramètres › Mon profil) : il
 // ouvre la copie personnelle de chacun sur le PC (App\Services\SauvegardeLocale).
 class MotDePasseSauvegardeTest extends TestCase
 {

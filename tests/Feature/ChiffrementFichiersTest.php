@@ -22,8 +22,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Tests\TestCase;
 
-// Module 9 — chiffrement des fichiers au repos (2026-11-09, voir DECISIONS.md
-// « Fichiers : chiffrement, aperçu sécurisé, aucun téléchargement »).
+// Module 9 — chiffrement des fichiers au repos.
 class ChiffrementFichiersTest extends TestCase
 {
     use RefreshDatabase;
@@ -187,6 +186,52 @@ class ChiffrementFichiersTest extends TestCase
         }
 
         $this->assertSame(['chiffres' => 2, 'deja_chiffres' => 1, 'echecs' => 0], array_intersect_key(Cache::get(ChiffrerFichiersExistantsJob::CLE_ETAT), array_flip(['chiffres', 'deja_chiffres', 'echecs'])));
+    }
+
+    // après `gec:rotation-cle fichiers`, la
+    // conversion rechiffre avec la nouvelle clé ce qui dépendait de
+    // l'ancienne : celle-ci peut ensuite être retirée sans rien perdre.
+    public function test_apres_une_rotation_les_fichiers_de_lancienne_cle_sont_rechiffres(): void
+    {
+        $cleUn = 'cle-numero-un-de-trente-deux-oct';
+        $cleDeux = 'une-tout-autre-cle-de-32-octets!';
+        [$ancienDisque, $brut] = $this->disque($this->chiffrement([1 => $cleUn], 1));
+        $ancienDisque->put('courriers/2026/DI/a.pdf', '%PDF document A '.str_repeat('a', 2500));
+
+        $rotation = $this->chiffrement([1 => $cleUn, 2 => $cleDeux], 2);
+        $this->app->instance(ChiffrementFichiers::class, $rotation);
+        [$disque] = $this->disque($rotation);
+        Storage::set('s3', $disque);
+        config(['filesystems.disks.s3_backup.bucket' => '']);
+        $disque->put('courriers/2026/DI/b.pdf', '%PDF document B');
+        $brut->write('courriers/2026/DI/c.pdf', '%PDF document C en clair', new Config);
+
+        app()->call([new ChiffrerFichiersExistantsJob, 'handle']);
+
+        foreach (['a.pdf' => '%PDF document A '.str_repeat('a', 2500), 'b.pdf' => '%PDF document B', 'c.pdf' => '%PDF document C en clair'] as $nom => $contenu) {
+            $stocke = $brut->read("courriers/2026/DI/{$nom}");
+            $this->assertSame(2, ChiffrementFichiers::idCle($stocke), $nom);
+            $this->assertSame($contenu, $this->chiffrement([2 => $cleDeux], 2)->dechiffrerChaine($stocke), $nom);
+        }
+
+        $this->assertSame(['chiffres' => 1, 'rechiffres' => 1, 'deja_chiffres' => 1, 'echecs' => 0], array_intersect_key(Cache::get(ChiffrerFichiersExistantsJob::CLE_ETAT), array_flip(['chiffres', 'rechiffres', 'deja_chiffres', 'echecs'])));
+    }
+
+    public function test_un_fichier_dune_cle_inconnue_est_compte_en_echec_sans_etre_touche(): void
+    {
+        [$ancienDisque, $brut] = $this->disque($this->chiffrement([7 => 'cle-perdue-de-trente-deux-octets'], 7));
+        $ancienDisque->put('courriers/x.pdf', '%PDF document X');
+        $avant = $brut->read('courriers/x.pdf');
+
+        $chiffrement = $this->chiffrement();
+        $this->app->instance(ChiffrementFichiers::class, $chiffrement);
+        Storage::set('s3', $this->disque($chiffrement)[0]);
+        config(['filesystems.disks.s3_backup.bucket' => '']);
+
+        app()->call([new ChiffrerFichiersExistantsJob, 'handle']);
+
+        $this->assertSame($avant, $brut->read('courriers/x.pdf'));
+        $this->assertSame(1, Cache::get(ChiffrerFichiersExistantsJob::CLE_ETAT)['echecs']);
     }
 
     public function test_un_fichier_chiffre_modifie_sur_le_stockage_est_signale_altere(): void

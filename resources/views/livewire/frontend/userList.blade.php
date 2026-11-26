@@ -16,7 +16,7 @@
             </div>
         </div>
 
-        {{-- Créer un compte = lui donner un profil : privileges.gerer requis (2026-09-23). --}}
+        {{-- Exige le privilège de gérer les privilèges pour créer un compte. --}}
         @can('gerer', App\Models\Privilege::class)
             <flux:button variant="primary" icon="plus" wire:click="ouvrirAjout">
                 {{ __('Ajouter un utilisateur') }}
@@ -24,17 +24,12 @@
         @endcan
     </div>
 
-    {{-- Barre de recherche + filtres (maquette "Utilisateurs & Accès",
-         2026-09-21) — même carte blanche que courrierList.blade.php pour la
-         recherche/filtres. --}}
+    {{-- Regroupe la recherche et les filtres dans la même carte blanche que la liste des courriers. --}}
     <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <flux:input wire:model.live.debounce.400ms="recherche" icon="magnifying-glass" :placeholder="__('Rechercher un utilisateur (nom, email)…')" />
 
         <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {{-- 2026-09-23, demande explicite de l'utilisateur : filtre par
-                 Département de l'organigramme (inclut tout le sous-arbre,
-                 voir OrganizationUnit::idsServicesReelsSousArbre()), plus
-                 par service brut. --}}
+            {{-- Filtre par département de l'organigramme, sous-arbre compris. --}}
             <flux:select wire:model.live="departementFiltreId" :label="__('Département')">
                 <flux:select.option value="">{{ ('Tout les  departement') }}</flux:select.option>
                 @foreach ($this->departementsFiltrables as $departement)
@@ -68,17 +63,11 @@
         </div>
     </div>
 
-    {{-- Table — même style de carte que le reste de l'app (Règle "un seul
-         style de carte partout", voir notes internes). --}}
-    {{-- Format de tableau commun (2026-10-29, « same format on all the tables
-         of the project ») — celui de « Tous les courriers » (voir le
-         commentaire de courrierList.blade.php) : en-têtes en petites capitales
-         soulignés navy, lignes sur UNE seule ligne (avatar réduit, poste à côté
-         du nom, texte trop long coupé et lisible en entier au survol), 16 px
-         en haut et en bas de chaque cellule, bouton d'actions centré. --}}
+    {{-- Affiche le tableau dans le même style de carte que le reste de l'application. --}}
+    {{-- Met le tableau au même format que « Tous les courriers ». --}}
     <div class="@container mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <table class="w-full text-sm">
-            <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+            <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                 <tr>
                     <th class="cursor-pointer select-none whitespace-nowrap py-3 pl-4 pr-3 @min-[60rem]:pr-5" wire:click="trierPar('name')">
                         {{ __('Nom') }}
@@ -108,8 +97,8 @@
             <tbody class="divide-y divide-zinc-200 dark:divide-zinc-700">
                 @forelse ($this->utilisateurs as $utilisateur)
                     @php
-                        $nomLigne = $utilisateur->poste ? $utilisateur->name.' — '.$utilisateur->poste : $utilisateur->name;
-                        $departementLigne = $this->departementLabelDe($utilisateur) ?? '—';
+                        $nomLigne = $utilisateur->poste ? $utilisateur->name.' - '.$utilisateur->poste : $utilisateur->name;
+                        $departementLigne = $this->departementLabelDe($utilisateur) ?? '-';
                     @endphp
                     <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                         <td class="w-[36%] min-w-36 py-4 pl-4 pr-3 @min-[60rem]:pr-5">
@@ -126,14 +115,7 @@
                         <td class="w-[34%] min-w-28 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">
                             <div class="w-0 min-w-full truncate" title="{{ $utilisateur->email }}">{{ $utilisateur->email }}</div>
                         </td>
-                        {{-- 2026-09-23, demande explicite de l'utilisateur :
-                             le Département de l'organigramme — via un
-                             rattachement de travail direct (organigramme,
-                             onglet "Utilisateurs") en priorité, sinon via le
-                             pont users.service_id (voir
-                             UserList::departementLabelDe()) — "—" si ni
-                             l'un ni l'autre n'existe (honnête, jamais une
-                             valeur fabriquée). --}}
+                        {{-- Affiche le département d'après le rattachement de travail, sinon le service. --}}
                         <td class="w-[30%] min-w-24 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">
                             <div class="w-0 min-w-full truncate" title="{{ $departementLigne }}">{{ $departementLigne }}</div>
                         </td>
@@ -141,14 +123,11 @@
                             @if ($utilisateur->profil)
                                 <span class="inline-flex items-center rounded-md bg-brand-accent-pale px-2 py-0.5 text-xs font-semibold text-brand-accent">{{ $utilisateur->profil->nom }}</span>
                             @else
-                                <span class="text-zinc-400">—</span>
+                                <span class="text-zinc-400">-</span>
                             @endif
                         </td>
                         <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
-                            {{-- Niveau NUMÉRIQUE nu (2026-09-21, "numbers ... not
-                                 confidential or whatever") — dégradé de couleur
-                                 par plage plutôt qu'un cas par valeur exacte,
-                                 pour rester correct sur les 5 niveaux. --}}
+                            {{-- Colore le niveau numérique par plage plutôt que par valeur exacte. --}}
                             <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold {{ match (true) {
                                 $utilisateur->niveau_confidentialite >= 4 => 'bg-brand-danger/10 text-brand-danger',
                                 $utilisateur->niveau_confidentialite >= 2 => 'bg-brand-warning/10 text-brand-warning',
@@ -165,7 +144,7 @@
                             {{ $utilisateur->derniere_connexion_le?->format('d/m/Y H:i') ?? __('Jamais connecté') }}
                         </td>
                         <td class="py-4 pr-4 text-center">
-                            {{-- Compte protégé (administrateur) sans privileges.gerer : aucune action (2026-09-23). --}}
+                            {{-- Interdit toute action sur un compte protégé sans le privilège de gérer les privilèges. --}}
                             @if ($this->peutGererCompte($utilisateur))
                                 <flux:dropdown position="bottom" align="end">
                                     <flux:button size="xs" variant="ghost" icon="ellipsis-horizontal" square aria-label="{{ __('Actions') }}" />
@@ -196,7 +175,7 @@
         {{ $this->utilisateurs->links() }}
     </div>
 
-    {{-- ===================== Modale "Ajouter un utilisateur" ===================== --}}
+    {{-- ===== Fenêtre « Ajouter un utilisateur » ===== --}}
     <flux:modal name="user-ajout" class="w-full max-w-3xl">
         <form wire:submit="ajouter" class="space-y-6">
             <div class="flex items-center gap-3">
@@ -213,40 +192,28 @@
                 <div class="space-y-4">
                     <flux:heading level="3">{{ __('Informations personnelles') }}</flux:heading>
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <flux:input wire:model.live.debounce.300ms="ajoutNom" :label="__('Nom')" required />
-                        <flux:input wire:model.live.debounce.300ms="ajoutPrenom" :label="__('Prénom')" required />
+                        <flux:input wire:model.live.debounce.300ms="ajoutNom" :label="__('Nom')" required label:class="champ-obligatoire" />
+                        <flux:input wire:model.live.debounce.300ms="ajoutPrenom" :label="__('Prénom')" required label:class="champ-obligatoire" />
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <flux:input type="email" wire:model.live.debounce.300ms="ajoutEmail" :label="__('Email')" required />
+                        <flux:input type="email" wire:model.live.debounce.300ms="ajoutEmail" :label="__('Email')" required label:class="champ-obligatoire" />
                         <flux:input wire:model="ajoutTelephone" :label="__('Téléphone')" />
                     </div>
                     <flux:input wire:model="ajoutPoste" :label="__('Poste')" :placeholder="__('Ex. Responsable service courrier')" />
 
                     <flux:heading level="3">{{ __('Département et profil') }}</flux:heading>
-                    {{-- 2026-09-23, demande explicite de l'utilisateur ("we
-                         assign them in a department first before service") —
-                         remplace le sélecteur plat unique par la cascade
-                         Site → Département → Service/Unité (Module
-                         "Organisation" v2, même patron que
-                         RegistrationForm/ShowCourrier). 2026-10-26 — une
-                         entité est OBLIGATOIRE (« chaque user doit être dans
-                         une direction, département, service ») : le niveau le
-                         plus fin choisi est retenu, jusqu'à la Direction
-                         Générale (Site) ; chaque sélecteur garde une option
-                         "Aucun" réelle et cliquable, pas seulement un
-                         placeholder (piège flux:select "freeze" déjà
-                         rencontré). --}}
+                    {{-- Choisit le service par une cascade site, département, service, au lieu d'un sélecteur plat. --}}
                     <div class="grid gap-4 sm:grid-cols-4">
                         <flux:select wire:model.live="ajoutSiteSelectionneId" :label="__('Site')">
-                            <flux:select.option value="">{{ __('— Aucun (racine) —') }}</flux:select.option>
+                            <flux:select.option value="">{{ __('Aucun (racine)') }}</flux:select.option>
                             @foreach ($this->sitesDisponibles as $site)
                                 <flux:select.option value="{{ $site->id }}">{{ $site->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
-                        {{-- 2026-10-09 — niveau Direction, OPTIONNEL comme le reste. --}}
+                        {{-- Rend le niveau Direction facultatif. --}}
                         @if ($this->ajoutDirectionsDisponibles->isNotEmpty())
                             <flux:select wire:model.live="ajoutDirectionSelectionneeId" :label="__('Direction')">
-                                <flux:select.option value="">{{ __('— Aucune (direct) —') }}</flux:select.option>
+                                <flux:select.option value="">{{ __('Aucune (direct)') }}</flux:select.option>
                                 @foreach ($this->ajoutDirectionsDisponibles as $direction)
                                     <flux:select.option value="{{ $direction->id }}">{{ $direction->name }}</flux:select.option>
                                 @endforeach
@@ -254,7 +221,7 @@
                         @endif
                         @if ($this->ajoutDepartementsDisponibles->isNotEmpty())
                             <flux:select wire:model.live="ajoutDepartementSelectionneId" :label="__('Département / Service')">
-                                <flux:select.option value="">{{ __('— Aucun (rattaché au niveau au-dessus) —') }}</flux:select.option>
+                                <flux:select.option value="">{{ __('Aucun (rattaché au niveau au-dessus)') }}</flux:select.option>
                                 @foreach ($this->ajoutDepartementsDisponibles as $departement)
                                     <flux:select.option value="{{ $departement->id }}">{{ $departement->name }}</flux:select.option>
                                 @endforeach
@@ -262,7 +229,7 @@
                         @endif
                         @if ($ajoutDepartementSelectionneId && $this->ajoutUnitesDisponibles->isNotEmpty())
                             <flux:select wire:model.live="ajoutUniteSelectionneeId" :label="__('Service / Unité')">
-                                <flux:select.option value="">{{ __('— Aucun —') }}</flux:select.option>
+                                <flux:select.option value="">{{ __('Aucun') }}</flux:select.option>
                                 @foreach ($this->ajoutUnitesDisponibles as $unite)
                                     <flux:select.option value="{{ $unite->id }}">{{ $unite->name }}</flux:select.option>
                                 @endforeach
@@ -270,14 +237,14 @@
                         @endif
                     </div>
                     <flux:error name="ajoutEntite" />
-                    <flux:select wire:model.live="ajoutProfilId" :label="__('Profil')" required>
+                    <flux:select wire:model.live="ajoutProfilId" :label="__('Profil')" required label:class="champ-obligatoire">
                         <flux:select.option value="">{{ __('Sélectionner un profil') }}</flux:select.option>
                         @foreach ($this->profils as $profil)
                             <flux:select.option value="{{ $profil->id }}">{{ $profil->nom }}</flux:select.option>
                         @endforeach
                     </flux:select>
 
-                    <flux:select wire:model.live="ajoutNiveauConfidentialite" :label="__('Niveau de confidentialité')" :description="__('Définit le niveau d\'accès aux informations confidentielles.')">
+                    <flux:select wire:model.live="ajoutNiveauConfidentialite" :label="__('Niveau de confidentialité')" :description="__('Définit le niveau d\'accès aux informations confidentielles.')" label:class="champ-obligatoire">
                         @foreach (range(1, \App\Models\User::niveauConfidentialiteMax()) as $niveau)
                             <flux:select.option value="{{ $niveau }}">{{ __('Niveau :n', ['n' => $niveau]) }}</flux:select.option>
                         @endforeach
@@ -301,17 +268,14 @@
                         </div>
                     </div>
 
-                    {{-- "Récapitulatif" — reflète les champs en cours de
-                         saisie en direct (contrairement à "Aperçu du
-                         compte" de la modale Modifier, qui montre l'état
-                         déjà ENREGISTRÉ), même principe que la maquette. --}}
-                    <div class="rounded-xl border border-brand-border p-4 dark:border-zinc-700">
+                    {{-- Résume en direct les champs en cours de saisie. --}}
+                    <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
                         <flux:heading level="4" class="mb-3">{{ __('Récapitulatif') }}</flux:heading>
                         <dl class="space-y-2.5 text-sm">
-                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Nom') }}</dt><dd class="truncate font-medium">{{ trim("{$ajoutNom} {$ajoutPrenom}") ?: '—' }}</dd></div>
-                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Email') }}</dt><dd class="truncate font-medium">{{ $ajoutEmail ?: '—' }}</dd></div>
-                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Département') }}</dt><dd class="truncate font-medium">{{ $ajoutUniteSelectionneeId ? $this->ajoutUnitesDisponibles->firstWhere('id', $ajoutUniteSelectionneeId)?->name : ($ajoutDepartementSelectionneId ? $this->ajoutDepartementsDisponibles->firstWhere('id', $ajoutDepartementSelectionneId)?->name : '—') }}</dd></div>
-                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Profil') }}</dt><dd class="truncate font-medium">{{ $ajoutProfilId ? $this->profils->firstWhere('id', $ajoutProfilId)?->nom : '—' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Nom') }}</dt><dd class="truncate font-medium">{{ trim("{$ajoutNom} {$ajoutPrenom}") ?: '-' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Email') }}</dt><dd class="truncate font-medium">{{ $ajoutEmail ?: '-' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Département') }}</dt><dd class="truncate font-medium">{{ $ajoutUniteSelectionneeId ? $this->ajoutUnitesDisponibles->firstWhere('id', $ajoutUniteSelectionneeId)?->name : ($ajoutDepartementSelectionneId ? $this->ajoutDepartementsDisponibles->firstWhere('id', $ajoutDepartementSelectionneId)?->name : '-') }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Profil') }}</dt><dd class="truncate font-medium">{{ $ajoutProfilId ? $this->profils->firstWhere('id', $ajoutProfilId)?->nom : '-' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Niveau de confidentialité') }}</dt><dd class="font-medium">{{ __('Niveau :n', ['n' => $ajoutNiveauConfidentialite]) }}</dd></div>
                             <div class="flex justify-between gap-2">
                                 <dt class="text-zinc-500">{{ __('Statut') }}</dt>
@@ -338,14 +302,8 @@
         </form>
     </flux:modal>
 
-    {{-- ===================== Modale "Modifier l'utilisateur" ===================== --}}
-    {{-- Restructurée le 2026-09-21 pour vraiment ressembler à la maquette
-         ("there are not the same design ... like see this user modal")
-         après une première passe à onglets soulignés en haut : la maquette
-         utilise une liste d'onglets VERTICALE à gauche + un panneau
-         "Aperçu du compte" PERSISTANT à droite (visible sur tous les
-         onglets, pas seulement "Informations générales"), pas des onglets
-         horizontaux sans panneau de contexte. --}}
+    {{-- ===== Fenêtre « Modifier l'utilisateur » ===== --}}
+    {{-- Reprend la maquette avec une liste d'onglets verticale. --}}
     <flux:modal name="user-edition" class="w-full max-w-5xl">
         @if ($this->utilisateurEnEdition)
             @php $utilisateur = $this->utilisateurEnEdition; @endphp
@@ -362,10 +320,7 @@
 
                 <div class="grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)_240px]">
                     {{-- Liste d'onglets verticale --}}
-                    {{-- Onglets "Rôles & Permissions" et "Périmètre d'accès" +
-                         champs Profil/Niveau : privileges.gerer requis EN PLUS
-                         de utilisateurs.gerer (2026-09-23, vérifié aussi côté
-                         serveur dans UserList). --}}
+                    {{-- Réserve les onglets de rôles et de périmètre, et les champs de profil, au privilège de gérer les privilèges. --}}
                     @php $peutGererAcces = auth()->user()->can('gerer', App\Models\Privilege::class); @endphp
                     <nav class="space-y-1">
                         @foreach (array_filter([
@@ -386,25 +341,17 @@
 
                     {{-- Contenu de l'onglet actif --}}
                     <div>
-                        {{-- "Informations générales"/"Service & Profil"/
-                             "Niveau de confidentialité" fusionnés en UN seul
-                             panneau continu (2026-09-21, "what about service
-                             et profil under profile" — dans la maquette ces
-                             3 sections vivent ensemble sous "Informations
-                             générales", pas derrière des onglets séparés
-                             qui se masquent l'un l'autre). Les 3 entrées de
-                             la liste d'onglets restent visibles telles
-                             quelles (fidèle à la maquette) mais pointent
-                             toutes vers ce même panneau. --}}
+                        {{-- Fusionne les informations générales, le service, le profil et le niveau de confidentialité en un seul panneau. --}}
                         <div x-show="['general', 'service', 'confidentialite'].includes(onglet)" x-cloak class="space-y-6">
                             <div class="space-y-4">
                                 <flux:heading level="3">{{ __('Informations générales') }}</flux:heading>
                                 <div class="grid gap-4 sm:grid-cols-2">
-                                    <flux:input wire:model="editionNom" :label="__('Nom')" required />
-                                    <flux:input wire:model="editionPrenom" :label="__('Prénom')" required />
+                                    <flux:input wire:model="editionNom" :label="__('Nom')" required label:class="champ-obligatoire" />
+                                    <flux:input wire:model="editionPrenom" :label="__('Prénom')" required label:class="champ-obligatoire" />
                                 </div>
                                 <div class="grid gap-4 sm:grid-cols-2">
-                                    <flux:input type="email" wire:model="editionEmail" :label="__('Email')" required />
+                                    {{-- Revérifie l'e-mail à l'enregistrement. --}}
+                                    <flux:input type="email" wire:model="editionEmail" :label="__('Email')" required :disabled="! $this->peutChangerEmail($utilisateur)" label:class="champ-obligatoire" />
                                     <flux:input wire:model="editionTelephone" :label="__('Téléphone')" />
                                 </div>
                                 <flux:input wire:model="editionPoste" :label="__('Poste')" />
@@ -425,36 +372,34 @@
 
                             <div class="space-y-4">
                                 <flux:heading level="3">{{ __('Département et profil') }}</flux:heading>
-                                {{-- 2026-09-23, même cascade que la modale
-                                     "Ajouter" ci-dessus — entité obligatoire
-                                     depuis le 2026-10-26, même raison. --}}
+                                {{-- Utilise la même cascade que la fenêtre d'ajout, l'entité étant obligatoire. --}}
                                 <div class="grid gap-4 sm:grid-cols-4">
-                                    <flux:select wire:model.live="editionSiteSelectionneId" :label="__('Site')" placeholder="{{ __('— Aucun (racine) —') }}">
-                                        <flux:select.option value="">{{ __('— Aucun (racine) —') }}</flux:select.option>
+                                    <flux:select wire:model.live="editionSiteSelectionneId" :label="__('Site')" placeholder="{{ __('Aucun (racine)') }}">
+                                        <flux:select.option value="">{{ __('Aucun (racine)') }}</flux:select.option>
                                         @foreach ($this->sitesDisponibles as $site)
                                             <flux:select.option value="{{ $site->id }}">{{ $site->name }}</flux:select.option>
                                         @endforeach
                                     </flux:select>
-                                    {{-- 2026-10-09 — niveau Direction, OPTIONNEL comme le reste. --}}
+                                    {{-- Rend le niveau Direction facultatif. --}}
                                     @if ($this->editionDirectionsDisponibles->isNotEmpty())
-                                        <flux:select wire:model.live="editionDirectionSelectionneeId" :label="__('Direction')" placeholder="{{ __('— Aucune (direct) —') }}">
-                                            <flux:select.option value="">{{ __('— Aucune (direct) —') }}</flux:select.option>
+                                        <flux:select wire:model.live="editionDirectionSelectionneeId" :label="__('Direction')" placeholder="{{ __('Aucune (direct)') }}">
+                                            <flux:select.option value="">{{ __('Aucune (direct)') }}</flux:select.option>
                                             @foreach ($this->editionDirectionsDisponibles as $direction)
                                                 <flux:select.option value="{{ $direction->id }}">{{ $direction->name }}</flux:select.option>
                                             @endforeach
                                         </flux:select>
                                     @endif
                                     @if ($this->editionDepartementsDisponibles->isNotEmpty())
-                                        <flux:select wire:model.live="editionDepartementSelectionneId" :label="__('Département / Service')" placeholder="{{ __('— Aucun (rattaché au niveau au-dessus) —') }}">
-                                            <flux:select.option value="">{{ __('— Aucun (rattaché au niveau au-dessus) —') }}</flux:select.option>
+                                        <flux:select wire:model.live="editionDepartementSelectionneId" :label="__('Département / Service')" placeholder="{{ __('Aucun (rattaché au niveau au-dessus)') }}">
+                                            <flux:select.option value="">{{ __('Aucun (rattaché au niveau au-dessus)') }}</flux:select.option>
                                             @foreach ($this->editionDepartementsDisponibles as $departement)
                                                 <flux:select.option value="{{ $departement->id }}">{{ $departement->name }}</flux:select.option>
                                             @endforeach
                                         </flux:select>
                                     @endif
                                     @if ($editionDepartementSelectionneId && $this->editionUnitesDisponibles->isNotEmpty())
-                                        <flux:select wire:model="editionUniteSelectionneeId" :label="__('Service / Unité')" placeholder="{{ __('— Aucun —') }}">
-                                            <flux:select.option value="">{{ __('— Aucun —') }}</flux:select.option>
+                                        <flux:select wire:model="editionUniteSelectionneeId" :label="__('Service / Unité')" placeholder="{{ __('Aucun') }}">
+                                            <flux:select.option value="">{{ __('Aucun') }}</flux:select.option>
                                             @foreach ($this->editionUnitesDisponibles as $unite)
                                                 <flux:select.option value="{{ $unite->id }}">{{ $unite->name }}</flux:select.option>
                                             @endforeach
@@ -462,20 +407,16 @@
                                     @endif
                                 </div>
                                 <flux:error name="editionEntite" />
-                                {{-- 2026-09-24 — service réel actuellement enregistré
-                                     (utilisé pour l'affectation des courriers), affiché
-                                     tel quel : un service pas encore représenté dans
-                                     l'organigramme n'apparaît dans aucun sélecteur
-                                     ci-dessus et paraissait sinon absent. --}}
+                                {{-- Affiche tel quel le service réel enregistré, même s'il n'est pas dans l'organigramme. --}}
                                 @if ($serviceActuel = $this->utilisateurEnEdition?->service)
                                     <flux:text class="text-sm">
                                         {{ __('Service actuel : :nom (:code)', ['nom' => $serviceActuel->nom, 'code' => $serviceActuel->code]) }}
                                         @unless (isset($this->departementLabelParServiceId[$serviceActuel->id]))
-                                            — {{ __('hors organigramme, conservé tant que vous ne choisissez pas de département.') }}
+                                            - {{ __('hors organigramme, conservé tant que vous ne choisissez pas de département.') }}
                                         @endunless
                                     </flux:text>
                                 @endif
-                                <flux:select wire:model="editionProfilId" :label="__('Profil')" required :disabled="! $peutGererAcces">
+                                <flux:select wire:model="editionProfilId" :label="__('Profil')" required :disabled="! $peutGererAcces" label:class="champ-obligatoire">
                                     @foreach ($this->profils as $profil)
                                         <flux:select.option value="{{ $profil->id }}">{{ $profil->nom }}</flux:select.option>
                                     @endforeach
@@ -483,7 +424,7 @@
                             </div>
 
                             <div class="space-y-2">
-                                <flux:select wire:model="editionNiveauConfidentialite" :label="__('Niveau de confidentialité')" :description="__('Définit le niveau d\'accès aux informations confidentielles.')" :disabled="! $peutGererAcces">
+                                <flux:select wire:model="editionNiveauConfidentialite" :label="__('Niveau de confidentialité')" :description="__('Définit le niveau d\'accès aux informations confidentielles.')" :disabled="! $peutGererAcces" label:class="champ-obligatoire">
                                     @foreach (range(1, \App\Models\User::niveauConfidentialiteMax()) as $niveau)
                                         <flux:select.option value="{{ $niveau }}">{{ __('Niveau :n', ['n' => $niveau]) }}</flux:select.option>
                                     @endforeach
@@ -491,9 +432,7 @@
                             </div>
                         </div>
 
-                        {{-- Rôles & Permissions — pas de two-box ici, un simple
-                             résumé + bouton vers la modale dédiée (voir plus
-                             bas), cohérent avec la maquette. --}}
+                        {{-- Résume les rôles et permissions, avec un bouton vers la fenêtre dédiée. --}}
                         @if ($peutGererAcces)
                         <div x-show="onglet === 'permissions'" x-cloak class="space-y-4">
                             <flux:text class="text-zinc-500">{{ __('Sélectionnez les modules auxquels l\'utilisateur aura accès.') }}</flux:text>
@@ -510,7 +449,7 @@
                         </div>
                         @endif
 
-                        {{-- Paramètres de compte --}}
+                        {{-- Paramètres du compte --}}
                         <div x-show="onglet === 'compte'" x-cloak class="space-y-4">
                             <flux:switch wire:model="editionActif" :label="__('Compte activé')" :description="__('Un compte désactivé ne peut plus se connecter.')" />
                             <flux:separator />
@@ -521,13 +460,11 @@
                             </div>
                         </div>
 
-                        {{-- Destinataires de transfert — deux boîtes,
-                             reprises telles quelles depuis l'ancienne page
-                             (voir DECISIONS.md "Destinataires de transfert"). --}}
+                        {{-- Gère les destinataires de transfert avec deux boîtes. --}}
                         <div x-show="onglet === 'destinataires'" x-cloak>
                             <flux:text class="mb-3 text-zinc-500">{{ __('Personnes que cet utilisateur peut choisir dans sa modale "Transférer à".') }}</flux:text>
                             <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheDestinatairesDisponibles" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionDestinatairesDisponibles">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -546,7 +483,7 @@
                                     <flux:button size="sm" icon="arrow-right" :variant="$selectionDestinatairesDisponibles ? 'primary' : 'ghost'" :disabled="! $selectionDestinatairesDisponibles" wire:click="ajouterSelectionDestinataires" />
                                     <flux:button size="sm" icon="arrow-left" :variant="$selectionDestinatairesAssignes ? 'primary' : 'ghost'" :disabled="! $selectionDestinatairesAssignes" wire:click="retirerSelectionDestinataires" />
                                 </div>
-                                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheDestinatairesAssignes" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionDestinatairesAssignes">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -563,14 +500,11 @@
                                 </div>
                             </div>
 
-                            {{-- Services — un pli confidentiel est parfois
-                                 adressé à tout un service ("Direction
-                                 Générale", "RH"), pas seulement à une
-                                 personne nommée (2026-10-07). --}}
+                            {{-- Gère aussi les services destinataires d'un pli confidentiel. --}}
                             <flux:separator class="my-6" />
                             <flux:text class="mb-3 text-zinc-500">{{ __('Services que cet utilisateur peut choisir comme destinataire (pli confidentiel adressé au responsable du service).') }}</flux:text>
                             <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheServicesDisponibles" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionServicesDisponibles">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -589,7 +523,7 @@
                                     <flux:button size="sm" icon="arrow-right" :variant="$selectionServicesDisponibles ? 'primary' : 'ghost'" :disabled="! $selectionServicesDisponibles" wire:click="ajouterSelectionServices" />
                                     <flux:button size="sm" icon="arrow-left" :variant="$selectionServicesAssignes ? 'primary' : 'ghost'" :disabled="! $selectionServicesAssignes" wire:click="retirerSelectionServices" />
                                 </div>
-                                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheServicesAssignes" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionServicesAssignes">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -607,17 +541,12 @@
                             </div>
                         </div>
 
-                        {{-- Périmètre d'accès (Module "Organisation" v2, spec
-                             §19) — même patron "deux boîtes" que ci-dessus,
-                             sur des entités de l'organigramme plutôt que des
-                             utilisateurs. Opt-in : aucune entité assignée =
-                             pas de restriction (voir
-                             Courrier::estDansLePerimetreDe()). --}}
+                        {{-- Gère le périmètre d'accès avec deux boîtes, sur les entités de l'organigramme. --}}
                         @if ($peutGererAcces)
                         <div x-show="onglet === 'perimetre'" x-cloak>
                             <flux:text class="mb-3 text-zinc-500">{{ __('Entités de l\'organigramme dont cet utilisateur peut voir tous les courriers, en plus de son périmètre habituel. Aucune entité assignée = aucune restriction supplémentaire.') }}</flux:text>
                             <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="recherchePerimetreDisponibles" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionPerimetreDisponibles">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -636,7 +565,7 @@
                                     <flux:button size="sm" icon="arrow-right" :variant="$selectionPerimetreDisponibles ? 'primary' : 'ghost'" :disabled="! $selectionPerimetreDisponibles" wire:click="ajouterSelectionPerimetre" />
                                     <flux:button size="sm" icon="arrow-left" :variant="$selectionPerimetreAssignes ? 'primary' : 'ghost'" :disabled="! $selectionPerimetreAssignes" wire:click="retirerSelectionPerimetre" />
                                 </div>
-                                <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="recherchePerimetreAssignes" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionPerimetreAssignes">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -646,7 +575,7 @@
                                                     <flux:button size="sm" variant="ghost" icon="arrow-left" wire:click="retirerPerimetre({{ $unite['id'] }})" />
                                                 </li>
                                             @empty
-                                                <li class="py-2 text-sm text-zinc-400">{{ __('Aucune entité assignée — pas de restriction.') }}</li>
+                                                <li class="py-2 text-sm text-zinc-400">{{ __('Aucune entité assignée - pas de restriction.') }}</li>
                                             @endforelse
                                         </ul>
                                     </flux:checkbox.group>
@@ -656,14 +585,9 @@
                         @endif
                     </div>
 
-                    {{-- "Aperçu du compte" — persistant, visible sur TOUS les
-                         onglets (pas seulement "Informations générales"),
-                         comme dans la maquette. Reflète l'état ENREGISTRÉ de
-                         l'utilisateur, pas les champs en cours de saisie
-                         (contrairement au "Récapitulatif" live de la modale
-                         "Ajouter un utilisateur" plus haut). --}}
+                    {{-- Affiche l'aperçu du compte, visible sur tous les onglets, avec l'état enregistré. --}}
                     <div class="space-y-4">
-                        <div class="rounded-xl border border-brand-border p-4 dark:border-zinc-700">
+                        <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
                             <div class="flex items-center gap-3">
                                 <flux:avatar circle :initials="$utilisateur->initials()" :src="$utilisateur->photoUrl()" />
                                 <div class="min-w-0">
@@ -689,11 +613,11 @@
                                 @endif
                                 <div class="flex items-start gap-2">
                                     <flux:icon.building-office-2 class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                                    <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Département') }}</dt><dd class="truncate">{{ $this->departementLabelDe($utilisateur) ?? '—' }}</dd></div>
+                                    <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Département') }}</dt><dd class="truncate">{{ $this->departementLabelDe($utilisateur) ?? '-' }}</dd></div>
                                 </div>
                                 <div class="flex items-start gap-2">
                                     <flux:icon.identification class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                                    <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Profil') }}</dt><dd class="truncate">{{ $utilisateur->profil?->nom ?? '—' }}</dd></div>
+                                    <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Profil') }}</dt><dd class="truncate">{{ $utilisateur->profil?->nom ?? '-' }}</dd></div>
                                 </div>
                                 <div class="flex items-start gap-2">
                                     <flux:icon.lock-closed class="mt-0.5 size-4 shrink-0 text-zinc-400" />
@@ -723,7 +647,7 @@
         @endif
     </flux:modal>
 
-    {{-- ===================== Modale "Gestion des permissions" ===================== --}}
+    {{-- ===== Fenêtre « Gestion des permissions » ===== --}}
     <flux:modal name="user-permissions" class="w-full max-w-5xl">
         @if ($this->utilisateurEnEdition)
             @php $utilisateur = $this->utilisateurEnEdition; @endphp
@@ -784,7 +708,7 @@
 
                     {{-- Récapitulatif --}}
                     <div class="space-y-4">
-                        <div class="flex items-center gap-3 rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                        <div class="flex items-center gap-3 rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                             <flux:avatar size="sm" circle :initials="$utilisateur->initials()" :src="$utilisateur->photoUrl()" />
                             <div class="min-w-0">
                                 <div class="truncate text-sm font-medium">{{ $utilisateur->name }}</div>
@@ -792,7 +716,7 @@
                             </div>
                         </div>
 
-                        <div class="rounded-xl border border-brand-border p-3 dark:border-zinc-700">
+                        <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
                             <flux:heading level="4" class="mb-2">{{ __('Résumé des permissions') }}</flux:heading>
                             <dl class="space-y-1.5 text-sm">
                                 <div class="flex justify-between"><dt class="text-zinc-500">{{ __('Modules actifs') }}</dt><dd class="font-medium">{{ $this->resumePermissions['modulesActifs'] }}/{{ $this->resumePermissions['modulesTotal'] }}</dd></div>

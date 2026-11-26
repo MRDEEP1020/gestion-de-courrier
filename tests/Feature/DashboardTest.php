@@ -17,11 +17,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 10 — tableau de bord (maquette GPT, 2026-09-16, voir DECISIONS.md
-// "Tableau de bord") : une seule mise en page, contenu filtré par
-// privilège/périmètre — même périmètre que CourrierList::resultats() pour
-// les statistiques/la liste, pas des chiffres globaux à l'échelle de
-// l'entreprise.
+// Module 10 — tableau de bord : une seule mise en page, contenu filtré par
+// privilège/périmètre — même périmètre que CourrierList::resultats() pour les
+// statistiques/la liste, pas des chiffres globaux à l'échelle de l'entreprise.
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
@@ -91,7 +89,7 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $component->get('courriersAAffecter'));
     }
 
-    // 2026-11-10 (« it should match her mes courrier ») — les trois cartes
+    // (« it should match her mes courrier ») — les trois cartes
     // de la réceptionniste comptent exactement ce que montrent les onglets
     // de « Mes courriers », circuit réel compris (transfert, acceptation,
     // remise de l'original).
@@ -133,7 +131,7 @@ class DashboardTest extends TestCase
         }
     }
 
-    // 2026-11-10 (« show them this », capture de l'onglet « Acceptés ») — sans
+    // (« show them this », capture de l'onglet « Acceptés ») — sans
     // « Tous les courriers » au menu, la liste est celle de « Mes courriers » :
     // ses courriers entrants seulement, avec décharge et original.
     public function test_sans_tous_les_courriers_la_liste_est_celle_de_mes_courriers(): void
@@ -234,8 +232,8 @@ class DashboardTest extends TestCase
         $this->assertSame(1, Livewire::test(Dashboard::class)->get('courriersUrgents'));
     }
 
-    // Règle n°6 — même périmètre que "Tous les courriers" pour Collaborateur : ne
-    // voit que ce qui lui est actuellement affecté.
+    // Même périmètre que "Tous les courriers" pour Collaborateur : ne voit que
+    // ce qui lui est actuellement affecté.
     public function test_taches_du_jour_est_scope_au_collaborateur(): void
     {
         $collaborateur = $this->utilisateurAvecProfil('Collaborateur');
@@ -257,7 +255,7 @@ class DashboardTest extends TestCase
         $this->assertSame($lesien->id, $taches->first()->id);
     }
 
-    // 2026-09-24 ("customize the tâche du jour") : triées par échéance (les
+    // ("customize the tâche du jour") : triées par échéance (les
     // retards d'abord), chaque tâche affiche l'action attendue et son
     // échéance réelle, l'en-tête compte le total.
     public function test_taches_du_jour_triees_par_echeance_avec_action_et_delai(): void
@@ -280,7 +278,7 @@ class DashboardTest extends TestCase
         $this->assertSame([$enRetard->id, $aujourdhui->id, $dansCinqJours->id], $composant->get('tachesDuJour')->pluck('id')->all());
         $this->assertSame(3, $composant->get('totalTachesDuJour'));
 
-        // Échéance affichée en chronomètre en direct (2026-09-24) : le
+        // Échéance affichée en chronomètre en direct : le
         // compte à rebours est calculé côté navigateur, le serveur fournit
         // la fin réelle de chaque tâche (data-fin), dans l'ordre d'urgence.
         $composant
@@ -293,7 +291,7 @@ class DashboardTest extends TestCase
             ->assertSee('DIS');
     }
 
-    // 2026-10-02 — demande explicite de l'utilisateur ("remove on the
+    // demande explicite de l'utilisateur ("remove on the
     // dashboard too", suite directe du même changement sur "Tous les
     // courriers") : <x-chronometre> masque son compte à rebours sur CETTE
     // page (:masquer-temps="true" dans "Derniers courriers" ET "Tâches du
@@ -327,10 +325,10 @@ class DashboardTest extends TestCase
         $this->assertNull(Livewire::test(Dashboard::class)->get('tachesDuJour'));
     }
 
-    // 2026-10-05 (Module 7) — la carte "Notifications" affichait jusqu'ici
-    // le texte figé "Bientôt disponible." (voir SimulationDashboardTest,
-    // constat n°4, mis à jour le même jour) ; elle montre désormais un vrai
-    // aperçu des notifications de l'utilisateur connecté.
+    // (Module 7) — la carte "Notifications" affichait jusqu'ici le texte figé
+    // "Bientôt disponible." (voir SimulationDashboardTest, constat n°4, mis à
+    // jour le même jour); elle montre désormais un vrai aperçu des
+    // notifications de l'utilisateur connecté.
     public function test_la_carte_notifications_affiche_un_vrai_apercu(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -352,7 +350,7 @@ class DashboardTest extends TestCase
             ->assertDontSee('Bientôt disponible');
     }
 
-    // Règle n°6 — jamais les notifications d'un autre utilisateur.
+    // Jamais les notifications d'un autre utilisateur.
     public function test_la_carte_notifications_najamais_les_notifications_dun_autre_utilisateur(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');

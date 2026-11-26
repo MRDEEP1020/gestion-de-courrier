@@ -4,8 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-// Module 9 — un calcul de l'occupation du stockage (2026-11-09, voir
-// App\Jobs\CalculerOccupationStockageJob).
+// Résultat d'un calcul de l'occupation du stockage.
 class OccupationStockage extends Model
 {
     public $timestamps = false;
@@ -37,11 +36,11 @@ class OccupationStockage extends Model
         ];
     }
 
-    // « 37,6 Mo » — unités françaises (octet, Ko, Mo, Go, To).
+    // Formate une taille en unités françaises, par exemple « 37,6 Mo ».
     public static function taille(?int $octets): string
     {
         if ($octets === null) {
-            return '—';
+            return '-';
         }
 
         $unites = ['o', 'Ko', 'Mo', 'Go', 'To'];

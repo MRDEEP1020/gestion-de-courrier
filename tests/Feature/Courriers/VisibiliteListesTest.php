@@ -10,12 +10,11 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Règle n°6 — régression constatée le 2026-09-23 (audit des pages) : un
-// courrier dont la fiche était refusée (niveau de confidentialité
-// insuffisant) restait listé, numéro et objet compris, sur le tableau de
-// bord, "Courriers enregistrés", la file d'attente et "Mes courriers" —
-// chaque page tenait sa propre copie du périmètre au lieu de
-// Courrier::scopeVisiblePar().
+// Régression constatée le 2026-09-23 (audit des pages) : un courrier dont la
+// fiche était refusée (niveau de confidentialité insuffisant) restait listé,
+// numéro et objet compris, sur le tableau de bord, "Courriers enregistrés", la
+// file d'attente et "Mes courriers" — chaque page tenait sa propre copie du
+// périmètre au lieu de Courrier::scopeVisiblePar().
 class VisibiliteListesTest extends TestCase
 {
     use RefreshDatabase;

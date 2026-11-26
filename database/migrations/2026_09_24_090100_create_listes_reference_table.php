@@ -5,16 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// "Group B" (2026-09-24, voir DECISIONS.md "Paramètres système
-// configurables — Groupe A/B") : listes de référence gérables depuis
-// l'UI (Module 1 : type de document, mode de réception, priorité).
-// `valeur` reste la chaîne exacte utilisée par le code métier (Rule::in,
-// match() de couleur, OCR, WorkflowService::estUnSinistre()) — jamais
-// traduite/reformatée ailleurs. `protege = true` empêche seulement le
-// RENOMMAGE d'une valeur dont une logique métier dépend de la chaîne
-// exacte (ex. "Sinistre", "email", "fax") ; ça ne bloque jamais sa
-// désactivation (qui ne fait que la retirer des nouveaux formulaires,
-// sans toucher aux courriers déjà enregistrés avec cette valeur).
+// Crée les listes de référence gérables depuis l'interface, une valeur protégée ne pouvant pas être renommée.
 return new class extends Migration
 {
     public function up(): void
@@ -46,8 +37,7 @@ return new class extends Migration
                 'valeur' => $valeur,
                 'ordre' => $i,
                 'actif' => true,
-                // "Sinistre" : CourrierForm::estUnSinistre() dépend de
-                // str_contains(..., 'sinistre') pour le circuit DGA.
+                // Protège « Sinistre », dont une règle dépend de la chaîne exacte.
                 'protege' => $valeur === 'Sinistre',
                 'created_at' => $maintenant,
                 'updated_at' => $maintenant,
@@ -61,10 +51,7 @@ return new class extends Migration
                 'valeur' => $valeur,
                 'ordre' => $i,
                 'actif' => true,
-                // 'email'/'fax' : détectés et écrits tels quels par l'OCR
-                // (ProcessDocumentOcr) ; 'depot_physique' : valeur par
-                // défaut du flux courrier confidentiel. 'poste' n'est lié
-                // à aucune logique par chaîne exacte, reste renommable.
+                // Protège « email », « fax » et « dépôt physique », que le code écrit tels quels.
                 'protege' => in_array($valeur, ['depot_physique', 'email', 'fax'], true),
                 'created_at' => $maintenant,
                 'updated_at' => $maintenant,
@@ -78,9 +65,7 @@ return new class extends Migration
                 'valeur' => $valeur,
                 'ordre' => $i,
                 'actif' => true,
-                // Les 4 valeurs pilotent des match() de couleur en dur
-                // dans plusieurs vues Blade (avec un default => de repli,
-                // mais on protège quand même les 4 pour rester cohérent).
+                // Protège les quatre valeurs qui pilotent les couleurs dans les vues.
                 'protege' => true,
                 'created_at' => $maintenant,
                 'updated_at' => $maintenant,

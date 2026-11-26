@@ -1,7 +1,4 @@
-{{-- Squelette d'un panneau latéral (ex. "Aperçu du courrier") — un grand
-     bloc (aperçu document) suivi de plusieurs paires libellé/valeur, même
-     gabarit que le contenu réel pour ne jamais faire sauter la mise en
-     page. --}}
+{{-- Affiche le squelette d'un panneau latéral : un grand bloc puis des paires libellé et valeur. --}}
 @props(['lignes' => 4])
 <div class="space-y-4 p-4">
     <div class="skeleton h-40 w-full rounded-lg"></div>

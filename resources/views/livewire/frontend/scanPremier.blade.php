@@ -5,39 +5,27 @@
         <flux:breadcrumbs.item>{{ __('Numérisation & OCR') }}</flux:breadcrumbs.item>
     </flux:breadcrumbs>
 
-    {{-- Chrome de page aligné sur "Utilisateurs & Accès"/"Services"
-         (2026-09-22, demande explicite de l'utilisateur : "it should look
-         like userlist") — icône en cercle plein + titre + sous-titre, page
-         pleine largeur (plus de max-w-2xl qui écrasait le tableau
-         ci-dessous dans une colonne étroite). --}}
+    {{-- Affiche l'en-tête de page comme celui de la page des utilisateurs : icône ronde et titre. --}}
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
             <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                {{-- Même icône que sidebar.blade.php pour cette page (cohérence). --}}
+                {{-- Utilise la même icône que la barre latérale. --}}
                 <flux:icon.camera class="size-5" />
             </div>
             <div>
                 <flux:heading level="1">{{ __('Numérisation & OCR') }}</flux:heading>
-                <flux:subheading>{{ __('Scannez d\'abord le document — le système extrait ce qu\'il peut (numéro de tampon, date) pendant que vous continuez ; vous confirmerez l\'enregistrement juste après.') }}</flux:subheading>
+                <flux:subheading>{{ __('Scannez d\'abord le document - le système extrait ce qu\'il peut (numéro de tampon, date) pendant que vous continuez ; vous confirmerez l\'enregistrement juste après.') }}</flux:subheading>
             </div>
         </div>
     </div>
 
-    {{-- ===== Carte "Numériser un document" ===== --}}
+    {{-- ===== Carte « Numériser un document » ===== --}}
     <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <flux:heading level="2">{{ __('Numériser un document') }}</flux:heading>
 
-        {{-- x-show masque aussi pendant l'état 'chargement' (pas seulement
-             'en_surveillance') : bug réel trouvé en revue de code
-             (2026-09-10) — init() est asynchrone (IndexedDB +
-             queryPermission), la surveillance peut démarrer automatiquement
-             sans qu'un clic ne l'annonce ; le formulaire manuel restait
-             utilisable pendant cette courte fenêtre, et les deux flux
-             uploadant vers la MÊME propriété document pouvaient alors se
-             marcher dessus (celui qui committe en dernier écrase
-             silencieusement l'autre). --}}
+        {{-- Masque aussi la carte pendant le chargement, car l'initialisation est asynchrone. --}}
         <form wire:submit="numeriser" class="mt-4 space-y-4" x-show="!surveillanceActive" x-data="{ surveillanceActive: false }" x-on:scan-watcher-etat.window="surveillanceActive = ['chargement', 'en_surveillance'].includes($event.detail.etat)">
-            <flux:input type="file" wire:model="document" :label="__('Document (PDF, JPG, PNG, TIFF — 20 Mo max)')" />
+            <flux:input type="file" wire:model="document" :label="__('Document (PDF, JPG, PNG, TIFF - 20 Mo max)')" />
 
             <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="document,numeriser">
                 {{ __('Numériser') }}
@@ -49,13 +37,8 @@
         @vite('resources/js/scan-watcher.js')
     @endassets
 
-    {{-- ===== Carte "Importer automatiquement depuis un dossier" ===== --}}
-    {{-- Mode 'execution' (2026-09-24, voir DECISIONS.md "Dossier surveillé :
-         configuration dans l'administration") : cette page importe, elle ne
-         configure plus — choisir/activer le dossier se fait dans
-         Administration › Dossier surveillé. Pas de x-init="init()" : Alpine
-         appelle déjà init() d'un Alpine.data() (le second appel démarrait
-         deux boucles de sondage). --}}
+    {{-- ===== Carte « Importer automatiquement depuis un dossier » ===== --}}
+    {{-- Importe seulement, la configuration du dossier se faisant dans l'administration. --}}
     <div
         class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
         x-data="surveillanceDossier()"
@@ -63,26 +46,15 @@
         data-mode="execution"
         data-msg-erreur-acces="{{ __('Impossible d\'accéder à ce dossier.') }}"
         data-msg-acces-refuse="{{ __('Accès au dossier refusé.') }}"
-        data-msg-droits-perdus="{{ __('Vous n\'êtes plus autorisé à numériser — surveillance en pause.') }}"
-        data-msg-erreur-temporaire="{{ __('Échec temporaire — nouvel essai au prochain cycle.') }}"
+        data-msg-droits-perdus="{{ __('Vous n\'êtes plus autorisé à numériser - surveillance en pause.') }}"
+        data-msg-erreur-temporaire="{{ __('Échec temporaire - nouvel essai au prochain cycle.') }}"
         data-label-importe="{{ __('Importé') }}"
         data-label-rejete="{{ __('Rejeté') }}"
         data-label-attente="{{ __('En attente') }}"
         data-label-reessai="{{ __('Nouvel essai...') }}"
     >
-        {{-- Entrée fichier réelle, cachée : $wire.upload() appelé
-             directement en JS reste bloqué sans jamais atteindre le réseau
-             (constaté en conditions réelles, voir DECISIONS.md) alors que
-             le même champ, rempli nativement (clic + sélection), fonctionne
-             parfaitement. Contourne le problème en déclenchant le même
-             évènement natif "change" que Livewire sait déjà gérer, plutôt
-             que d'appeler l'API JS directement — voir
-             resources/js/scan-watcher.js, fonction televerser(). --}}
-        {{-- id plutôt que x-ref seul : $refs.entreeCachee restait undefined
-             en conditions réelles (probablement la même cause que $wire
-             documentée dans DECISIONS.md — une référence mise en cache
-             invalidée par un morph Livewire), document.getElementById()
-             est sans ambiguïté et fonctionne — voir scan-watcher.js. --}}
+        {{-- Utilise une vraie entrée de fichier cachée, car l'envoi direct depuis le script restait bloqué. --}}
+        {{-- Utilise un identifiant plutôt qu'une référence, qui restait indéfinie. --}}
         <input type="file" wire:model="document" id="scan-watcher-entree-cachee" class="hidden" tabindex="-1" aria-hidden="true">
 
         <flux:heading level="2">{{ __('Import automatique depuis le dossier surveillé') }}</flux:heading>
@@ -107,8 +79,7 @@
             </flux:text>
         </template>
 
-        {{-- Chrome redemande parfois l'accès au dossier (après un
-             redémarrage) : un clic suffit, sans reconfigurer. --}}
+        {{-- Redonne l'accès au dossier en un clic, sans reconfigurer. --}}
         <template x-if="etat === 'a_reprendre'">
             <div class="mt-4 flex items-center gap-3">
                 <flux:text x-text="nomDossier"></flux:text>
@@ -129,10 +100,7 @@
         <template x-if="etat === 'en_surveillance'">
             <div class="mt-4 space-y-3">
                 <div class="flex items-center gap-3">
-                    {{-- Span habillé directement, pas flux:badge color= (palette
-                         Tailwind nommée de Flux Pro, ne peut pas produire les hex
-                         exacts du système de couleurs GEC, 2026-09-17) — "Actif"
-                         rejoint Success. --}}
+                    {{-- Habille directement le badge pour obtenir les couleurs exactes de la marque. --}}
                     <span class="inline-flex items-center rounded-full bg-brand-success-light px-2 py-0.5 text-xs font-medium text-brand-success-dark">{{ __('Surveillance active') }}</span>
                     <flux:text x-text="nomDossier"></flux:text>
                 </div>
@@ -142,9 +110,7 @@
                     <span x-text="totalRejetes"></span> {{ __('rejeté(s)') }}
                 </flux:text>
 
-                {{-- 2026-11-09 — scans enregistrés rangés sur ce poste (voir
-                     DECISIONS.md « Scans conservés et rangés sur le poste de
-                     numérisation »). --}}
+                {{-- Affiche les scans enregistrés, rangés sur ce poste. --}}
                 <flux:text class="text-sm text-zinc-500" x-show="rangement === 'actif'">
                     {{ __('Scans enregistrés rangés dans « Courriers enregistrés / année / mois » de ce dossier.') }}
                     <span x-show="totalRanges > 0">(<span x-text="totalRanges"></span> {{ __('rangé(s) depuis l\'ouverture') }})</span>
@@ -172,24 +138,14 @@
         </template>
     </div>
 
-    {{-- ===== "Documents importés depuis le dossier surveillé" — table
-         admin persistante (2026-09-22, demande explicite de l'utilisateur :
-         "since enregistre already has them [the pending list] make it as a
-         list table showing to the admin the import and documents inside
-         the dossier surveille", puis "it should look like userlist") :
-         historique complet des documents importés spécifiquement via le
-         dossier surveillé, visible même après rechargement de la page ou
-         depuis un autre poste — contrairement au journal Alpine ci-dessus
-         (éphémère, uniquement pendant que la surveillance tourne dans CE
-         navigateur), gardé tel quel en plus de ce tableau. Même gabarit que
-         userList.blade.php : carte de recherche séparée + carte tableau. --}}
+    {{-- ===== Documents importés depuis le dossier surveillé ===== table d'administration persistante. --}}
     <div class="mt-6 flex items-center gap-3">
         <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent-pale text-brand-accent">
             <flux:icon.archive-box class="size-5" />
         </div>
         <div>
             <flux:heading level="2">{{ __('Documents importés depuis le dossier surveillé') }}</flux:heading>
-            <flux:subheading>{{ __('Historique persistant de tous les documents reçus via l\'import automatique — visible même après rechargement de la page.') }}</flux:subheading>
+            <flux:subheading>{{ __('Historique persistant de tous les documents reçus via l\'import automatique - visible même après rechargement de la page.') }}</flux:subheading>
         </div>
     </div>
 
@@ -203,15 +159,10 @@
         @if ($this->importsDossierSurveille->isEmpty())
             <flux:text class="text-zinc-500">{{ __('Aucun document importé depuis un dossier surveillé pour l\'instant.') }}</flux:text>
         @else
-            {{-- Format de tableau commun (2026-10-29, « same format on all the
-                 tables of the project ») — celui de « Tous les courriers » (voir
-                 le commentaire de courrierList.blade.php) : en-têtes en petites
-                 capitales soulignés navy, lignes sur UNE seule
-                 ligne (nom de fichier coupé, complet au survol), 16 px en haut
-                 et en bas de chaque cellule. --}}
+            {{-- Met le tableau au même format que « Tous les courriers ». --}}
             <div class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <table class="w-full text-sm">
-                    <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                    <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                         <tr>
                             <th class="py-3 pr-3 @min-[60rem]:pr-5 pl-4">{{ __('Nom du fichier') }}</th>
                             @if ($peutToutVoir)
@@ -230,15 +181,12 @@
                                 </td>
                                 @if ($peutToutVoir)
                                     <td class="w-[40%] min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-600 dark:text-zinc-400">
-                                        <div class="w-0 min-w-full truncate" title="{{ $import->creePar?->name ?? '—' }}">{{ $import->creePar?->name ?? '—' }}</div>
+                                        <div class="w-0 min-w-full truncate" title="{{ $import->creePar?->name ?? '-' }}">{{ $import->creePar?->name ?? '-' }}</div>
                                     </td>
                                 @endif
                                 <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-600 dark:text-zinc-400">{{ $import->created_at->format('d/m/Y H:i') }}</td>
                                 <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
-                                    {{-- Même badge inline que showCourrier.blade.php (OCR) —
-                                         pas flux:badge color= (palette Tailwind nommée de
-                                         Flux Pro, ne produit pas les hex exacts du système
-                                         de couleurs GEC). --}}
+                                    {{-- Utilise le même badge que la fiche pour l'OCR. --}}
                                     <span class="{{ match ($import->ocr_statut) {
                                         'reussi' => 'bg-brand-success-light text-brand-success-dark',
                                         'en_cours' => 'bg-brand-info-light text-brand-info-dark',
@@ -256,7 +204,7 @@
                                             {{ __('Continuer l\'enregistrement') }}
                                         </flux:button>
                                     @else
-                                        {{-- Opérateur de scan sans courriers.creer (2026-09-23). --}}
+                                        {{-- Cible l'opérateur de scan sans le privilège de créer. --}}
                                         <flux:text class="text-sm text-zinc-500">{{ __('En attente d\'enregistrement') }}</flux:text>
                                     @endif
                                 </td>

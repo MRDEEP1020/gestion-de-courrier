@@ -1,8 +1,4 @@
-{{-- Administration › Dossier surveillé (2026-09-24, voir DECISIONS.md
-     "Dossier surveillé : configuration dans l'administration") — mode
-     'config' du composant Alpine de resources/js/scan-watcher.js : choisit,
-     active et désactive le dossier de scan DE CE POSTE ; n'importe jamais
-     rien lui-même (l'import tourne sur Numérisation / Nouveau courrier). --}}
+{{-- Configure le dossier surveillé dans l'administration. --}}
 <section class="w-full">
     <flux:breadcrumbs>
         <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
@@ -37,8 +33,8 @@
         data-mode="config"
         data-msg-erreur-acces="{{ __('Impossible d\'accéder à ce dossier.') }}"
         data-msg-acces-refuse="{{ __('Accès au dossier refusé.') }}"
-        data-msg-fichiers-reinitialises="{{ __('Fichiers déjà traités oubliés — tout ce qui se trouve dans le dossier sera réimporté au prochain cycle.') }}"
-        data-msg-selection-reinitialisee="{{ __(':n fichier(s) rendu(s) importable(s) — ils seront réimportés au prochain cycle s\'ils sont encore dans le dossier.') }}"
+        data-msg-fichiers-reinitialises="{{ __('Fichiers déjà traités oubliés - tout ce qui se trouve dans le dossier sera réimporté au prochain cycle.') }}"
+        data-msg-selection-reinitialisee="{{ __(':n fichier(s) rendu(s) importable(s) - ils seront réimportés au prochain cycle s\'ils sont encore dans le dossier.') }}"
         data-libelle-importe="{{ __('Importé') }}"
         data-libelle-rejete="{{ __('Rejeté') }}"
     >
@@ -89,28 +85,15 @@
                     <flux:button x-show="actif && permission !== 'granted'" variant="primary" icon="lock-open" x-on:click="activer()">{{ __('Autoriser l\'accès') }}</flux:button>
                     <flux:button x-show="actif" variant="outline" icon="pause" x-on:click="desactiver()">{{ __('Arrêter la surveillance') }}</flux:button>
                     <flux:button variant="outline" icon="folder-open" x-on:click="choisirDossier()">{{ __('Changer de dossier') }}</flux:button>
-                    {{-- 2026-10-08, retour utilisateur ("reset the app so
-                         those olds ones can be new again") — un fichier déjà
-                         importé/rejeté par le passé est autrement ignoré en
-                         silence (voir scan-watcher.js, fichierTraite()) ;
-                         ce bouton ne touche QUE ce suivi, jamais la
-                         configuration du dossier elle-même (reste actif,
-                         pas besoin de re-choisir le dossier). --}}
-                    {{-- 2026-10-30 (« a modal when clicking on the ») — ouvre la
-                         modale « Fichiers déjà traités » : choix des fichiers ou
-                         réinitialisation complète. --}}
+                    {{-- Permet de réinitialiser l'historique pour qu'un fichier déjà importé ou rejeté redevienne importable. --}}
+                    {{-- Ouvre la fenêtre « Fichiers déjà traités », pour choisir des fichiers ou tout réinitialiser. --}}
                     <flux:button variant="outline" icon="arrow-path" x-on:click="chargerFichiersTraites(); $flux.modal('fichiers-traites').show()">{{ __('Réinitialiser les fichiers déjà traités') }}</flux:button>
                     <flux:button variant="ghost" icon="trash" x-on:click="oublier()">{{ __('Retirer la configuration') }}</flux:button>
                 </div>
             </div>
         </template>
 
-        {{-- 2026-10-30 (« can we have the option to choose which too », puis
-             « a modal when clicking on the [bouton] ») — choisir les fichiers à
-             rendre importables, ou tout réinitialiser (voir
-             reimporterSelection()/reinitialiserFichiersTraites() dans
-             scan-watcher.js). Dans le x-data : même portée Alpine. Suivi
-             propre à CE navigateur. --}}
+        {{-- Permet de choisir les fichiers à rendre importables, ou de tout réinitialiser. --}}
         <flux:modal name="fichiers-traites" class="w-full md:w-2xl">
             <div class="space-y-4">
                 <div>
@@ -126,7 +109,7 @@
                 <div x-show="fichiersTraites.length > 0" class="max-h-96 overflow-auto">
                         <table class="w-full text-sm">
                             <thead>
-                                <tr class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                                <tr class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                                     <th class="w-px py-3 pl-4 pr-3">
                                         <input type="checkbox" class="size-4 rounded border-zinc-300 accent-brand-accent" aria-label="{{ __('Tout sélectionner') }}"
                                             x-bind:checked="fichiersTraites.length > 0 && selectionFichiers.length === fichiersTraites.length"
@@ -178,8 +161,7 @@
         <flux:text x-show="messageConfirmation" x-text="messageConfirmation" class="mt-3 text-sm text-brand-success-dark"></flux:text>
     </div>
 
-    {{-- Derniers imports, tous postes confondus : preuve que la configuration
-         fonctionne, sans quitter la page. Historique complet sur Numérisation. --}}
+    {{-- Montre les derniers imports de tous les postes, l'historique complet étant sur Numérisation. --}}
     <div class="mt-6 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <div class="flex items-center justify-between gap-3">
             <flux:heading level="2">{{ __('Derniers documents importés') }}</flux:heading>
@@ -195,7 +177,7 @@
                 @foreach ($this->derniersImports as $import)
                     <li wire:key="import-{{ $import->id }}" class="flex flex-wrap items-center justify-between gap-2 py-2">
                         <span class="font-medium">{{ $import->nom_original }}</span>
-                        <span class="text-zinc-500">{{ $import->creePar?->name ?? '—' }} · {{ $import->created_at->format('d/m/Y H:i') }} · {{ str_replace('_', ' ', $import->ocr_statut) }}</span>
+                        <span class="text-zinc-500">{{ $import->creePar?->name ?? '-' }} · {{ $import->created_at->format('d/m/Y H:i') }} · {{ str_replace('_', ' ', $import->ocr_statut) }}</span>
                     </li>
                 @endforeach
             </ul>

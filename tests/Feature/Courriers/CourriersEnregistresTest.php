@@ -12,9 +12,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 1/4/8 — "Courriers enregistrés" (2026-09-16, voir DECISIONS.md
-// "Navigation (navbar + sidebar)") : mêmes 3 onglets que MesCourriers, mais
-// à l'échelle de ce que l'utilisateur peut voir (périmètre CourrierList),
+// Module 1/4/8 — "Courriers enregistrés" : mêmes 3 onglets que MesCourriers,
+// mais à l'échelle de ce que l'utilisateur peut voir (périmètre CourrierList),
 // pas limité à ses propres courriers.
 class CourriersEnregistresTest extends TestCase
 {

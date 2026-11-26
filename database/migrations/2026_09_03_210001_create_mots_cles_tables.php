@@ -8,9 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Module 3 — "un document appartient à une classification principale mais
-        // peut avoir plusieurs mots-clés/tags secondaires", extraits du texte OCR,
-        // posés par une règle, ou saisis manuellement.
+        // Crée les mots-clés secondaires d'un courrier, extraits du texte, posés par une règle ou saisis à la main.
         Schema::create('mots_cles', function (Blueprint $table) {
             $table->id();
             $table->string('libelle')->unique();
@@ -24,7 +22,7 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
 
             $table->primary(['courrier_id', 'mot_cle_id']);
-            $table->index('mot_cle_id'); // Module 8 : recherche par mot-clé
+            $table->index('mot_cle_id'); // Sert à rechercher par mot-clé.
         });
     }
 

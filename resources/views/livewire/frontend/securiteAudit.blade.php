@@ -1,10 +1,7 @@
-{{-- Module 9 — Administration › Sécurité & Audit (2026-10-30, conformité de
-     l'archivage, voir DECISIONS.md) : journal des consultations, intégrité
-     des fichiers, conservation des archives, état du système. Actions de
-     conservation réservées à archives.gerer_conservation. --}}
+{{-- Affiche la page Sécurité et audit : consultations, intégrité des fichiers, conservation des archives et système. --}}
 @php
     $carte = 'rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
-    $enTeteTableau = 'border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400';
+    $enTeteTableau = 'border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400';
     $peutGerer = auth()->user()->can('gererConservation', App\Models\Courrier::class);
 @endphp
 
@@ -20,7 +17,7 @@
     </div>
 
     <div class="flex flex-wrap gap-2">
-        @foreach (['consultations' => __('Journal des consultations'), 'integrite' => __('Intégrité des fichiers'), 'conservation' => __('Conservation des archives'), 'stockage' => __('Stockage'), 'systeme' => __('Système')] as $cle => $libelle)
+        @foreach (['consultations' => __('Journal des consultations'), 'connexions' => __('Tentatives de connexion'), 'integrite' => __('Intégrité des fichiers'), 'conservation' => __('Conservation des archives'), 'stockage' => __('Stockage'), 'systeme' => __('Système')] as $cle => $libelle)
             <flux:button size="sm" :variant="$onglet === $cle ? 'primary' : 'ghost'" wire:click="changerOnglet('{{ $cle }}')">{{ $libelle }}</flux:button>
         @endforeach
     </div>
@@ -64,16 +61,79 @@
                                         @if ($ligne->courrier && ! $ligne->courrier->trashed())
                                             <flux:link :href="route('courriers.show', $ligne->courrier_id)" wire:navigate>{{ $ligne->courrier->numero_reference }}</flux:link>
                                         @else
-                                            {{ $ligne->courrier?->numero_reference ?? '—' }}
+                                            {{ $ligne->courrier?->numero_reference ?? '-' }}
                                         @endif
                                     </td>
-                                    <td class="py-4 pr-4 tabular-nums text-zinc-500">{{ $ligne->ip ?? '—' }}</td>
+                                    <td class="py-4 pr-4 tabular-nums text-zinc-500">{{ $ligne->ip ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
                 {{ $this->consultations->links() }}
+            @endif
+        </div>
+    @endif
+
+    {{-- ===== Tentatives de connexion ===== --}}
+    @if ($onglet === 'connexions')
+        @if (count($this->comptesBloques) > 0)
+            <div class="{{ $carte }} space-y-3">
+                <flux:heading>{{ __('Comptes bloqués en ce moment') }}</flux:heading>
+                @foreach ($this->comptesBloques as $email => $fin)
+                    <div class="flex flex-wrap items-center justify-between gap-3" wire:key="bloque-{{ $email }}">
+                        <div>
+                            <span class="font-medium">{{ $email }}</span>
+                            <span class="text-sm text-zinc-500">- {{ __('jusqu\'à :heure', ['heure' => $fin->format('H:i')]) }}</span>
+                        </div>
+                        @if (auth()->user()->hasPrivilege('utilisateurs.gerer'))
+                            <flux:button size="sm" wire:click="debloquer('{{ $email }}')">{{ __('Débloquer') }}</flux:button>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        <div class="{{ $carte }} space-y-4">
+            <flux:text class="text-sm text-zinc-500">{{ __('Après :n échecs consécutifs, le compte est bloqué :m minutes, même avec le bon mot de passe.', ['n' => App\Services\TentativesConnexion::MAX_ECHECS, 'm' => App\Services\TentativesConnexion::DUREE_MINUTES]) }}</flux:text>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <flux:input wire:model.live.debounce.400ms="recherche" icon="magnifying-glass" :label="__('Adresse e-mail')" clearable />
+                <flux:select wire:model.live="action" :label="__('Résultat')">
+                    <flux:select.option value="">{{ __('Tous les résultats') }}</flux:select.option>
+                    @foreach (App\Models\TentativeConnexion::RESULTATS as $cle => $libelle)
+                        <flux:select.option value="{{ $cle }}">{{ __($libelle) }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:input type="date" wire:model.live="du" :label="__('Du')" />
+                <flux:input type="date" wire:model.live="au" :label="__('Au')" />
+            </div>
+
+            @if ($this->connexions->isEmpty())
+                <flux:text class="text-sm text-zinc-500">{{ __('Aucune tentative enregistrée pour ces critères.') }}</flux:text>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="{{ $enTeteTableau }}">
+                            <tr>
+                                <th class="whitespace-nowrap py-3 pl-4 pr-3">{{ __('Date') }}</th>
+                                <th class="py-3 pr-3">{{ __('Adresse e-mail') }}</th>
+                                <th class="py-3 pr-3">{{ __('Résultat') }}</th>
+                                <th class="py-3 pr-4">{{ __('Adresse IP') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-700">
+                            @foreach ($this->connexions as $ligne)
+                                <tr wire:key="connexion-{{ $ligne->id }}">
+                                    <td class="whitespace-nowrap py-4 pl-4 pr-3 tabular-nums">{{ $ligne->created_at->format('d/m/Y H:i:s') }}</td>
+                                    <td class="py-4 pr-3">{{ $ligne->email }}@if ($ligne->utilisateur) <span class="text-zinc-500">({{ $ligne->utilisateur->name }})</span>@endif</td>
+                                    <td class="py-4 pr-3">{{ __(App\Models\TentativeConnexion::RESULTATS[$ligne->resultat] ?? $ligne->resultat) }}</td>
+                                    <td class="py-4 pr-4 tabular-nums text-zinc-500">{{ $ligne->ip ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                {{ $this->connexions->links() }}
             @endif
         </div>
     @endif
@@ -126,7 +186,7 @@
                                         @if ($alerte['courrier'] && ! $alerte['courrier']->trashed())
                                             <flux:link :href="route('courriers.show', $alerte['courrier']->id)" wire:navigate>{{ $alerte['courrier']->numero_reference }}</flux:link>
                                         @else
-                                            {{ $alerte['courrier']?->numero_reference ?? '—' }}
+                                            {{ $alerte['courrier']?->numero_reference ?? '-' }}
                                         @endif
                                     </td>
                                     <td class="max-w-80 truncate py-4 pr-3 text-zinc-500" title="{{ $alerte['empreinte']->chemin }}">{{ $alerte['empreinte']->chemin }}</td>
@@ -156,7 +216,7 @@
 
             <div class="flex flex-wrap items-end gap-3">
                 <div class="w-40">
-                    <flux:input type="number" min="1" max="100" wire:model="dureeDefaut" :label="__('Par défaut (années)')" :disabled="! $peutGerer" />
+                    <flux:input type="number" min="1" max="100" wire:model="dureeDefaut" :label="__('Par défaut (années)')" :disabled="! $peutGerer" label:class="champ-obligatoire" />
                 </div>
                 @if ($peutGerer)
                     <flux:button variant="outline" wire:click="enregistrerDureeDefaut">{{ __('Enregistrer') }}</flux:button>
@@ -193,7 +253,7 @@
             @if ($peutGerer)
                 <div class="flex flex-wrap items-end gap-3">
                     <div class="w-full sm:w-72">
-                        <flux:select wire:model="nouveauType" :label="__('Durée particulière pour un type')">
+                        <flux:select wire:model="nouveauType" :label="__('Durée particulière pour un type')" label:class="champ-obligatoire">
                             <flux:select.option value="">{{ __('Choisir un type…') }}</flux:select.option>
                             @foreach ($this->typesDocument as $type)
                                 <flux:select.option value="{{ $type }}">{{ $type }}</flux:select.option>
@@ -201,7 +261,7 @@
                         </flux:select>
                     </div>
                     <div class="w-32">
-                        <flux:input type="number" min="1" max="100" wire:model="nouvellesAnnees" :label="__('Années')" />
+                        <flux:input type="number" min="1" max="100" wire:model="nouvellesAnnees" :label="__('Années')" label:class="champ-obligatoire" />
                     </div>
                     <flux:button variant="outline" icon="plus" wire:click="ajouterDuree">{{ __('Ajouter') }}</flux:button>
                 </div>
@@ -263,8 +323,8 @@
                             @foreach ($this->registreDestructions as $ligne)
                                 <tr wire:key="destruction-{{ $ligne->id }}">
                                     <td class="whitespace-nowrap py-4 pl-4 pr-3 tabular-nums">{{ $ligne->created_at->format('d/m/Y H:i') }}</td>
-                                    <td class="py-4 pr-3">{{ $ligne->courrier?->numero_reference }} — {{ $ligne->courrier?->type_document }}</td>
-                                    <td class="py-4 pr-3">{{ $ligne->auteur?->name ?? '—' }}</td>
+                                    <td class="py-4 pr-3">{{ $ligne->courrier?->numero_reference }} - {{ $ligne->courrier?->type_document }}</td>
+                                    <td class="py-4 pr-3">{{ $ligne->auteur?->name ?? '-' }}</td>
                                     <td class="py-4 pr-4 text-zinc-500">{{ $ligne->commentaire }}</td>
                                 </tr>
                             @endforeach
@@ -288,7 +348,7 @@
                                     default => '',
                                 } }}
                             </flux:heading>
-                            <flux:text class="mt-1">{{ $courrier->numero_reference }} — {{ $courrier->objet }}</flux:text>
+                            <flux:text class="mt-1">{{ $courrier->numero_reference }} - {{ $courrier->objet }}</flux:text>
                         </div>
 
                         @if ($actionConservation === 'detruire')
@@ -301,7 +361,7 @@
                             <flux:input type="number" min="1" max="50" wire:model="anneesProlongation" :label="__('Prolonger de (années)')" />
                         @endif
 
-                        <flux:textarea wire:model="motif" rows="3" :label="__('Motif')" :placeholder="__('Obligatoire, inscrit dans l\'historique du courrier')" />
+                        <flux:textarea wire:model="motif" rows="3" :label="__('Motif')" :placeholder="__('Obligatoire, inscrit dans l\'historique du courrier')" label:class="champ-obligatoire" />
 
                         @if ($actionConservation === 'detruire')
                             <flux:input wire:model="confirmation" :label="__('Pour confirmer, saisissez la référence :ref', ['ref' => $courrier->numero_reference])" autocomplete="off" />
@@ -319,9 +379,7 @@
         @endif
     @endif
 
-    {{-- ===== Stockage (2026-11-09, demande « on doit aussi pouvoir voir
-         l'espace de stockage ») : calculé en file d'attente
-         (CalculerOccupationStockageJob), jamais pendant l'affichage. ===== --}}
+    {{-- ===== Stockage ===== calculé en arrière-plan, jamais pendant l'affichage. --}}
     @if ($onglet === 'stockage')
         @php
             $stockage = $this->stockage;
@@ -329,9 +387,7 @@
             $copiePc = $this->sauvegardeLocale;
         @endphp
 
-        {{-- 2026-11-11 (« je les veux aussi dans le pc … si un jour l'appli
-             crash on pourra récupérer les doc ») — copie de secours rangée
-             par dossier, ZIP chiffrés (App\Services\SauvegardeLocale). --}}
+        {{-- Affiche la copie de secours sur le PC, rangée par dossier en ZIP chiffrés. --}}
         <div class="{{ $carte }} mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-start gap-3">
                 <div class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-accent/10 text-brand-accent">
@@ -345,7 +401,7 @@
                         <flux:text class="break-all text-sm">{{ $copiePc['dossier'] }}</flux:text>
                         @if ($copiePc['le'])
                             <flux:text class="text-sm">
-                                {{ __('Mise à jour le :quand — :n courrier(s) copiés ou à jour.', ['quand' => $copiePc['le']->format('d/m/Y à H:i'), 'n' => $copiePc['etat']['ecrits'] + $copiePc['etat']['deplaces'] + $copiePc['etat']['inchanges']]) }}
+                                {{ __('Mise à jour le :quand - :n courrier(s) copiés ou à jour.', ['quand' => $copiePc['le']->format('d/m/Y à H:i'), 'n' => $copiePc['etat']['ecrits'] + $copiePc['etat']['deplaces'] + $copiePc['etat']['inchanges']]) }}
                             </flux:text>
                             <flux:text class="text-sm">
                                 {{ trans_choice(':n copie personnelle (mot de passe de sauvegarde de chaque personne)|:n copies personnelles (mot de passe de sauvegarde de chaque personne)', $copiePc['etat']['personnes'] ?? 0, ['n' => $copiePc['etat']['personnes'] ?? 0]) }}
@@ -436,7 +492,7 @@
                 </div>
             </div>
 
-            {{-- Répartition par type : une seule série, valeur écrite au bout. --}}
+            {{-- Répartition par type, avec la valeur au bout de la série. --}}
             <div class="{{ $carte }} space-y-3">
                 <flux:heading level="2">{{ __('Répartition par type de fichier') }}</flux:heading>
                 <ul class="@container space-y-1">
@@ -457,7 +513,7 @@
                 </ul>
             </div>
 
-            {{-- Évolution : un calcul par nuit. --}}
+            {{-- Évolution, avec un calcul par nuit. --}}
             <div class="{{ $carte }} space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -468,7 +524,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
-                        <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                        <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                             <tr>
                                 <th class="whitespace-nowrap py-3 pl-4 pr-3">{{ __('Date') }}</th>
                                 <th class="py-3 pr-3 text-right">{{ __('Espace utilisé') }}</th>
@@ -486,7 +542,7 @@
                                         @if ($precedent)
                                             {{ ($calcul->octets >= $precedent->octets ? '+ ' : '− ').$taille(abs($calcul->octets - $precedent->octets)) }}
                                         @else
-                                            —
+                                            -
                                         @endif
                                     </td>
                                     <td class="py-3 pr-4 text-right tabular-nums">{{ $calcul->fichiers }}</td>
@@ -507,7 +563,7 @@
                 <flux:heading level="2">{{ __('Planificateur') }}</flux:heading>
                 @if ($systeme['planificateurActif'])
                     <flux:callout variant="success" icon="check-circle">
-                        <flux:callout.text>{{ __('Actif — dernier passage :quand.', ['quand' => $systeme['battement']->diffForHumans()]) }}</flux:callout.text>
+                        <flux:callout.text>{{ __('Actif - dernier passage :quand.', ['quand' => $systeme['battement']->diffForHumans()]) }}</flux:callout.text>
                     </flux:callout>
                 @else
                     <flux:callout variant="danger" icon="exclamation-triangle">
@@ -549,7 +605,7 @@
                 <flux:text class="text-sm text-zinc-500">{{ __('Les originaux ne sont jamais modifiés : la copie PDF/A-2b est enregistrée à côté, avec sa propre empreinte.') }}</flux:text>
             </div>
 
-            {{-- 2026-11-09 — chiffrement des fichiers au repos (AES-256). --}}
+            {{-- Chiffrement des fichiers au repos. --}}
             <div class="{{ $carte }} space-y-2">
                 <flux:heading level="2">{{ __('Chiffrement des fichiers') }}</flux:heading>
                 @if (! $systeme['cleChiffrement'])
@@ -564,16 +620,54 @@
                     @php $bilan = $systeme['chiffrementExistants']; @endphp
                     <flux:text class="text-sm">
                         @if ($bilan)
-                            {{ __('Dernière conversion le :le : :chiffres fichier(s) chiffré(s), :deja déjà chiffré(s), :echecs échec(s).', ['le' => \Illuminate\Support\Carbon::parse($bilan['le'])->format('d/m/Y H:i'), 'chiffres' => $bilan['chiffres'], 'deja' => $bilan['deja_chiffres'], 'echecs' => $bilan['echecs']]) }}
+                            {{ __('Dernière conversion le :le : :chiffres fichier(s) chiffré(s), :rechiffres rechiffré(s) avec la clé actuelle, :deja déjà à jour, :echecs échec(s).', ['le' => \Illuminate\Support\Carbon::parse($bilan['le'])->format('d/m/Y H:i'), 'chiffres' => $bilan['chiffres'], 'rechiffres' => $bilan['rechiffres'] ?? 0, 'deja' => $bilan['deja_chiffres'], 'echecs' => $bilan['echecs']]) }}
                         @else
                             {{ __('Les fichiers déposés avant le chiffrement n\'ont pas encore été convertis.') }}
                         @endif
                     </flux:text>
+                    {{-- Rotation de la clé de chiffrement. --}}
+                    @if ($systeme['clesFichiersPrecedentes'])
+                        <flux:text class="text-sm">{{ __('Ancienne(s) clé(s) gardée(s) en lecture seule : n° :ids. « Chiffrer les fichiers existants » rechiffre aussi les fichiers qui en dépendent ; une fois le bilan sans échec, elles peuvent être retirées du .env (GEC_FICHIERS_CLES_PRECEDENTES).', ['ids' => implode(', ', $systeme['clesFichiersPrecedentes'])]) }}</flux:text>
+                    @endif
                     @can('gererConservation', App\Models\Courrier::class)
                         <flux:button size="sm" variant="outline" icon="lock-closed" wire:click="chiffrerExistants">{{ __('Chiffrer les fichiers existants') }}</flux:button>
                     @endcan
                 @endif
                 <flux:text class="text-sm text-zinc-500">{{ __('La clé (GEC_FICHIERS_CLE du fichier .env) doit être conservée en lieu sûr, hors du serveur : sans elle, documents et sauvegardes sont définitivement illisibles.') }}</flux:text>
+            </div>
+
+            {{-- Réglages du fichier d'environnement. --}}
+            @php
+                $conf = $systeme['configuration'];
+                $pointsConfiguration = [
+                    [! $conf['debug'], __('Mode débogage désactivé'), __('APP_DEBUG=true affiche le détail des erreurs (requêtes, chemins, extraits de code) à n\'importe quel visiteur.')],
+                    [$conf['https'], __('HTTPS imposé'), __('APP_FORCE_HTTPS=true : redirection vers https et en-tête HSTS. Derrière un serveur web qui reçoit le https, renseigner aussi TRUSTED_PROXIES.')],
+                    [$conf['enCache'], __('Configuration en cache'), __('php artisan config:cache, à relancer après chaque modification du .env.')],
+                    [! $conf['motDePasseSauvegardeFaible'], __('Mot de passe de la copie sur le PC robuste'), __('GEC_SAUVEGARDE_MOT_DE_PASSE : au moins 12 caractères.')],
+                ];
+            @endphp
+            <div class="{{ $carte }} space-y-3">
+                <flux:heading level="2">{{ __('Configuration') }}</flux:heading>
+                <flux:text class="text-sm">
+                    {{ $conf['production'] ? __('Environnement : production.') : __('Environnement : :env. Ces points ne sont exigés qu\'en production.', ['env' => $conf['environnement']]) }}
+                </flux:text>
+                <ul class="space-y-2">
+                    @foreach ($pointsConfiguration as [$ok, $libelle, $aide])
+                        <li class="flex items-start gap-2 text-sm">
+                            @if ($ok)
+                                <flux:icon.check-circle class="mt-0.5 size-4 shrink-0 text-brand-success" />
+                            @else
+                                <flux:icon.exclamation-triangle @class(['mt-0.5 size-4 shrink-0', 'text-brand-danger' => $conf['production'], 'text-brand-warning' => ! $conf['production']]) />
+                            @endif
+                            <div>
+                                <div class="font-medium">{{ $libelle }}</div>
+                                @unless ($ok)
+                                    <div class="text-zinc-500">{{ $aide }}</div>
+                                @endunless
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
         </div>
     @endif

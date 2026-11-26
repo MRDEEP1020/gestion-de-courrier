@@ -1,10 +1,4 @@
-{{-- Modale d'action du circuit de traitement (2026-10-28, « all button in the
-     circuit de traitement should have a modal … and the modal should be well
-     design ») — même présentation pour chaque action de l'onglet Circuit :
-     pastille d'icône colorée selon la nature de l'action, titre, rappel du
-     courrier, explication et champs (slot), « Ce qui va se passer », pied
-     Annuler / confirmation. Le formulaire appelle la méthode Livewire $action ;
-     ShowCourrier::executer() ferme la modale après l'action. --}}
+{{-- Affiche la fenêtre d'une action du circuit de traitement, avec une présentation commune. --}}
 @props([
     'nom',
     'icone',
@@ -49,7 +43,7 @@
         @endif
 
         @if ($etapes)
-            <div class="rounded-xl border border-brand-border bg-brand-surface-soft p-4 dark:border-zinc-700 dark:bg-zinc-800/60">
+            <div class="rounded-xl border border-brand-border bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800/60">
                 <div class="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Ce qui va se passer') }}</div>
                 <ul class="space-y-1.5 text-sm">
                     @foreach ($etapes as $etape)

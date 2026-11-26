@@ -4,12 +4,7 @@ use App\Models\OrganizationUnit;
 use App\Services\ServiceReelSynchroniseur;
 use Illuminate\Database\Migrations\Migration;
 
-// 2026-10-23 (voir DECISIONS.md "Transmission descendante par la Direction")
-// — données uniquement : chaque Direction existante reçoit son service réel
-// (comme un Département), pour pouvoir recevoir un courrier transféré. Même
-// règle que la création depuis la page Organisation
-// (ServiceReelSynchroniseur) : nom, code unique, responsable du nœud.
-// Idempotent : une Direction déjà reliée n'est pas touchée.
+// Donne à chaque direction son service réel, comme à un département, pour qu'elle puisse recevoir un courrier transféré, sans toucher à celles déjà reliées.
 return new class extends Migration
 {
     public function up(): void
@@ -23,7 +18,6 @@ return new class extends Migration
             ->each(fn (OrganizationUnit $direction) => $synchroniseur->synchroniser($direction));
     }
 
-    // Volontairement sans effet : un service créé ici peut déjà porter des
-    // courriers et leur historique (Règle n°5 — jamais de suppression).
+    // Ne fait rien à l'annulation, car un service créé ici peut déjà porter des courriers.
     public function down(): void {}
 };

@@ -47,17 +47,17 @@ class ShowCourrierTest extends TestCase
         return $courrier;
     }
 
-    // 2026-09-24 — retour réel de l'utilisateur (capture d'écran) :
-    // "Aperçu du courrier" affichait le CODE JS DU PANNEAU comme texte
-    // visible sur la page. Cause trouvée : un commentaire à l'intérieur de
-    // l'attribut x-data="{ ... }" (délimité par des guillemets DROITS)
-    // contenait lui-même un guillemet droit — pour le navigateur, ce
-    // guillemet referme prématurément l'attribut HTML, et tout le reste du
-    // JS (jusqu'au prochain guillemet droit trouvé par accident) fuit comme
-    // texte de page. Règle : AUCUN guillemet droit " dans un commentaire ou
-    // une chaîne à l'intérieur d'un x-data="..." — guillemets français «»
-    // uniquement (voir notes internes). Ce test extrait le
-    // bloc x-data du panneau d'aperçu et vérifie qu'il n'en contient aucun.
+    // retour réel de l'utilisateur (capture d'écran) : "Aperçu du courrier"
+    // affichait le CODE JS DU PANNEAU comme texte visible sur la page. Cause
+    // trouvée : un commentaire à l'intérieur de l'attribut x-data="{... }"
+    // (délimité par des guillemets DROITS) contenait lui-même un guillemet
+    // droit — pour le navigateur, ce guillemet referme prématurément l'attribut
+    // HTML, et tout le reste du JS (jusqu'au prochain guillemet droit trouvé
+    // par accident) fuit comme texte de page. Règle : AUCUN guillemet droit "
+    // dans un commentaire ou une chaîne à l'intérieur d'un x-data="..." —
+    // guillemets français «» uniquement (voir notes internes). Ce
+    // test extrait le bloc x-data du panneau d'aperçu et vérifie qu'il n'en
+    // contient aucun.
     public function test_lattribut_xdata_du_panneau_apercu_ne_contient_aucun_guillemet_droit(): void
     {
         $admin = $this->utilisateurAvecProfil('Administrateur');
@@ -143,7 +143,7 @@ class ShowCourrierTest extends TestCase
             ->assertOk()
             ->assertSeeHtml('<pre')
             ->assertSee('Bagage/Luggage')
-            // 2026-11-09 — plus aucun téléchargement (aperçu sécurisé).
+            // plus aucun téléchargement (aperçu sécurisé).
             ->assertDontSee('Télécharger');
     }
 
@@ -188,7 +188,7 @@ class ShowCourrierTest extends TestCase
 
     public function test_les_coordonnees_rc_et_niu_de_lexpediteur_sont_affiches(): void
     {
-        // Demande explicite de l'utilisateur (2026-09-07). Au passage :
+        // Demande explicite de l'utilisateur. Au passage :
         // les coordonnées, bien que déjà capturées depuis le 2026-09-04,
         // n'avaient jamais été affichées sur cette fiche — corrigé ici pour
         // rester cohérent avec les nouveaux champs RC/NIU du même bloc.
@@ -289,10 +289,9 @@ class ShowCourrierTest extends TestCase
         $composant->assertSee('En attente de transfert');
     }
 
-    // Demande de l'utilisateur (2026-09-24) : le statut 'enregistre' ne doit
-    // pas s'afficher "Enregistre", comme un retour en arrière. Depuis le
-    // 2026-10-23 (voir DECISIONS.md "Transfert direct au service et
-    // acceptation"), il signifie "accepté par le service, à affecter".
+    // Demande de l'utilisateur : le statut 'enregistre' ne doit pas s'afficher
+    // "Enregistre", comme un retour en arrière. Depuis le, il signifie "accepté
+    // par le service, à affecter".
     public function test_le_statut_enregistre_saffiche_accepte_a_affecter(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -301,9 +300,9 @@ class ShowCourrierTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee('Accepté — à affecter');
+            ->assertSee('Accepté - à affecter');
 
-        $this->assertSame('Accepté — à affecter', Courrier::libelleStatut('enregistre'));
+        $this->assertSame('Accepté - à affecter', Courrier::libelleStatut('enregistre'));
         $this->assertSame('En attente d\'acceptation', Courrier::libelleStatut('en_cours_de_transfert'));
         $this->assertSame('statut inconnu', Courrier::libelleStatut('statut_inconnu'));
     }
@@ -330,10 +329,10 @@ class ShowCourrierTest extends TestCase
 
     public function test_les_nouveaux_champs_de_la_maquette_detail_sont_affiches(): void
     {
-        // Maquette "Détail du courrier" (2026-09-18, "use this design
+        // Maquette "Détail du courrier" ("use this design
         // exactly") — dossier_reference/echeance/sla_jours sont de vrais
         // nouveaux champs (voir migration 2026_09_18_100000), pas seulement
-        // de la vue. 2026-10-30 — « Service responsable » retiré de la fiche
+        // de la vue. « Service responsable » retiré de la fiche
         // (jamais renseigné par le circuit, doublait « Service destinataire »).
         $agent = $this->utilisateurAvecProfil('Agent');
         $courrier = $this->courrierEnregistrePar($agent, [
@@ -354,7 +353,7 @@ class ShowCourrierTest extends TestCase
             ->assertSee('À traiter en priorité.');
     }
 
-    // Module 3/9 — "Classer dans un dossier" (2026-09-22, "les trois" points
+    // Module 3/9 — "Classer dans un dossier" ("les trois" points
     // d'entrée demandés par l'utilisateur). Le bloc "Dossier de classement"
     // est gated par peutClasser (= view()), pas par le nombre de dossiers
     // accessibles — un courrier non classé affiche "Non classé" même sans
@@ -397,7 +396,7 @@ class ShowCourrierTest extends TestCase
             ->assertSee('DOS-2026-0042');
     }
 
-    // 2026-10-02 — retour utilisateur avec capture d'écran : "where does it
+    // retour utilisateur avec capture d'écran : "where does it
     // represent here that this courier is inside a folder", puis "i want it
     // somewhere there" (capture de l'en-tête), puis "here" (capture recadrée
     // sur la rangée de badges N°/Statut) — le nom du dossier n'apparaissait
@@ -461,9 +460,9 @@ class ShowCourrierTest extends TestCase
         $this->assertSame($dossier->id, $courrier->fresh()->dossier_classement_id);
     }
 
-    // Règle n°6 — un dossier hors de dossiersAccessibles (ici créé par
-    // quelqu'un d'autre, jamais partagé) ne doit jamais être accepté, même
-    // si son ID est posté directement.
+    // Un dossier hors de dossiersAccessibles (ici créé par quelqu'un d'autre,
+    // jamais partagé) ne doit jamais être accepté, même si son ID est posté
+    // directement.
     public function test_classer_refuse_un_dossier_non_accessible(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -495,7 +494,7 @@ class ShowCourrierTest extends TestCase
 
     public function test_le_parcours_du_courrier_a_6_etapes_relibellees(): void
     {
-        // Maquette "Détail du courrier" (2026-09-18) — 6 étapes génériques
+        // Maquette "Détail du courrier" — 6 étapes génériques
         // (Création/Transfert/Affectation/Traitement/Réponse/Clôture) au
         // lieu des statuts bruts (voir ShowCourrier::etapesParcours()) —
         // "Transfert" ajouté après "Création" sur demande explicite de
@@ -564,7 +563,7 @@ class ShowCourrierTest extends TestCase
         $this->assertNotSame('En attente', $etapeTransfert['sousLibelle']);
     }
 
-    // 2026-09-22, demande explicite de l'utilisateur (diagnostic en direct :
+    // demande explicite de l'utilisateur (diagnostic en direct :
     // "why do i have to navigate there first where is that shortcut one")
     // — un lien (Tâches du jour, Actions rapides) doit pouvoir ouvrir directement sur
     // l'onglet "Circuit de traitement" via ?onglet=circuit, au lieu de

@@ -1,22 +1,4 @@
-{{--
-    Bloc "signature" (maquette replica.html, 2026-10-02) — adapté aux
-    champs RÉELS de l'expéditeur (Courrier::expediteur_nom/fonction/
-    organisation/adresse/telephone/email). Ne s'affiche que si AU MOINS un
-    de ces champs est renseigné (sinon simple carte vide sans valeur).
-
-    Avatar/visage et bandeau décoratif de la maquette NON repris : c'était
-    la photo et le graphisme personnels d'un collaborateur précis capturés
-    dans l'e-mail d'exemple réel — les réutiliser comme image "par défaut"
-    affichée pour N'IMPORTE QUEL courrier de N'IMPORTE QUEL expéditeur,
-    pour TOUTE l'entreprise, aurait détourné la photo d'une personne réelle
-    de son contexte. Seul le logo NSIA (actif de marque de l'entreprise
-    elle-même, propriétaire de cet outil) a été extrait vers
-    public/images/apercu/nsia-logo.png ; l'avatar utilise le composant
-    <flux:avatar> existant (initiales), même convention que le reste de
-    l'application (voir resources/views/components/desktop-user-menu.blade.php).
-    Le mince trait doré sous le nom est recréé en CSS (couleurs reprises de
-    la maquette), ce n'était déjà pas une image dans replica.html.
---}}
+{{-- Affiche le bloc de signature de l'expéditeur, d'après ses champs réels. --}}
 @props([
     'nom' => null,
     'fonction' => null,

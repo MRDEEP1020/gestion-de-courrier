@@ -37,10 +37,9 @@ use LogicException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 9 — conformité de l'archivage (2026-10-30, « fix all of them », voir
-// DECISIONS.md « Archivage : conformité ») : journal des consultations,
-// empreintes SHA-256, copie PDF/A, durées de conservation et destruction,
-// verrou technique de l'historique, garde-fous de déploiement.
+// Module 9 — conformité de l'archivage : journal des consultations, empreintes
+// SHA-256, copie PDF/A, durées de conservation et destruction, verrou technique
+// de l'historique, garde-fous de déploiement.
 class ArchivageConformiteTest extends TestCase
 {
     use RefreshDatabase;
@@ -97,7 +96,7 @@ class ArchivageConformiteTest extends TestCase
         $this->fail("{$classe} attendue, aucune exception levée.");
     }
 
-    // ===== 5. Verrou technique de l'historique (Règle n°5) =====
+    // ===== 5. Verrou technique de l'historique =====
 
     public function test_lhistorique_refuse_toute_modification_ou_suppression(): void
     {
@@ -123,7 +122,7 @@ class ArchivageConformiteTest extends TestCase
 
     // ===== 1. Journal des consultations =====
 
-    // 2026-11-09 — plus de téléchargement : fiche, aperçu sécurisé du
+    // plus de téléchargement : fiche, aperçu sécurisé du
     // document et d'une pièce jointe, impression du bordereau.
     public function test_chaque_ouverture_consultation_et_impression_est_journalisee(): void
     {
@@ -414,7 +413,7 @@ class ArchivageConformiteTest extends TestCase
         $this->assertDatabaseHas('courrier_historiques', ['courrier_id' => $archive->id, 'action' => 'conservation_prolongee']);
     }
 
-    // ===== Droits (Règle n°6/7) =====
+    // ===== Droits =====
 
     public function test_securite_et_audit_est_refuse_sans_privilege(): void
     {
@@ -467,9 +466,9 @@ class ArchivageConformiteTest extends TestCase
         Queue::assertPushed(VerifierIntegriteFichiersJob::class);
     }
 
-    // ===== Fiche : carte « Archivage et intégrité » =====
+    // ===== Fiche : la carte « Archivage et intégrité » a été retirée =====
 
-    public function test_la_fiche_dune_archive_montre_echeance_integrite_et_copie_pdfa(): void
+    public function test_la_fiche_dune_archive_naffiche_plus_la_carte_archivage_et_integrite(): void
     {
         $this->actingAs($this->utilisateur('Administrateur'));
         $archive = $this->archiveEchue(['fichier_path' => 'courriers/doc.pdf']);
@@ -477,12 +476,10 @@ class ArchivageConformiteTest extends TestCase
         EmpreinteFichier::create(['fichier_type' => EmpreinteFichier::TYPE_COURRIER, 'fichier_id' => $archive->id, 'chemin' => 'courriers/doc.pdf', 'sha256' => hash('sha256', 'original'), 'scelle_le' => now(), 'statut' => EmpreinteFichier::STATUT_OK]);
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $archive->id])
-            ->assertSee(__('Archivage et intégrité'))
-            ->assertSee($archive->conserver_jusqua->format('d/m/Y'))
-            ->assertSee(__('Intact'))
-            ->assertSee(hash('sha256', 'original'))
-            // 2026-11-09 — jamais téléchargeable.
-            ->assertSee(__('Conservée sur le serveur'))
+            ->assertDontSee(__('Archivage et intégrité'))
+            ->assertDontSee(__('Intégrité du document'))
+            ->assertDontSee(hash('sha256', 'original'))
+            // jamais téléchargeable.
             ->assertDontSee('version=pdfa', false);
     }
 

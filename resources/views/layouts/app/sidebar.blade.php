@@ -4,84 +4,15 @@
 <head>
     @include('partials.head')
 </head>
-{{-- bg-brand-surface (2026-09-17, système de couleurs GEC complet fourni
-         par l'utilisateur — remplace bg-white du 2026-09-17 matin) : le
-         schéma fourni par l'utilisateur est explicite — sidebar Navy | fond
-         de page #F5F8FC | carte BLANCHE flottant par-dessus. --color-brand-
-         surface vaut maintenant #F5F8FC (voir app.css), donc le fond de
-         page et les cartes blanches (bg-white + border + shadow-sm, déjà en
-         place) redeviennent visuellement distincts, comme dans le schéma. --}}
+{{-- Utilise le fond de surface de la marque pour la page. --}}
 
 <body class="min-h-screen bg-brand-surface dark:bg-zinc-800">
     <x-chargement-page />
-    {{-- bg-brand-navy (2026-09-17, système de couleurs GEC —
-             --color-brand-navy = #0B1F3A, "Sidebar background, brand
-             identity"). class="dark" scope la sidebar en mode sombre UNIQUEMENT pour
-             elle (voir @custom-variant dark ci-dessus dans app.css, qui
-             matche tout ancêtre .dark, pas seulement <html>) : réutilise
-             tous les utilitaires dark: déjà écrits sur les items de
-             sidebar (texte blanc/80, survol...) sans les redéfinir un par
-             un — la sidebar a son propre thème sombre en permanence, que
-             le reste de l'app soit en clair ou en sombre. --}}
-    {{-- @persist('app-sidebar') (2026-09-18, demande explicite de
-             l'utilisateur : "the sidebar shouldn't refresh as the main
-             refreshes or even when it refreshes it should still stay open
-             if we open it") — la sidebar entière est désormais un bloc
-             persistant Livewire : à chaque wire:navigate, ce nœud DOM
-             précis n'est JAMAIS remplacé par la version nouvellement
-             rendue, juste déplacé tel quel dans la nouvelle page (voir
-             @persist('toast') plus bas, même mécanisme, déjà en place).
-             Conséquence directe : tout état ouvert/fermé cliqué par
-             l'utilisateur (via <ui-disclosure>) survit à chaque navigation,
-             plus jamais recalculé/écrasé par le rendu serveur suivant — ce
-             qui règle aussi le "ferme le menu à chaque navigation" constaté
-             par l'utilisateur (les tentatives précédentes de recalculer
-             "expanded" par route, ou de forcer un wire:key différent pour
-             rouvrir le bon groupe, se battaient contre le morphing
-             wire:navigate au lieu de simplement ne plus être remorphées).
-             Contrepartie connue et traitée : `:current` (surlignage du lien
-             actif) est lui aussi gelé au tout premier rendu une fois
-             persistant — resynchronisé côté client après chaque navigation
-             par le script en bas de ce fichier (écoute
-             "livewire:navigated", compare href à l'URL courante, bascule
-             l'attribut data-current dont dépendent déjà tous les styles
-             Flux "actif" ci-dessous — aucune classe Flux interne à
-             deviner). --}}
+    {{-- Utilise le bleu marine de la marque pour la barre latérale, en mode sombre seulement pour elle. --}}
+    {{-- Garde la barre latérale en place et ouverte quand la page se rafraîchit. --}}
     @persist('app-sidebar')
-    {{-- w-72 (2026-10-08, demande explicite de l'utilisateur, capture
-             d'écran montrant "Référentiels (règles de..." tronqué) — Flux
-             donne w-64 (256px) par défaut via un sélecteur :where() (zéro
-             spécificité, pensé pour être surchargé) ; w-72 (288px) laisse
-             assez de place aux libellés les plus longs sans élargir de
-             façon disproportionnée. scrollbar-gutter-stable (même
-             demande, retour utilisateur : "the scrollbar hide some of the
-             texts") — `sticky` ajoute overflow-y-auto sur ce même élément
-             padded (voir vendor/livewire/flux/.../sidebar/index.blade.php) ;
-             sans scrollbar-gutter, la barre de défilement du navigateur
-             s'affiche EN SURIMPRESSION du texte au lieu de lui laisser sa
-             propre place, coupant les derniers caractères des libellés
-             longs ("Référentiels (règles de...", "Paramètres syst[è]me").
-             `stable` réserve la largeur de la scrollbar en permanence
-             (plutôt qu'au moment où elle apparaît), pour que le texte ne
-             se décale pas non plus selon le contenu visible. --}}
-    {{-- relative isolate (2026-10-09, habillage décoratif NSIA — voir
-             x-sidebar-artwork) : `relative` fait de <flux:sidebar> le
-             conteneur de positionnement pour le calque décoratif absolute
-             ci-dessous ; `isolate` crée une NOUVELLE pile d'empilement CSS
-             sur cet élément (isolation: isolate), pour que le z-index
-             NÉGATIF du calque décoratif reste contenu STRICTEMENT à
-             l'intérieur de la sidebar (jamais sous le fond de <body> ou
-             d'un autre élément de page). Rappel d'ordre de peinture CSS
-             (stacking order), qui est la raison du z-index négatif plutôt
-             que 0 : dans une pile d'empilement, les enfants positionnés en
-             z-index négatif se peignent AVANT (donc en dessous) le contenu
-             statique en flux normal (en-tête, nav, bouton déconnexion) —
-             un z-index 0/auto sur un enfant *positionné* se peindrait au
-             contraire PAR-DESSUS ce même contenu statique. bg-gradient-to-b
-             (nouveaux tokens --color-brand-sidebar-bg-from/-to, voir
-             app.css) remplace bg-brand-navy UNIQUEMENT ici — dégradé dédié
-             plus sombre fourni par l'utilisateur, sans toucher à
-             --color-brand-navy utilisé ailleurs dans l'app. --}}
+    {{-- Élargit la barre latérale à 18 rem, car la largeur par défaut tronquait les libellés. --}}
+    {{-- Positionne le calque décoratif de la marque derrière la barre latérale. --}}
     <flux:sidebar sticky collapsible="mobile"
         class="dark relative isolate w-72 border-e border-white/10 bg-linear-to-b from-brand-sidebar-bg-from to-brand-sidebar-bg-to">
         <x-sidebar-artwork />
@@ -91,40 +22,13 @@
             <flux:sidebar.collapse class="lg:hidden" />
         </flux:sidebar.header>
 
-        {{-- Sidebar reconstruite intégralement pour correspondre EXACTEMENT
-                 à la maquette image fournie par l'utilisateur (2026-09-18,
-                 demande explicite : "redo it with that image exactly don't
-                 keep things no redo completely even the sidebar drop the
-                 current to create this new from the image") — les liens
-                 "bonus" gardés lors d'une itération précédente (Mes
-                 courriers, Courrier confidentiel, Courriers enregistrés,
-                 absents de cette image) sont RETIRÉS de la sidebar pour
-                 correspondre exactement ; leurs pages/routes existent
-                 toujours et restent accessibles directement (rien n'est
-                 supprimé côté application, seulement ce lien de sidebar).
-                 Groupes sans page réelle derrière à ce jour (Dossiers &
-                 Archives, Organisation, Automatisation, Workflows, SLA &
-                 Alertes, Sécurité & Audit, Statistiques & Rapports,
-                 Notifications, Aide) : marqués "Bientôt" plutôt qu'omis ou
-                 pointés vers une page inexistante (clarifié avec
-                 l'utilisateur, AskUserQuestion). --}}
-        {{-- Menus pilotés par privilège (2026-09-23, demande explicite
-                 de l'utilisateur : "all in sidebar should be permission even
-                 the submenu and menu", voir DECISIONS.md "Menus pilotés par
-                 privilège") : CHAQUE entrée — y compris les entrées "Bientôt"
-                 — est gouvernée par un privilège, et CHAQUE groupe n'apparaît
-                 que si au moins une de ses entrées est visible (plus de titre
-                 de groupe vide). Seuls "Paramètres" (son propre compte : mot de
-                 passe, 2FA) et "Déconnexion" restent toujours visibles —
-                 les retirer enfermerait l'utilisateur. Calculé une fois ici
-                 (la sidebar est @persist : un changement de privilège se voit
-                 au prochain chargement complet de page). --}}
+        {{-- Reprend la barre latérale de la maquette fournie. --}}
+        {{-- Pilote chaque entrée de menu par un privilège. --}}
         @php
             $u = auth()->user();
             $menu = [
                 'tableau_de_bord' => $u->hasPrivilege('dashboard.voir'),
-                // 2026-10-30 — « Mes courriers » au menu ; « Tous les courriers »
-                // a sa propre clé de menu (l'Agent garde la recherche sans l'entrée).
+                // Donne à « Tous les courriers » sa propre clé de menu, l'agent gardant la recherche sans l'entrée.
                 'courriers_mes' => $u->can('voirMesCourriers', App\Models\Courrier::class),
                 'courriers_tous' => $u->can('rechercher', App\Models\Courrier::class) && $u->hasPrivilege('courriers.menu_tous_les_courriers'),
                 'courriers_calendrier' => $u->can('calendrier', App\Models\Courrier::class),
@@ -145,23 +49,19 @@
                 'admin_sla' => $u->hasPrivilege('administration.sla'),
                 'admin_dossier_surveille' => $u->hasPrivilege('administration.dossier_surveille'),
                 'admin_audit' => $u->hasPrivilege('administration.audit'),
+                'admin_erreurs' => $u->hasPrivilege('administration.erreurs'),
                 'stats_dashboard' => $u->hasPrivilege('statistiques.consulter'),
-                'stats_rapports' => $u->hasPrivilege('statistiques.rapports'),
+                'stats_rapports' => \App\Livewire\Backend\Rapports::famillesAutorisees($u) !== [],
                 'notifications' => $u->hasPrivilege('general.notifications'),
                 'aide' => $u->hasPrivilege('general.aide'),
             ];
-            // "Archives" est un nœud de la page Dossiers : il faut aussi y avoir accès.
+            // Exige aussi l'accès à la page des dossiers pour « Archives ».
             $menu['dossiers_archives'] = $menu['dossiers_tous'] && $u->hasPrivilege('dossiers_classement.archives');
             $groupe = fn(string $prefixe) => collect($menu)
                 ->filter(fn($visible, $cle) => str_starts_with($cle, $prefixe) && $visible)
                 ->isNotEmpty();
 
-            // Module 7 (2026-10-05) — compteur affiché UNE FOIS au tout premier
-            // rendu (même piège que :current ci-dessus : ce bloc est
-            // @persist, jamais réévalué côté serveur après le premier chargement
-            // complet) ; resynchronisé ensuite à chaque wire:navigate par le
-            // script en bas de ce fichier, à partir de la cloche de l'en-tête
-// (elle, hors du bloc persistant, donc toujours fraîche).
+            // Affiche le compteur une seule fois au premier rendu, puis le resynchronise à chaque navigation depuis la cloche.
 $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications()->count() : 0;
         @endphp
         <flux:sidebar.nav>
@@ -174,20 +74,7 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                 </flux:sidebar.group>
             @endif
 
-            {{-- ui-disclosure-group exclusive (primitive Flux native,
-                     vendor/livewire/flux/dist/flux-lite.min.js — "A('disclosure-group', ...)")
-                     — demande explicite de l'utilisateur : un seul groupe
-                     replié/déplié ouvert à la fois (ouvrir Administration
-                     ferme Courriers, etc.), jamais exposé par un composant
-                     <flux:...> dédié mais utilisable directement comme
-                     élément personnalisé déjà enregistré globalement.
-                     "expanded" ci-dessous ne compte plus que pour le TOUT
-                     premier rendu de cette page persistante (voir
-                     @persist('app-sidebar') plus haut) — ouvre le bon
-                     groupe au premier chargement selon la page visitée,
-                     puis n'est plus jamais réévalué : l'état ouvert/fermé
-                     réel est ensuite entièrement piloté par les clics de
-                     l'utilisateur et survit à toute navigation ultérieure. --}}
+            {{-- Replie les autres groupes quand on en ouvre un. --}}
             <ui-disclosure-group exclusive>
                 @if ($groupe('courriers_'))
                     <flux:sidebar.group :heading="__('Courriers')" expandable
@@ -218,24 +105,15 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                                 {{ __('Enregistrer un courrier') }}
                             </flux:sidebar.item>
                         @endif
-                        {{-- Flux réel confirmé : scan d'abord (voir DECISIONS.md "Flux scan-first").
-                         Privilège propre courriers.numeriser depuis le 2026-09-23. --}}
+                        {{-- Donne à la numérisation son propre privilège. --}}
                         @if ($menu['courriers_numeriser'])
                             <flux:sidebar.item icon="camera" :href="route('courriers.numeriser-nouveau')"
                                 :current="request()->routeIs('courriers.numeriser-nouveau')" wire:navigate>
                                 {{ __('Numérisation & OCR') }}
                             </flux:sidebar.item>
                         @endif
-                        {{-- "Transferts" (file d'attente WorkflowQueue) retiré le
-                         2026-09-24 à la demande de l'utilisateur : doublon de
-                         "Tous les courriers", qui a désormais le filtre
-                         "En cours (tous)". --}}
-                        {{-- "Affectations"/"Traitement & Réponse" (maquette) :
-                         aucune page dédiée distincte — l'affectation et le
-                         traitement se font aujourd'hui depuis la fiche d'un
-                         courrier (ShowCourrier), pas depuis une liste
-                         séparée. Marqués "Bientôt", affichés seulement à qui
-                         a déjà le privilège d'affecter / de traiter. --}}
+                        {{-- Retire « Transferts », doublon de « Tous les courriers ». --}}
+                        {{-- Laisse l'affectation et le traitement à la fiche du courrier, sans page dédiée. --}}
                         @if ($menu['courriers_affectations'])
                             <x-sidebar-item-a-venir icon="user-plus">{{ __('Affectations') }}</x-sidebar-item-a-venir>
                         @endif
@@ -246,16 +124,8 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                     </flux:sidebar.group>
                 @endif
 
-                {{-- Module 3/9 — "Dossiers & Archives" construits le
-                     2026-09-21 (voir DECISIONS.md) : un seul lien réel vers
-                     la page, l'arborescence et les nœuds virtuels
-                     (Courriers généraux/Archives/Dossier surveillé) sont
-                     gérés DANS la page elle-même. "Créer un dossier" n'est
-                     plus une page à part : raccourci vers la racine avec la
-                     modale de création pré-ouverte (?creer=1, lu par
-                     DossierClassementList::mount()). --}}
-                {{-- "Créer un dossier" et "Archives" s'ouvrent dans la page
-                     Dossiers : ils exigent donc aussi l'accès à la page. --}}
+                {{-- Donne un seul lien vers la page des dossiers, dont l'arborescence et les nœuds virtuels se choisissent dessus. --}}
+                {{-- Exige aussi l'accès à la page pour « Créer un dossier » et « Archives ». --}}
                 @if ($menu['dossiers_tous'])
                     <flux:sidebar.group :heading="__('Dossiers & Archives')" expandable
                         :expanded="request()->routeIs('dossiers-classement.index')" icon="folder" class="grid">
@@ -282,31 +152,15 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                     </flux:sidebar.group>
                 @endif
 
-                {{-- "Recherche avancée" (entrée de sidebar autonome) retirée
-                     le 2026-10-08 : pointait vers EXACTEMENT la même route
-                     (courriers.rechercher) que "Tous les courriers"
-                     ci-dessus — doublon pur, jamais une page/vue distincte,
-                     même raisonnement que le retrait de "Transferts". Les
-                     filtres "avancés" (expéditeur, contenu OCR, type,
-                     confidentialité, service, dates, statut, sens) vivent
-                     DANS la page "Tous les courriers" elle-même, repliés
-                     derrière leur propre bouton. --}}
+                {{-- Retire « Recherche avancée », doublon de « Tous les courriers ». --}}
 
-                {{-- Groupe affiché dès qu'UNE entrée l'est — auparavant la
-                     condition oubliait "Organisation" (un utilisateur avec
-                     seulement organisation.view ne voyait pas le groupe). --}}
+                {{-- Affiche le groupe dès qu'une de ses entrées l'est. --}}
                 @if ($groupe('admin_'))
-                    {{-- "Privilèges" retiré du menu le 2026-09-21 : la page
-                         "Utilisateurs & Accès" reconstruite depuis la
-                         maquette fournie par l'utilisateur absorbe
-                         l'assignation par utilisateur ; le catalogue de
-                         privilèges lui-même est désormais fixe (plus de
-                         création/suppression de définition), voir
-                         le journal de développement. --}}
+                    {{-- Retire « Privilèges », absorbé par la page des utilisateurs. --}}
                     <flux:sidebar.group :heading="__('Configuration')" expandable
-                        :expanded="request()->routeIs(['admin.utilisateurs', 'admin.profils', 'admin.regles', 'admin.organisation', 'admin.parametres', 'admin.dossier-surveille', 'admin.securite-audit'])"
+                        :expanded="request()->routeIs(['admin.utilisateurs', 'admin.profils', 'admin.regles', 'admin.organisation', 'admin.parametres', 'admin.dossier-surveille', 'admin.securite-audit', 'admin.erreurs'])"
                         icon="cog-6-tooth" class="grid">
-                        {{-- utilisateurs.gerer / privileges.gerer séparés le 2026-09-23. --}}
+                        {{-- Sépare le privilège de gérer les utilisateurs de celui de gérer les privilèges. --}}
                         @if ($menu['admin_utilisateurs'])
                             <flux:sidebar.item icon="users" :href="route('admin.utilisateurs')"
                                 :current="request()->routeIs('admin.utilisateurs')" wire:navigate>
@@ -319,11 +173,7 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                                 {{ __('Profils') }}
                             </flux:sidebar.item>
                         @endif
-                        {{-- "Organisation" v2 (2026-09-22, spec technique
-                             complète fournie par l'utilisateur) — remplace la
-                             page plate "Services" : vraie hiérarchie
-                             dynamique Company/Site/Department/Service/
-                             Sub-service (App\Models\OrganizationUnit). --}}
+                        {{-- Remplace la page des services par l'organigramme. --}}
                         @if ($menu['admin_organisation'])
                             <flux:sidebar.item icon="building-office-2" :href="route('admin.organisation')"
                                 :current="request()->routeIs('admin.organisation')" wire:navigate>
@@ -343,69 +193,67 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                             <x-sidebar-item-a-venir
                                 icon="arrow-path-rounded-square">{{ __('Workflows') }}</x-sidebar-item-a-venir>
                         @endif
-                        {{-- "SLA & Alertes" → "Paramètres système" (2026-09-23,
-                             voir DECISIONS.md "Paramètres système
-                             configurables") : plus un placeholder — page
-                             réelle (numéro de référence, délais SLA), même
-                             privilège administration.sla qu'avant, mêmes
-                             profils par défaut. --}}
+                        {{-- Remplace « SLA et alertes » par « Paramètres système », une vraie page. --}}
                         @if ($menu['admin_sla'])
                             <flux:sidebar.item icon="adjustments-horizontal" :href="route('admin.parametres')"
                                 :current="request()->routeIs('admin.parametres')" wire:navigate>
                                 {{ __('Paramètres système') }}
                             </flux:sidebar.item>
                         @endif
-                        {{-- Configuration du dossier surveillé (2026-09-24, demande
-                             explicite de l'utilisateur) — déplacée depuis la page
-                             Numérisation, qui ne fait plus qu'importer. --}}
+                        {{-- Place ici la configuration du dossier surveillé. --}}
                         @if ($menu['admin_dossier_surveille'])
                             <flux:sidebar.item icon="folder-open" :href="route('admin.dossier-surveille')"
                                 :current="request()->routeIs('admin.dossier-surveille')" wire:navigate>
                                 {{ __('Dossier surveillé') }}
                             </flux:sidebar.item>
                         @endif
-                        {{-- 2026-10-30 — page réelle (conformité de l'archivage,
-                             Module 9), plus « Bientôt ». --}}
+                        {{-- Pointe vers la page de conformité de l'archivage. --}}
                         @if ($menu['admin_audit'])
                             <flux:sidebar.item icon="shield-check" :href="route('admin.securite-audit')"
                                 :current="request()->routeIs('admin.securite-audit')" wire:navigate>
                                 {{ __('Sécurité & Audit') }}
                             </flux:sidebar.item>
                         @endif
+                        {{-- Signale par une pastille les erreurs pas encore ouvertes. --}}
+                        @if ($menu['admin_erreurs'])
+                            @php($erreursNonVues = \App\Models\JournalErreur::nonVues())
+                            <flux:sidebar.item icon="bug-ant" :href="route('admin.erreurs')"
+                                :current="request()->routeIs('admin.erreurs')" :badge="$erreursNonVues ?: null" badge:color="red" wire:navigate>
+                                {{ __('Moniteur d\'erreurs') }}
+                            </flux:sidebar.item>
+                        @endif
                     </flux:sidebar.group>
                 @endif
 
-                {{-- "Statistiques & Rapports" (maquette) : distinct du
-                     tableau de bord (Module 10, déjà construit, voir
-                     "Général" ci-dessus) — une page de RAPPORTS séparée,
-                     avec ses propres filtres/export, n'existe pas encore
-                     (explicitement hors périmètre phase 1, voir PRD.md
-                     "Tableaux de bord avec filtres avancés/export
-                     personnalisé"). 2026-10-30 — « Dashboard statistiques »
-                     construit (indicateurs essentiels, filtres simples, sans
-                     export) ; « Rapports » reste à venir. --}}
-                @if ($groupe('stats_'))
-                    <flux:sidebar.group :heading="__('Statistiques & Rapports')" icon="chart-bar" class="grid">
-                        {{-- 2026-10-30 — page réelle (Statistiques), plus « Bientôt ». --}}
+                {{-- Ajoute « Statistiques et rapports », distinct du tableau de bord. --}}
+                @if ($menu['stats_dashboard'])
+                    <flux:sidebar.group :heading="__('Statistiques')" icon="chart-bar" class="grid">
+                        {{-- Pointe vers la page des statistiques. --}}
                         @if ($menu['stats_dashboard'])
                             <flux:sidebar.item icon="chart-bar" :href="route('statistiques.index')"
                                 :current="request()->routeIs('statistiques.index')" wire:navigate>
                                 {{ __('Statistiques') }}
                             </flux:sidebar.item>
                         @endif
-                        @if ($menu['stats_rapports'])
-                            <x-sidebar-item-a-venir
-                                icon="document-chart-bar">{{ __('Rapports') }}</x-sidebar-item-a-venir>
-                        @endif
                     </flux:sidebar.group>
                 @endif
 
-                {{-- "Notifications" (nouvelle spécification 2026-09-18) : groupe
-                     de premier niveau à part entière plutôt que seulement la
-                     cloche de la navbar existante (voir plus bas). Centre de
-                     notifications réel depuis le 2026-10-05 (Module 7) — la
-                     cloche de l'en-tête donne un aperçu rapide, cette page
-                     liste tout l'historique avec pagination. --}}
+                {{-- Ajoute un sous-menu « Rapports » par type de données. --}}
+                @if ($menu['stats_rapports'])
+                    <flux:sidebar.group :heading="__('Rapports')" expandable
+                        :expanded="request()->routeIs('rapports.index')" icon="document-chart-bar" class="grid">
+                        @foreach (['courriers' => 'envelope', 'transferts' => 'arrow-right-circle', 'affectations' => 'user-plus', 'decharges' => 'archive-box-arrow-down', 'dossiers' => 'folder'] as $famille => $icone)
+                            @continue (! auth()->user()->hasPrivilege(\App\Livewire\Backend\Rapports::privilege($famille)))
+                            <flux:sidebar.item :icon="$icone" :href="route('rapports.index', $famille)"
+                                :current="request()->routeIs('rapports.index') && (request()->route('famille') ?? 'courriers') === $famille"
+                                wire:navigate>
+                                {{ __(\App\Livewire\Backend\Rapports::FAMILLES[$famille]) }}
+                            </flux:sidebar.item>
+                        @endforeach
+                    </flux:sidebar.group>
+                @endif
+
+                {{-- Ajoute « Notifications » comme groupe à part entière, en plus de la cloche. --}}
                 @if ($menu['notifications'])
                     <flux:sidebar.group :heading="__('Notifications')" icon="bell" class="grid">
                         <flux:sidebar.item icon="bell" :href="route('notifications.index')"
@@ -426,15 +274,8 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
 
             </ui-disclosure-group>
 
-            {{-- "Aide" (nouvelle spécification 2026-09-18) : groupe de
-                     premier niveau distinct de "Paramètres", décoratif dans
-                     la navbar desktop existante (voir plus bas), aucune page
-                     d'aide/documentation ne lui est encore rattachée. --}}
-            {{-- 2026-11-11 (« hide the pages that are grisées on the sidebar ») :
-                 groupe retiré tant qu'aucune page d'aide n'existe (il ne
-                 contenait que l'entrée grisée « Aide / Documentation » et
-                 restait comme un titre vide). La clé $menu['aide'] (privilège
-                 general.aide) est gardée pour le jour où la page existe. --}}
+            {{-- Ajoute « Aide » comme groupe distinct de « Paramètres ». --}}
+            {{-- Retire le groupe d'aide tant qu'aucune page d'aide n'existe. --}}
 
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
@@ -447,10 +288,7 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
 
         <flux:spacer />
 
-        {{-- Slogan de marque (habillage NSIA, voir x-sidebar-artwork) — dans
-             le flux APRÈS le spacer : en bas de la sidebar quand la nav est
-             courte, repoussé sous "Déconnexion" (jamais par-dessus) quand un
-             groupe déplié l'allonge. --}}
+        {{-- Affiche le slogan de la marque en bas de la barre latérale, sous « Déconnexion ». --}}
         <div aria-hidden="true" class="pointer-events-none px-1 pb-1">
             <p class="text-xs leading-snug font-light italic" style="color: var(--color-brand-blue)">
                 Protéger aujourd'hui,<br>bâtir demain.
@@ -460,19 +298,8 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
     </flux:sidebar>
     @endpersist
 
-    {{-- Resynchronise le lien actif de la sidebar après chaque
-             wire:navigate — nécessaire UNIQUEMENT parce que la sidebar est
-             désormais @persist (voir plus haut) : le nœud DOM n'étant
-             jamais remplacé, son attribut data-current (déjà celui dont
-             dépendent tous les styles "actif" de Flux — voir
-             vendor/livewire/flux/stubs/.../sidebar/item.blade.php) resterait
-             sinon figé sur la page où la sidebar a été rendue pour la toute
-             première fois. Comparaison sur pathname+search (pas seulement
-             pathname) : "Tous les courriers" et "Recherche avancée"
-             pointent vers la même route sans paramètre, "Tous les
-             courriers" seul doit rester actif une fois un filtre `sens`
-             ajouté dans l'URL. --}}
-    <script>
+    {{-- Resynchronise le lien actif après chaque navigation, la barre latérale étant persistante. --}}
+    <script nonce="{{ Vite::cspNonce() }}">
         function synchroniserLienSidebarActif() {
             document.querySelectorAll('[data-flux-sidebar-item]').forEach((lien) => {
                 const href = lien.getAttribute('href');
@@ -491,17 +318,8 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
 
         document.addEventListener('livewire:navigated', synchroniserLienSidebarActif);
 
-        // Même raison que ci-dessus (sidebar persistante, jamais recalculée
-        // côté serveur après le 1er chargement) — resynchronise le badge
-        // du menu notifs de la sidebar à partir du compteur toujours
-        // frais de la cloche de l'en-tête (resources/views/livewire/
-        // frontend/notification-bell.blade.php, HORS du bloc persistant).
-        // ATTENTION (2026-10-05, voir notes internes) — tout
-        // CE SCRIPT part tel quel dans le HTML envoyé au navigateur, MÊME
-        // pour un compte sans le privilège associé à ce menu : jamais y
-        // écrire le nom exact (capitalisé) de ce menu en clair, sous peine
-        // de casser les tests "un tel privilège absent => ce libellé
-        // absent de la page" qui cherchent ce nom littéralement.
+        // Resynchronise le badge de notifications de la barre latérale depuis le compteur de la cloche.
+        // Évite d'écrire en clair le nom du menu dans ce script, qui part même sans le privilège.
         function synchroniserBadgeNotifsSidebar() {
             const cloche = document.querySelector('[data-notifications-non-lues]');
             const badge = document.getElementById('sidebar-notifications-badge');
@@ -517,16 +335,11 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
         }
 
         document.addEventListener('livewire:navigated', synchroniserBadgeNotifsSidebar);
-        // Dispatché par les composants de notifs (voir app/Livewire/Backend/)
-        // juste après un "marquer comme lu" — la cloche de l'en-tête s'est
-        // déjà rafraîchie à ce moment-là (listener Livewire côté serveur),
-        // il ne reste qu'à relire sa nouvelle valeur une fois le DOM mis à
-        // jour (microtask, d'où le setTimeout à délai nul plutôt qu'un
-        // appel synchrone trop tôt).
+        // Relit le compteur de la cloche une fois le DOM mis à jour, après un « marquer comme lu ».
         window.addEventListener('notifications-mises-a-jour', () => setTimeout(synchroniserBadgeNotifsSidebar));
     </script>
 
-    <!-- Mobile User Menu -->
+    <!-- Menu utilisateur mobile -->
     <flux:header sticky class="lg:hidden">
         <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
 
@@ -541,19 +354,7 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
         </flux:dropdown>
     </flux:header>
 
-    {{-- Barre de navigation desktop — alignée sur la maquette globale
-             fournie par l'utilisateur (2026-09-18, section 7 "Global
-             header") : recherche rapide + raccourci Ctrl/Cmd+K RÉEL (pas
-             seulement une indication visuelle décorative), date/heure du
-             jour (donnée réelle, calculée côté serveur au dernier
-             chargement de page — pas une horloge JS qui avance en direct,
-             non demandé), notifications (toujours vide — Module 7
-             n'existe pas encore, voir DECISIONS.md, jamais de compteur
-             inventé), aide (décorative, aucune page derrière à ce jour),
-             profil avec le nom ET le profil/rôle affiché dessous (donnée
-             réelle, auth()->user()->profil->nom) — <flux:profile> ne
-             supporte pas nativement un sous-texte, reconstruit à la main
-             ici avec le même déclencheur de dropdown. --}}
+    {{-- Affiche la barre de navigation de bureau, avec la recherche rapide et le raccourci Ctrl ou Cmd + K. --}}
     <flux:header sticky
         class="hidden items-center gap-3 border-b border-zinc-200 bg-white px-6 py-3 lg:flex dark:border-zinc-700 dark:bg-zinc-900">
         @can('rechercher', App\Models\Courrier::class)
@@ -573,11 +374,7 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
             </flux:text>
         </div>
 
-        {{-- Mêmes privilèges que les menus Notifications/Aide de la sidebar (2026-09-23).
-                 Centre de notifications réel depuis le 2026-10-05 (Module 7) — ce composant
-                 vit volontairement HORS du bloc @persist('app-sidebar') ci-dessus : il est donc
-                 remonté à chaque wire:navigate, ce qui rafraîchit le compteur/la liste à chaque
-                 changement de page sans scrutation (jamais de wire:poll, Règle n°2). --}}
+        {{-- Applique les mêmes privilèges que les menus de la barre latérale, la cloche restant hors du bloc persistant. --}}
         @if (auth()->user()->hasPrivilege('general.notifications'))
             <livewire:backend.notification-bell />
         @endif
@@ -607,12 +404,12 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
     {{ $slot }}
 
     @persist('toast')
-        <flux:toast.group>
+        <flux:toast.group position="top end">
             <flux:toast />
         </flux:toast.group>
     @endpersist
 
-    @fluxScripts
+    @fluxScripts(['nonce' => Vite::cspNonce()])
 </body>
 
 </html>

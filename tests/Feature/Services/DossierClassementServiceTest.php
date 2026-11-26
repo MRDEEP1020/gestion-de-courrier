@@ -14,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 // Module 3/9 — filer/retirer un courrier d'un dossier de classement
-// (2026-09-22, "les trois" points d'entrée demandés par l'utilisateur).
+// ("les trois" points d'entrée demandés par l'utilisateur).
 class DossierClassementServiceTest extends TestCase
 {
     use RefreshDatabase;

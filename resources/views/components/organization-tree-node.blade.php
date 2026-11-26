@@ -1,21 +1,6 @@
 @props(['noeud', 'noeudIdSelectionne', 'tousLesNoeuds'])
 
-{{--
-    Module "Organisation" v2 — nœud récursif de l'arborescence Company →
-    Site → Department → Service → Sub-service (2026-09-22). Copie directe du
-    patron déjà éprouvé deux fois dans ce projet (<x-dossier-tree-node>,
-    Module 3) — voir ce fichier pour le détail des contraintes
-    <ui-disclosure> (Flux) :
-    1. Le chevron DOIT être un <button>, premier <button> du sous-arbre, et
-       DOIT précéder la ligne cliquable du nom (qui elle NE DOIT PAS être un
-       <button>).
-    2. Un nœud SANS enfant n'est jamais enveloppé dans <ui-disclosure> — rendu
-       en simple ligne, sans chevron.
-    IMPORTANT (piège réel rencontré cette session) : jamais
-    <flux:icon.{{ $variable }} /> (interpolation dans le NOM d'un tag de
-    composant) — toujours <flux:icon :icon="$variable" />, sinon la
-    compilation Blade peut épuiser toute la mémoire PHP.
---}}
+{{-- Affiche récursivement un nœud de l'organigramme, de la société jusqu'au sous-service. --}}
 @php
     $unite = $noeud['noeud'];
     $totalUtilisateurs = $unite->compterUtilisateursDescendants($tousLesNoeuds);
@@ -53,13 +38,7 @@
         </div>
         <div class="relative hidden space-y-[2px] ps-7 data-open:block">
             <div class="absolute inset-y-[3px] start-0 ms-3 w-px bg-zinc-200 dark:bg-zinc-700"></div>
-            {{-- 2026-10-09 — retour utilisateur direct ("it should work
-                 like the sidebar on those dropdown when one is open the
-                 rest is close") : ui-disclosure-group exclusive (même
-                 primitive Flux native que sidebar.blade.php), SCOPÉ À CE
-                 NIVEAU — un seul enfant déplié à la fois PARMI LES
-                 FRÈRES de ce nœud ; chaque niveau de l'arbre a son propre
-                 groupe (récursif), indépendant des autres branches. --}}
+            {{-- Ne déplie qu'un groupe à la fois, comme dans la barre latérale. --}}
             <ui-disclosure-group exclusive>
                 @foreach ($noeud['enfants'] as $enfant)
                     <x-organization-tree-node :noeud="$enfant" :noeud-id-selectionne="$noeudIdSelectionne" :tous-les-noeuds="$tousLesNoeuds" wire:key="unite-noeud-{{ $enfant['noeud']->id }}" />

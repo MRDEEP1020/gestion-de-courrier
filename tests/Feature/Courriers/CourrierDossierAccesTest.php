@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Module 3/9 — "les trois se cumulent" (DECISIONS.md 2026-09-16) : niveau de
+// Module 3/9 — "les trois se cumulent" : niveau de
 // confidentialité, périmètre par privilège, ET accès par dossier de
 // classement doivent TOUS passer pour un courrier rangé dans un dossier.
 // Un courrier NON classé n'est jamais affecté par le troisième mécanisme.
@@ -186,7 +186,7 @@ class CourrierDossierAccesTest extends TestCase
         $this->assertFalse($utilisateur->can('validerService', $courrier));
     }
 
-    // Module 3/9 — classer() délègue entièrement à view() (2026-09-22,
+    // Module 3/9 — classer() délègue entièrement à view() (
     // "les trois" points d'entrée pour ranger un courrier dans un dossier) :
     // mêmes gates (confidentialité, accès dossier, périmètre par privilège).
     public function test_classer_suit_exactement_les_memes_regles_que_view(): void

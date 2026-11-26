@@ -4,14 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 1/4 — délégation DGA/ADJ → RH quand les deux sont absents en même
-// temps (2026-10-06, entretien terrain réceptionniste, voir DECISIONS.md
-// "Entretien terrain réceptionniste" et "Délégation DGA/ADJ absents").
-// Toggle manuel uniquement (choix explicite de l'utilisateur, pas de
-// détection automatique d'absence) : une délégation est nominative
-// (delegant → delegataire), jamais supprimée physiquement (Règle n°5,
-// même esprit que `decharges` : désactivée en place via `actif`/
-// `desactive_le`, jamais retirée de la table).
+// Crée la délégation entre la DGA et un remplaçant, activée à la main, jamais supprimée.
 return new class extends Migration
 {
     public function up(): void

@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-09-24 — la page "Transferts" (WorkflowQueue) est supprimée à la
+// la page "Transferts" (WorkflowQueue) est supprimée à la
 // demande de l'utilisateur (doublon de "Tous les courriers") : ses tests
 // sont repris ici sur CourrierList avec le filtre "En cours (tous)"
 // (statut=actifs), même périmètre par rôle.
@@ -82,7 +82,7 @@ class CourrierListEnCoursTest extends TestCase
             ->assertDontSee($pasLeMien->numero_reference);
     }
 
-    // 2026-10-23 — le responsable retrouve ce que son service doit accepter
+    // le responsable retrouve ce que son service doit accepter
     // (remplace la file de validation DGA, retirée).
     public function test_un_responsable_retrouve_ce_qui_attend_son_acceptation(): void
     {

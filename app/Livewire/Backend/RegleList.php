@@ -16,9 +16,7 @@ use Livewire\Component;
 #[Title('Règles de classement')]
 class RegleList extends Component
 {
-    // Module 3 — "les règles de classement automatique doivent être paramétrables
-    // par un administrateur, sans intervention développeur". Propriétés
-    // primitives uniquement (Règle n°2) ; la liste est rechargée via #[Computed].
+    // Gère la liste des règles de classement automatique que l'administrateur peut modifier.
 
     public ?int $regleId = null;
 
@@ -55,11 +53,7 @@ class RegleList extends Component
         return Service::query()->where('actif', true)->orderBy('nom')->get(['id', 'nom']);
     }
 
-    // Courriers sans décision de classement (index sur classement_statut — Règle n°3).
-    // 2026-09-23 — "each card should be a permission" : ce compteur n'existe
-    // que pour justifier le bouton "Réanalyser" (regles_classement.reanalyser,
-    // même privilège) — jamais calculé pour qui ne peut de toute façon pas
-    // agir dessus, même principe que les cartes du tableau de bord.
+    // Compte les courriers qui n'ont pas encore de décision de classement, pour le bouton « Réanalyser ».
     #[Computed]
     public function courriersAReanalyser(): ?int
     {
@@ -70,12 +64,10 @@ class RegleList extends Component
         return ReanalyserCourriersJob::cibles()->count();
     }
 
-    // Une règle nouvelle ou modifiée ne s'applique pas rétroactivement toute
-    // seule : l'administrateur relance explicitement l'analyse des courriers
-    // existants. Tout se passe en Job (Règle n°1).
+    // Relance l'analyse des courriers existants, car une règle modifiée ne s'applique pas toute seule aux anciens.
     public function reanalyser(): void
     {
-        // Privilège dédié regles_classement.reanalyser (2026-09-23).
+        // Réserve cette action au privilège de réanalyse.
         $this->authorize('reanalyser', RegleClassement::class);
 
         $nombre = $this->courriersAReanalyser;
@@ -84,7 +76,7 @@ class RegleList extends Component
 
         Flux::toast(
             variant: 'success',
-            text: __('Réanalyse lancée pour :n courrier(s) — les fiches se mettront à jour au fil du traitement.', ['n' => $nombre]),
+            text: __('Réanalyse lancée pour :n courrier(s) - les fiches se mettront à jour au fil du traitement.', ['n' => $nombre]),
         );
     }
 
@@ -174,7 +166,7 @@ class RegleList extends Component
 
         Flux::toast(
             variant: 'success',
-            text: __('Règle enregistrée — elle s\'applique aux prochains courriers ; utilisez « Réanalyser » pour les courriers existants.'),
+            text: __('Règle enregistrée - elle s\'applique aux prochains courriers ; utilisez « Réanalyser » pour les courriers existants.'),
         );
     }
 

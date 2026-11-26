@@ -1,18 +1,8 @@
-{{-- Décharge de remise de l'original papier (2026-10-27, « arrange the
-     décharge design as a real décharge ») — mise en page d'une décharge
-     papier classique : en-tête de la société, numéro et lieu/date, formule
-     « Je soussigné(e)… reconnais avoir reçu… », désignation du courrier,
-     cadres de signature « Remis par » / « Reçu par », mention « pour servir
-     et valoir ce que de droit ». DomPDF : mise en page en tableaux (pas de
-     flex/grid). Les noms connus de GEC sont pré-remplis ; date, heure et
-     signatures restent manuscrites si la remise n'est pas encore confirmée.
-     2026-10-28 — textes modifiables par un administrateur (Paramètres
-     système › Modèle de décharge, Parametre::modeleDecharge()) ; $modele et
-     $titreChef peuvent être fournis par l'aperçu (ApercuModeleDechargeController). --}}
+{{-- Met en page la décharge de remise de l'original papier comme une décharge classique. --}}
 @php
     $modele ??= \App\Models\Parametre::actuel()->modeleDecharge();
     $remisPar = $transfert->originalRemisPar ?? $transfert->transferePar;
-    // Signataire de la réception s'il a signé dans GEC, sinon la personne qui a accepté.
+    // Donne le signataire de la réception, sinon la personne qui a accepté.
     $recuPar = $transfert->receptionSigneePar ?? $transfert->decidePar;
     $titreChef ??= $transfert->service?->titreChef() ?? 'Responsable';
     $dateDocument = ($transfert->original_remis_le ?? $transfert->decide_le ?? now())->locale('fr');
@@ -25,8 +15,7 @@
         '{date_acceptation}' => $transfert->decide_le?->format('d/m/Y à H:i') ?? '…………………',
         '{reference}' => $courrier->numero_reference,
     ];
-    // Texte de l'administrateur échappé PUIS repères remplacés par des valeurs
-    // elles-mêmes échappées (en gras dans la formule, sauf le titre).
+    // Échappe le texte de l'administrateur puis remplace les repères par des valeurs échappées, en gras sauf le titre.
     $remplir = function (string $texte, bool $gras = false) use ($reperes) {
         $html = nl2br(e($texte), false);
         foreach ($reperes as $repere => $valeur) {
@@ -42,8 +31,9 @@
     <meta charset="utf-8">
     <title>Décharge {{ $transfert->numero_decharge }}</title>
     <style>
+@include('pdf.partials.police')
         @page { margin: 28px 40px 36px; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1a1a1a; line-height: 1.45; }
+        body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 11px; color: #1a1a1a; line-height: 1.45; }
         table { width: 100%; border-collapse: collapse; }
         .entete td { vertical-align: top; }
         .entete .logo img { height: 34px; }
@@ -114,15 +104,15 @@
         </tr>
         <tr>
             <td class="libelle">Expéditeur</td>
-            <td>{{ $expediteur ?: '—' }}</td>
+            <td>{{ $expediteur ?: '-' }}</td>
         </tr>
         <tr>
             <td class="libelle">Objet</td>
-            <td>{{ $courrier->objet ?: '—' }}</td>
+            <td>{{ $courrier->objet ?: '-' }}</td>
         </tr>
         <tr>
             <td class="libelle">Type de document</td>
-            <td>{{ $courrier->type_document ?: '—' }}</td>
+            <td>{{ $courrier->type_document ?: '-' }}</td>
         </tr>
         <tr>
             <td class="libelle">Pièce(s) jointe(s)</td>
@@ -140,11 +130,11 @@
     <table class="trace">
         <tr>
             <td class="libelle">Transféré par</td>
-            <td>{{ $transfert->transferePar?->name ?? '—' }} — le {{ $transfert->created_at?->format('d/m/Y à H:i') }}</td>
+            <td>{{ $transfert->transferePar?->name ?? '-' }} - le {{ $transfert->created_at?->format('d/m/Y à H:i') }}</td>
         </tr>
         <tr>
             <td class="libelle">Accepté par</td>
-            <td>{{ $transfert->decidePar?->name ?? '—' }} ({{ $transfert->service?->nom }}) — le {{ $transfert->decide_le?->format('d/m/Y à H:i') }}</td>
+            <td>{{ $transfert->decidePar?->name ?? '-' }} ({{ $transfert->service?->nom }}) - le {{ $transfert->decide_le?->format('d/m/Y à H:i') }}</td>
         </tr>
         <tr>
             <td class="libelle">Remise de l'original</td>
@@ -168,14 +158,7 @@
         </tr>
     </table>
 
-    {{-- 2026-10-28 (« la date et heure de la décharge et la possibilité de
-         mettre le nom comme signature au cas où on ne veut pas imprimer ») —
-         signé dans GEC : date, heure et nom (signature électronique) dans le
-         cadre ; sinon pointillés et zone vide pour la signature manuscrite.
-         2026-11-09 (« only the person receiving the doc should sign, the
-         agent shouldn't sign ») — UN SEUL cadre de signature, celui du
-         destinataire. L'accueil apparaît à gauche pour information (nom,
-         date et heure de la remise), sans zone de signature. --}}
+    {{-- Montre la signature de réception faite dans l'application, avec la date et l'heure. --}}
     <table class="signatures">
         <tr>
             <td>
@@ -183,7 +166,7 @@
                     <div class="titre">{{ $remplir($modele['cadre_remis']) }}</div>
                     <div class="ligne"><span>Nom :</span> {{ $remisPar?->name }}</div>
                     <div class="ligne"><span>Date :</span> {{ $transfert->original_remis_le?->format('d/m/Y') ?? '……… / ……… / …………' }} &nbsp; <span>Heure :</span> {{ $transfert->original_remis_le?->format('H:i') ?? '……… h ………' }}</div>
-                    <div class="ligne"><span>Remise confirmée dans GEC — sans signature</span></div>
+                    <div class="ligne"><span>Remise confirmée dans GEC - sans signature</span></div>
                 </div>
             </td>
             <td>
@@ -215,7 +198,7 @@
     @endif
 
     <div class="pied">
-        Décharge {{ $transfert->numero_decharge }} — courrier {{ $courrier->numero_reference }} — générée par GEC le {{ now()->format('d/m/Y à H:i') }}.
+        Décharge {{ $transfert->numero_decharge }} - courrier {{ $courrier->numero_reference }} - générée par GEC le {{ now()->format('d/m/Y à H:i') }}.
         {{ $remplir($modele['pied']) }}
     </div>
 </body>

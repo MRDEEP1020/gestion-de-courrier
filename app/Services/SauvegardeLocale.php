@@ -16,33 +16,7 @@ use Symfony\Component\Process\Process;
 use Throwable;
 use ZipArchive;
 
-// 2026-11-11 (« je les veux aussi dans le pc comme ça ils seront là comme un
-// point de sauvegarde si un jour l'appli crash on pourra récupérer les doc »)
-// — copie de secours HORS de l'application, rangée comme les dossiers de
-// classement, récupérable sans GEC : un ZIP chiffré AES-256 par courrier,
-// qui s'ouvre avec 7-Zip ou WinRAR (choix de l'utilisateur : « Protégés par
-// mot de passe », « Tout »). Puis (« je veux que ce soit les login password
-// … plus un password universel donc passe-partout », choix « Mot de passe de
-// sauvegarde par personne + passe-partout ») — deux espaces :
-//
-//   {dossier}/Tout (passe-partout)/Dossiers/{parent}/{dossier}/{référence}.zip
-//   {dossier}/Tout (passe-partout)/Non classés/{service}/{année}/{référence}.zip
-//   {dossier}/Personnes/{nom} (n°{id})/…  même rangement, limité à ce que la
-//     personne voit dans GEC (Courrier::scopeVisiblePar(), même règle que
-//     l'application) ; un PDF protégé par courrier qui s'ouvre avec SON mot
-//     de passe de sauvegarde OU le passe-partout (« un mot de passe auquel
-//     si j'entre elle pourra l'ouvrir sans le mot de passe de l'utilisateur »,
-//     choix « Même fichier, deux mots de passe (PDF) ») — chiffré par qpdf.
-//
-// Le mot de passe de CONNEXION n'est pas utilisable : GEC n'en garde qu'une
-// empreinte illisible, et un ZIP ne s'ouvre qu'avec un seul mot de passe.
-//
-// Chaque ZIP : le document, les pièces jointes et fiche.txt. Synchronisation
-// incrémentale par espace : réécrit seulement ce qui a changé, déplace un
-// courrier reclassé, supprime la copie d'un courrier supprimé, détruit à
-// échéance (ConservationService::detruire()) ou devenu invisible pour la
-// personne ; la copie d'une personne disparaît avec son mot de passe de
-// sauvegarde ou son compte.
+// Fait une copie de secours chiffrée hors de l'application, rangée comme les dossiers de classement et récupérable sans elle, pour tous les courriers puis pour chaque personne.
 class SauvegardeLocale
 {
     public const CLE_ETAT = 'gec.sauvegarde_locale.etat';
@@ -67,11 +41,7 @@ class SauvegardeLocale
         return filled($dossier) ? rtrim((string) $dossier, '\\/') : null;
     }
 
-    // 2026-11-11 (« est-ce qu'elle serait créée automatiquement chaque fois
-    // qu'un utilisateur va créer un dossier ») — appelé par les événements
-    // des modèles (AppServiceProvider) : la copie suit en quelques secondes
-    // au lieu d'attendre le passage de chaque heure. Après validation de la
-    // transaction, pour que la synchronisation voie le changement.
+    // Lance la copie après chaque changement de modèle, une fois la transaction validée.
     public static function signalerChangement(): void
     {
         if (app(self::class)->active()) {
@@ -80,8 +50,7 @@ class SauvegardeLocale
     }
 
     /**
-     * Compteurs de la copie complète, plus le nombre de copies personnelles ;
-     * « erreurs » additionne les deux.
+     * Donne les compteurs de la copie complète et le nombre de copies personnelles, les erreurs additionnant les deux.
      *
      * @return array{ecrits: int, deplaces: int, supprimes: int, inchanges: int, erreurs: int, personnes: int}
      */
@@ -121,10 +90,7 @@ class SauvegardeLocale
         return filled($motDePasse) ? (string) $motDePasse : null;
     }
 
-    // Avant le 2026-11-11 (copie unique) : Dossiers/, Non classés/ et le
-    // manifeste à la racine → déplacés tels quels dans « Tout
-    // (passe-partout) », sans réécrire aucun ZIP (les chemins du manifeste
-    // sont relatifs à l'espace).
+    // Migre l'ancienne copie unique vers l'espace « Tout (passe-partout) » sans réécrire aucun ZIP.
     private function migrerAncienneDisposition(string $racine): void
     {
         if (! is_file($racine.'/'.self::MANIFESTE)) {
@@ -142,11 +108,7 @@ class SauvegardeLocale
     }
 
     /**
-     * Un espace = un dossier, un mot de passe, les courriers qu'il contient.
-     * Avec un mot de passe « propriétaire » (copies personnelles, 2026-11-11 :
-     * « un mot de passe auquel si j'entre elle pourra l'ouvrir sans le mot
-     * de passe de l'utilisateur ») : un PDF protégé par courrier, qui s'ouvre
-     * avec l'un OU l'autre ; sinon un ZIP chiffré.
+     * Synchronise un espace, avec un PDF protégé par courrier s'il a un mot de passe propriétaire, sinon un ZIP chiffré.
      *
      * @param  array<int, string>  $cheminsDossiers  [dossier_id => « Parent/Enfant »]
      * @param  list<int>  $dossiersVisibles  dossiers créés dans l'espace, même vides
@@ -158,10 +120,7 @@ class SauvegardeLocale
 
         $manifeste = $this->lireJson($espace.'/'.self::MANIFESTE);
         $extension = $motDePasseProprietaire === null ? 'zip' : 'pdf';
-        // Le passe-partout entre dans la signature des PDF (le changer les
-        // rechiffre), avec la version du format (« lecture-seule » : un PDF
-        // écrit avant les restrictions est réécrit) ; celle des ZIP reste
-        // celle d'avant (aucune réécriture).
+        // Intègre le passe-partout et la version du format à la signature des PDF, pour les réécrire quand ils changent.
         $cleMotDePasse = hash_hmac('sha256', $motDePasseProprietaire === null ? $motDePasse : $motDePasse."\0".$motDePasseProprietaire."\0lecture-seule", (string) config('app.key'));
         $stats = ['ecrits' => 0, 'deplaces' => 0, 'supprimes' => 0, 'inchanges' => 0, 'erreurs' => 0];
         $vus = [];
@@ -204,8 +163,7 @@ class SauvegardeLocale
                 }
             }, 'courriers.id', 'id');
 
-        // Courriers disparus de l'espace (supprimés, détruits à échéance,
-        // devenus invisibles pour la personne) : leur copie aussi.
+        // Supprime la copie des courriers qui ont disparu de l'espace.
         foreach (array_diff_key($manifeste, $vus) as $id => $entree) {
             $this->supprimerFichier($espace, $entree['chemin']);
             unset($manifeste[$id]);
@@ -214,9 +172,7 @@ class SauvegardeLocale
 
         File::put($espace.'/'.self::MANIFESTE, json_encode($manifeste, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
-        // Chaque dossier visible a son dossier sur le PC, même vide
-        // (« partenaire ») ; ceux qui n'existent plus dans GEC (renommés,
-        // supprimés, plus partagés) disparaissent quand ils sont vides.
+        // Crée un dossier sur le PC pour chaque dossier visible, et retire ceux qui n'existent plus et sont vides.
         $aGarder = [];
         foreach ($dossiersVisibles as $id) {
             if (isset($cheminsDossiers[$id])) {
@@ -232,8 +188,7 @@ class SauvegardeLocale
     }
 
     /**
-     * Une copie par personne active ayant choisi un mot de passe de
-     * sauvegarde ; retirée avec ce mot de passe ou avec le compte.
+     * Tient à jour une copie par personne ayant choisi un mot de passe de sauvegarde, retirée avec lui ou avec le compte.
      *
      * @return array{0: int, 1: int} [copies tenues à jour, erreurs]
      */
@@ -250,7 +205,7 @@ class SauvegardeLocale
             try {
                 $motDePasse = $user->mot_de_passe_sauvegarde;
             } catch (Throwable $e) {
-                // Illisible (clé de l'application changée) : la personne devra le redéfinir.
+                // Demande à la personne de redéfinir son mot de passe si la clé de l'application a changé.
                 report($e);
                 $erreurs++;
 
@@ -264,7 +219,7 @@ class SauvegardeLocale
             $nom = self::nomPropre($user->name)." (n°{$user->id})";
             $ancien = $manifeste[$user->id] ?? null;
 
-            // Nom de la personne changé : son dossier suit.
+            // Renomme le dossier de la personne quand son nom change.
             if ($ancien && $ancien !== $nom && self::nomSur($ancien) && is_dir($dossierPersonnes.'/'.$ancien) && ! file_exists($dossierPersonnes.'/'.$nom)) {
                 rename($dossierPersonnes.'/'.$ancien, $dossierPersonnes.'/'.$nom);
             }
@@ -279,8 +234,7 @@ class SauvegardeLocale
             $vus[$user->id] = true;
         }
 
-        // Mot de passe de sauvegarde retiré, compte désactivé ou supprimé :
-        // sa copie aussi.
+        // Supprime la copie quand le mot de passe est retiré ou le compte désactivé.
         foreach (array_diff_key($manifeste, $vus) as $id => $nom) {
             if (self::nomSur($nom)) {
                 File::deleteDirectory($dossierPersonnes.'/'.$nom);
@@ -295,8 +249,7 @@ class SauvegardeLocale
         return [$copies, $erreurs];
     }
 
-    // Dossier classé : son chemin dans l'arbre des dossiers. Non classé (ou
-    // dossier supprimé) : par service puis par année d'enregistrement.
+    // Donne le chemin du dossier d'un courrier classé, ou service et année pour un non classé.
     private function cheminRelatif(Courrier $courrier, array $cheminsDossiers, string $extension): string
     {
         $fichier = self::nomPropre($courrier->numero_reference).'.'.$extension;
@@ -313,7 +266,7 @@ class SauvegardeLocale
     {
         $dossiers = DossierClassement::query()->get(['id', 'nom', 'parent_id'])->keyBy('id');
 
-        // Deux dossiers frères de même nom (après nettoyage) : le numéro les distingue.
+        // Numérote deux dossiers frères de même nom.
         $noms = [];
         foreach ($dossiers->groupBy(fn ($d) => $d->parent_id.'|'.mb_strtolower(self::nomPropre($d->nom))) as $freres) {
             foreach ($freres as $dossier) {
@@ -326,7 +279,7 @@ class SauvegardeLocale
             $parties = [];
             $courant = $dossier;
 
-            // Garde-fou : jamais plus de 20 niveaux (boucle parent_id impossible à suivre).
+            // Limite la remontée à 20 niveaux pour éviter une boucle.
             for ($niveau = 0; $courant && $niveau < 20; $niveau++) {
                 array_unshift($parties, $noms[$courant->id]);
                 $courant = $courant->parent_id ? $dossiers->get($courant->parent_id) : null;
@@ -338,9 +291,7 @@ class SauvegardeLocale
         return $chemins;
     }
 
-    // Tout ce qui change le contenu ou la place du ZIP ; le mot de passe y
-    // entre sous forme de HMAC (jamais en clair, ni simple empreinte, dans le
-    // manifeste) pour que son changement rechiffre toutes les archives.
+    // Liste ce qui change le contenu ou la place du ZIP, le mot de passe n'y figurant que sous forme de HMAC.
     private function signature(Courrier $courrier, string $chemin, string $cleMotDePasse): string
     {
         return sha1(json_encode([
@@ -389,8 +340,7 @@ class SauvegardeLocale
 
         $zip->addFromString('fiche.txt', $this->fiche($courrier, $entrees, $absents));
 
-        // Noms neutres dans l'archive (le nom d'origine d'une pièce peut en
-        // dire long) : la correspondance est dans fiche.txt, chiffrée aussi.
+        // Donne des noms neutres aux pièces dans l'archive, la correspondance étant dans la fiche chiffrée.
         foreach ([...array_keys($entrees), 'fiche.txt'] as $nom) {
             $zip->setEncryptionName($nom, ZipArchive::EM_AES_256, $motDePasse);
         }
@@ -406,13 +356,14 @@ class SauvegardeLocale
         }
     }
 
-    // Copie personnelle : un seul PDF par courrier — fiche, document, pièces
-    // jointes PDF ou images —, chiffré AES-256 par qpdf avec deux mots de
-    // passe (celui de la personne et le passe-partout) : n'importe quel
-    // lecteur PDF l'ouvre avec l'un OU l'autre. Les autres pièces (Word,
-    // Excel…) ne se mettent pas en PDF : la fiche renvoie à la copie « Tout ».
+    // Produit pour une copie personnelle un seul PDF chiffré par courrier, ouvrable avec le mot de passe de la personne ou le passe-partout.
     private function ecrirePdf(string $cible, Courrier $courrier, string $motDePasse, string $motDePasseProprietaire): void
     {
+        // Refuse les retours à la ligne dans un mot de passe, qui ajouteraient des options à la commande.
+        if (preg_match('/[\x00-\x1F\x7F]/', $motDePasse.$motDePasseProprietaire)) {
+            throw new RuntimeException("Mot de passe de sauvegarde invalide (caractère de contrôle) : copie de {$courrier->numero_reference} non écrite.");
+        }
+
         File::ensureDirectoryExists(dirname($cible));
         $travail = sys_get_temp_dir().'/gec-pdf-'.Str::uuid();
         File::ensureDirectoryExists($travail);
@@ -466,13 +417,8 @@ class SauvegardeLocale
                 'absents' => $absents,
             ])->setPaper('a4')->output());
 
-            // Arguments dans un fichier (« @fichier ») : les mots de passe
-            // n'apparaissent jamais dans la liste des processus du serveur.
-            // 2026-11-11 (« ils voient les fichiers sans les extraire … on ne
-            // peut pas le télécharger ou imprimer ») — ouvert avec le mot de
-            // passe de la personne : lecture seule (impression, copie,
-            // modification bloquées par le lecteur PDF) ; avec le
-            // passe-partout (propriétaire) : tous les droits.
+            // Passe les arguments par un fichier pour que les mots de passe n'apparaissent pas dans la liste des processus.
+            // Ouvre le PDF en lecture seule avec le mot de passe de la personne, et avec tous les droits avec le passe-partout.
             $arguments = "{$travail}/arguments";
             File::put($arguments, implode("\n", [
                 '--empty',
@@ -487,7 +433,7 @@ class SauvegardeLocale
             $qpdf->setTimeout(300);
             $qpdf->run();
 
-            // 0 : réussi ; 3 : réussi avec avertissements (PDF source abîmé mais lisible).
+            // Accepte les codes 0 (réussi) et 3 (réussi avec avertissements).
             if (! in_array($qpdf->getExitCode(), [0, 3], true) || ! is_file($cible.'.tmp')) {
                 throw new RuntimeException("qpdf a échoué pour {$courrier->numero_reference} : ".trim($qpdf->getErrorOutput()));
             }
@@ -516,9 +462,9 @@ class SauvegardeLocale
             __('Sens') => $courrier->sens === 'entrant' ? __('Entrant') : __('Sortant'),
             __('Type') => $courrier->type_document,
             __('Objet') => $courrier->objet,
-            ($courrier->sens === 'entrant' ? __('Expéditeur') : __('Destinataire')) => $correspondant ?: '—',
+            ($courrier->sens === 'entrant' ? __('Expéditeur') : __('Destinataire')) => $correspondant ?: '-',
             __('Date de réception') => $courrier->date_mouvement?->format('d/m/Y'),
-            __('Service') => $courrier->service?->nom ?? '—',
+            __('Service') => $courrier->service?->nom ?? '-',
             __('Dossier') => $courrier->dossierClassement?->nom ?? __('Non classé'),
             __('Statut') => Courrier::libelleStatut($courrier->statut),
             __('Confidentialité') => __('niveau :n', ['n' => $courrier->confidentialite]),
@@ -548,12 +494,12 @@ class SauvegardeLocale
     private function ecrireLisezMoi(string $racine): void
     {
         $texte = implode("\r\n", [
-            __('GEC — copie de secours des courriers'),
+            __('GEC - copie de secours des courriers'),
             '',
             __('Ce dossier est mis à jour automatiquement par GEC (chaque heure et après chaque changement). Ne le modifiez pas à la main.'),
             '',
             __('« Tout (passe-partout) » : tous les courriers, un ZIP chiffré (AES-256) par courrier. S\'ouvre avec WinRAR ou 7-Zip et le passe-partout gardé par l\'administrateur ; fiche.txt, dans chaque ZIP, décrit le courrier.'),
-            __('« Personnes » : une copie par personne, limitée aux courriers qu\'elle voit dans GEC. Un PDF protégé (AES-256) par courrier, avec la fiche en première page, qui s\'ouvre sans rien extraire (Edge, Chrome, Adobe) : avec le mot de passe de sauvegarde de la personne (GEC › Paramètres › Mon profil), en lecture seule — impression et copie bloquées ; avec le passe-partout, tous les droits.'),
+            __('« Personnes » : une copie par personne, limitée aux courriers qu\'elle voit dans GEC. Un PDF protégé (AES-256) par courrier, avec la fiche en première page, qui s\'ouvre sans rien extraire (Edge, Chrome, Adobe) : avec le mot de passe de sauvegarde de la personne (GEC › Paramètres › Mon profil), en lecture seule - impression et copie bloquées ; avec le passe-partout, tous les droits.'),
             '',
             __('Dans chaque copie : « Dossiers » (rangés comme les dossiers de classement de GEC) et « Non classés » (par service puis par année).'),
             '',
@@ -562,7 +508,7 @@ class SauvegardeLocale
 
         File::put($racine.'/LISEZ-MOI.txt', $texte);
 
-        // L'ancien LISEZ-MOI de la copie unique, s'il est resté dans l'espace.
+        // Retire l'ancien fichier explicatif de la copie unique.
         if (is_file($racine.'/'.self::DOSSIER_TOUT.'/LISEZ-MOI.txt')) {
             @unlink($racine.'/'.self::DOSSIER_TOUT.'/LISEZ-MOI.txt');
         }
@@ -572,7 +518,7 @@ class SauvegardeLocale
     {
         File::put($espace.'/LISEZ-MOI.txt', implode("\r\n", [
             __('Copie personnelle : les courriers visibles par ce compte dans GEC.'),
-            __('Chaque PDF s\'ouvre directement dans Edge, Chrome ou Adobe avec le mot de passe de sauvegarde de ce compte (GEC › Paramètres › Mon profil), en lecture seule — impression et copie bloquées —, ou avec le passe-partout de l\'administrateur.'),
+            __('Chaque PDF s\'ouvre directement dans Edge, Chrome ou Adobe avec le mot de passe de sauvegarde de ce compte (GEC › Paramètres › Mon profil), en lecture seule - impression et copie bloquées -, ou avec le passe-partout de l\'administrateur.'),
         ])."\r\n");
     }
 
@@ -583,7 +529,7 @@ class SauvegardeLocale
         return is_array($contenu) ? $contenu : [];
     }
 
-    // Jamais en dehors de l'espace, même avec un manifeste abîmé.
+    // Reste toujours dans l'espace, même avec un manifeste abîmé.
     private function supprimerFichier(string $espace, string $relatif): void
     {
         if (str_contains($relatif, '..')) {
@@ -597,7 +543,7 @@ class SauvegardeLocale
         }
     }
 
-    // Nom de dossier de personne lu dans un manifeste : jamais un chemin.
+    // Lit le nom de dossier d'une personne dans le manifeste sans jamais l'utiliser comme chemin.
     private static function nomSur(string $nom): bool
     {
         return $nom !== '' && ! str_contains($nom, '..') && ! preg_match('#[\\\\/]#', $nom);
@@ -619,15 +565,14 @@ class SauvegardeLocale
         }
     }
 
-    // Nom utilisable comme dossier/fichier Windows : « 12/10/2026 - Offre
-    // Pro » → « 12-10-2026 - Offre Pro ».
+    // Rend un nom utilisable comme nom de dossier ou de fichier Windows.
     public static function nomPropre(string $nom): string
     {
         $propre = preg_replace('/[<>:"\/\\\\|?*\x00-\x1F]+/u', '-', $nom);
         $propre = trim(preg_replace('/\s+/u', ' ', (string) $propre), " .\t");
         $propre = Str::limit($propre !== '' ? $propre : 'Sans nom', 80, '');
 
-        // Noms réservés par Windows (un dossier « CON » ne peut pas être créé).
+        // Évite les noms réservés par Windows.
         return preg_match('/^(CON|PRN|AUX|NUL|COM\d|LPT\d)$/i', $propre) ? $propre.'_' : $propre;
     }
 }

@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// 2026-10-26 — « Mon profil » sur le modèle de la fiche utilisateur de
-// l'administrateur ; seule la photo est modifiable par l'utilisateur
-// (nom, prénom, email et téléphone : administrateur seulement).
+// « Mon profil » sur le modèle de la fiche utilisateur de l'administrateur;
+// seule la photo est modifiable par l'utilisateur (nom, prénom, email et
+// téléphone : administrateur seulement).
 class ProfileUpdateTest extends TestCase
 {
     use RefreshDatabase;
@@ -62,9 +62,9 @@ class ProfileUpdateTest extends TestCase
         $this->assertNull($user->refresh()->photo_path);
     }
 
-    // Règle n°6 — coordonnées, entité, profil, poste et niveau sont affichés
-    // mais jamais modifiables ici : le composant n'expose aucune de ces
-    // valeurs, rien ne peut être forcé depuis le client.
+    // Coordonnées, entité, profil, poste et niveau sont affichés mais jamais
+    // modifiables ici : le composant n'expose aucune de ces valeurs, rien ne
+    // peut être forcé depuis le client.
     public function test_tout_sauf_la_photo_est_en_lecture_seule(): void
     {
         $service = Service::factory()->create();
@@ -105,7 +105,7 @@ class ProfileUpdateTest extends TestCase
             ->set('password', 'password')
             ->call('deleteUser');
 
-        // Vers la page de connexion, comme la déconnexion (2026-11-04).
+        // Vers la page de connexion, comme la déconnexion.
         $response
             ->assertHasNoErrors()
             ->assertRedirect('/login');

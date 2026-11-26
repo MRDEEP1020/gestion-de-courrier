@@ -2,542 +2,652 @@
 
 namespace App\Livewire\Backend;
 
-use App\Jobs\RefreshStatistiquesJob;
 use App\Models\Courrier;
 use App\Models\Service;
-use App\Models\User;
-use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Carbon;
+use App\Models\TransfertService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-// Module 10 étendu — « Dashboard statistiques » façon Power BI (2026-10-30,
-// voir DECISIONS.md) : flux et délais, circuit et ancienneté, répartition,
-// charge par personne, détail par service ; un clic sur une barre filtre
-// toute la page (puces retirables, gardées dans l'URL). Rien n'est agrégé
-// lourdement ici (Règle n°1) : RefreshStatistiquesJob reconstruit la table de
-// faits statistiques_courriers, cette page n'y fait que des totaux indexés,
-// toujours bornés au périmètre de services et au niveau de confidentialité
-// de l'utilisateur (Règle n°6).
-#[Title('Dashboard statistiques')]
+// Page d'analyse du circuit des courriers, limitée à ce que l'utilisateur peut voir.
+#[Title('Analyse et rapport')]
 class Statistiques extends Component
 {
-    public const PERIODES = ['ce_mois', '3_mois', '12_mois', 'cette_annee', 'annee_precedente'];
+    public const PERIODES = ['30_jours' => 30, '3_mois' => 90, '6_mois' => 180, '12_mois' => 365, 'tout' => 0];
 
-    // Dimensions filtrables au clic → propriété publique (liste blanche :
-    // jamais un nom de colonne venu du navigateur, Règle n°6).
-    public const FILTRES = [
-        'service' => 'serviceId',
-        'mois' => 'mois',
-        'type' => 'type',
-        'priorite' => 'priorite',
-        'canal' => 'canal',
-        'expediteur' => 'expediteur',
-        'etape' => 'etape',
-        'anciennete' => 'anciennete',
-        'collaborateur' => 'collaborateurId',
-    ];
-
-    // Valeur filtrable « Non précisé » (champ vide en base).
-    public const VIDE = '__vide__';
-
-    // Étapes du circuit, dans l'ordre du circuit (pas par taille).
     public const ETAPES = [
-        'a_transferer' => 'À transférer',
-        'attente_acceptation' => 'En attente d\'acceptation',
-        'remise_original' => 'Remise de l\'original',
-        'signature_reception' => 'Signature de la réception',
-        'a_affecter' => 'À affecter',
-        'a_demarrer' => 'Affecté, à démarrer',
-        'en_traitement' => 'En traitement',
-        'en_validation' => 'En validation',
-        'attente_information' => 'En attente d\'information',
-        'signature_dg' => 'Signature DG',
-        'tresorerie' => 'Trésorerie',
-        'remise_confidentiel' => 'Pli confidentiel à remettre',
+        'recu' => ['À orienter (reçus)', ['enregistre']],
+        'transfert' => ['En transfert', ['en_attente_de_transfert', 'en_cours_de_transfert']],
+        'affecte' => ['Affectés', ['affecte']],
+        'traitement' => ['En traitement', ['en_traitement', 'en_attente_information']],
+        'circuit' => ['Validation / signature', ['en_validation', 'en_attente_signature_dg', 'en_attente_tresorerie']],
+        'traite' => ['Traités', ['traite']],
+        'archive' => ['Archivés', ['archive']],
+        'rejete' => ['Rejetés', ['rejete']],
     ];
 
-    // Tranches d'ancienneté des courriers en cours (jours depuis la réception).
-    public const TRANCHES = [
-        '0_2' => [0, 2, '0 à 2 j'],
-        '3_7' => [3, 7, '3 à 7 j'],
-        '8_15' => [8, 15, '8 à 15 j'],
-        '16_30' => [16, 30, '16 à 30 j'],
-        '31_plus' => [31, null, 'Plus de 30 j'],
+    // Graphiques de comparaison affichés ensemble sur la période choisie, seulement pour les valeurs qui ont des données.
+    public const GRAPHIQUES = [
+        ['delai', 'service', 'barres', 'Délai moyen de traitement par service'],
+        ['retard', 'service', 'barres', 'Courriers en retard par service'],
+        ['recus', 'service', 'anneau', 'Courriers reçus par service'],
+        ['sortants', 'service', 'anneau', 'Courriers sortants par service'],
+        ['recus', 'type', 'anneau', 'Courriers reçus par type de document'],
+        ['traites', 'service', 'barres', 'Courriers traités par service'],
+        ['archives', 'service', 'anneau', 'Courriers archivés par service'],
+        ['semaine', 'service', 'barres', 'Terminés cette semaine, par service'],
+        ['attente', 'service', 'barres', 'Courriers en attente par service'],
     ];
 
-    public const CANAUX = ['depot_physique' => 'Dépôt physique', 'email' => 'Email', 'poste' => 'Poste', 'fax' => 'Fax'];
-
-    public const PRIORITES = ['urgente' => 'Urgente', 'haute' => 'Haute', 'normale' => 'Normale', 'basse' => 'Basse'];
+    private const STATUTS_ATTENTE = ['en_attente_de_transfert', 'en_cours_de_transfert', 'en_attente_information'];
 
     #[Url]
     public string $periode = '12_mois';
 
-    // Filtres : chaînes (« vide » = pas de filtre), Règle 19 des pièges Livewire.
     #[Url]
-    public string $serviceId = '';
+    public string $service = '';
+
+    // Filtres qui s'appliquent aux chiffres de la page et aux exports.
+    #[Url]
+    public string $dateDebut = '';
 
     #[Url]
-    public string $mois = '';
+    public string $dateFin = '';
+
+    #[Url]
+    public string $sens = '';
 
     #[Url]
     public string $type = '';
 
     #[Url]
+    public string $mode = '';
+
+    #[Url]
     public string $priorite = '';
-
-    #[Url]
-    public string $canal = '';
-
-    #[Url]
-    public string $expediteur = '';
 
     #[Url]
     public string $etape = '';
 
+    // Reprend les filtres de « Tous les courriers ».
     #[Url]
-    public string $anciennete = '';
+    public string $statut = '';
 
     #[Url]
-    public string $collaborateurId = '';
+    public string $confidentialite = '';
 
     public function mount(): void
     {
         $this->authorize('voirStatistiques', Courrier::class);
-
-        if (! in_array($this->periode, self::PERIODES, true)) {
-            $this->periode = '12_mois';
-        }
     }
 
-    // ===== Filtres au clic =====
-
-    // Un second clic sur la même barre retire le filtre (comme Power BI).
-    public function filtrer(string $dimension, string $valeur): void
+    private function date(string $valeur): ?\Illuminate\Support\Carbon
     {
-        if (! isset(self::FILTRES[$dimension])) {
-            return;
-        }
-
-        $propriete = self::FILTRES[$dimension];
-        $this->{$propriete} = $this->{$propriete} === $valeur ? '' : $valeur;
-    }
-
-    public function retirerFiltre(string $dimension): void
-    {
-        if (isset(self::FILTRES[$dimension])) {
-            $this->{self::FILTRES[$dimension]} = '';
-        }
-    }
-
-    public function effacerFiltres(): void
-    {
-        $this->reset(array_values(self::FILTRES));
-    }
-
-    public function updatedPeriode(): void
-    {
-        // Un mois choisi hors de la nouvelle période n'aurait plus de sens.
-        if ($this->mois !== '' && ! in_array($this->mois, $this->moisDeLaPeriode(), true)) {
-            $this->mois = '';
-        }
-    }
-
-    // ===== Périmètre (Règle n°6) =====
-
-    // Même règle que Courrier::scopeVisiblePar() pour les services :
-    // « Voir tous les courriers » → tous (null, plis sans service compris) ;
-    // « Voir les courriers de son service » → services dont il est responsable
-    // et ceux des unités placées sous l'entité qu'il dirige ; sinon aucun.
-    #[Computed]
-    public function perimetre(): ?array
-    {
-        $user = Auth::user();
-
-        if ($user->hasPrivilege('courriers.voir_tout')) {
+        try {
+            return $valeur === '' ? null : \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $valeur)->startOfDay();
+        } catch (\Throwable) {
             return null;
         }
-
-        if (! $user->hasPrivilege('courriers.voir_service')) {
-            return [];
-        }
-
-        return Service::where('responsable_id', $user->id)->pluck('id')
-            ->merge($user->idsServicesSupervises())
-            ->map(fn ($id) => (int) $id)
-            ->unique()->values()->all();
     }
 
-    #[Computed]
-    public function servicesDisponibles()
+    /** Périodes « calendaires » : aujourd'hui, cette semaine, ce mois, cette année. */
+    private function debutCalendaire(): ?\Carbon\CarbonInterface
     {
-        return Service::query()
-            ->when($this->perimetre !== null, fn ($q) => $q->whereIn('id', $this->perimetre))
-            ->orderBy('nom')
-            ->get(['id', 'nom']);
-    }
-
-    // Date du dernier calcul ; null = jamais calculé (calcul demandé une
-    // fois toutes les 10 minutes, jamais fait ici).
-    #[Computed]
-    public function calculeLe(): ?Carbon
-    {
-        $le = Cache::get(RefreshStatistiquesJob::CLE_CACHE);
-
-        if ($le === null) {
-            if (Cache::add(RefreshStatistiquesJob::CLE_CACHE.'.demande', true, 600)) {
-                RefreshStatistiquesJob::dispatch();
-            }
-
-            return null;
-        }
-
-        return Carbon::parse($le);
-    }
-
-    // ===== Requêtes =====
-
-    // Faits du périmètre, avec tous les filtres actifs sauf ceux de $sauf
-    // (un graphique ignore son propre filtre pour garder toutes ses barres
-    // et mettre la sélection en évidence). Le mois n'est jamais appliqué
-    // ici : chaque indicateur choisit sa colonne de mois (réception ou clôture).
-    private function base(array $sauf = []): Builder
-    {
-        $requete = DB::table('statistiques_courriers')
-            ->where('confidentialite', '<=', Auth::user()->niveauConfidentialiteEffectif());
-
-        if ($this->perimetre !== null) {
-            $requete->whereIn('service_id', $this->perimetre === [] ? [-1] : $this->perimetre);
-        }
-
-        $colonnes = ['type' => 'type_document', 'priorite' => 'priorite', 'canal' => 'mode_reception', 'expediteur' => 'expediteur', 'etape' => 'etape'];
-
-        foreach (self::FILTRES as $dimension => $propriete) {
-            $valeur = $this->{$propriete};
-
-            if ($valeur === '' || $dimension === 'mois' || in_array($dimension, $sauf, true)) {
-                continue;
-            }
-
-            match ($dimension) {
-                'service' => $this->perimetre === null || in_array((int) $valeur, $this->perimetre, true)
-                    ? $requete->where('service_id', (int) $valeur)
-                    : null,
-                'collaborateur' => $requete->where('collaborateur_id', (int) $valeur),
-                'anciennete' => isset(self::TRANCHES[$valeur])
-                    ? $requete->where('en_cours', 1)->where('anciennete_jours', '>=', self::TRANCHES[$valeur][0])
-                        ->when(self::TRANCHES[$valeur][1] !== null, fn ($q) => $q->where('anciennete_jours', '<=', self::TRANCHES[$valeur][1]))
-                    : null,
-                default => $requete->where($colonnes[$dimension], $valeur === self::VIDE ? '' : $valeur),
-            };
-        }
-
-        return $requete;
-    }
-
-    // Mois couverts par la période, du plus ancien au plus récent.
-    public function moisDeLaPeriode(): array
-    {
-        [$debut, $fin] = match ($this->periode) {
-            'ce_mois' => [now()->startOfMonth(), now()->startOfMonth()],
-            '3_mois' => [now()->startOfMonth()->subMonths(2), now()->startOfMonth()],
-            'cette_annee' => [now()->startOfYear(), now()->startOfMonth()],
-            'annee_precedente' => [now()->subYear()->startOfYear(), now()->subYear()->startOfYear()->addMonths(11)],
-            default => [now()->startOfMonth()->subMonths(11), now()->startOfMonth()],
+        return match ($this->periode) {
+            'jour' => now()->startOfDay(),
+            'semaine' => now()->startOfWeek(),
+            'mois' => now()->startOfMonth(),
+            'annee' => now()->startOfYear(),
+            default => null,
         };
+    }
 
+    private function base()
+    {
+        $q = Courrier::query()->visiblePar(Auth::user());
+
+        if ($this->periode === 'perso') {
+            ($debut = $this->date($this->dateDebut)) && $q->where('courriers.created_at', '>=', $debut);
+            ($fin = $this->date($this->dateFin)) && $q->where('courriers.created_at', '<', $fin->addDay());
+        } elseif (($debut = $this->debutCalendaire()) !== null) {
+            $q->where('courriers.created_at', '>=', $debut);
+        } elseif (($jours = self::PERIODES[$this->periode] ?? 365) > 0) {
+            $q->where('courriers.created_at', '>=', now()->subDays($jours)->startOfDay());
+        }
+
+        if ($this->service !== '') {
+            $q->where('courriers.service_id', (int) $this->service);
+        }
+
+        $q->when(in_array($this->sens, ['entrant', 'sortant'], true), fn ($r) => $r->where('courriers.sens', $this->sens))
+            ->when($this->type !== '', fn ($r) => $r->where('courriers.type_document', $this->type))
+            ->when(in_array($this->mode, ['depot_physique', 'email', 'poste', 'fax'], true), fn ($r) => $r->where('courriers.mode_reception', $this->mode))
+            ->when(in_array($this->priorite, ['basse', 'normale', 'haute', 'urgente'], true), fn ($r) => $r->where('courriers.priorite', $this->priorite))
+            ->when(isset(self::ETAPES[$this->etape]), fn ($r) => $r->whereIn('courriers.statut', self::ETAPES[$this->etape][1]))
+            ->when(isset(Courrier::LIBELLES_STATUT[$this->statut]), fn ($r) => $r->where('courriers.statut', $this->statut))
+            ->when(ctype_digit($this->confidentialite) && (int) $this->confidentialite >= 1 && (int) $this->confidentialite <= \App\Models\User::niveauConfidentialiteMax(),
+                fn ($r) => $r->where('courriers.confidentialite', (int) $this->confidentialite))
+            ;
+
+        return $q;
+    }
+
+    /** Nombre de filtres actifs en plus de la période (affiché sur la carte). */
+    #[Computed]
+    public function filtresActifs(): int
+    {
+        return count(array_filter([$this->service, $this->sens, $this->type, $this->mode, $this->priorite, $this->etape, $this->statut, $this->confidentialite], fn ($v) => $v !== ''))
+            + ($this->periode !== '12_mois' ? 1 : 0);
+    }
+
+    public function reinitialiserFiltres(): void
+    {
+        $this->reset(['periode', 'service', 'dateDebut', 'dateFin', 'sens', 'type', 'mode', 'priorite', 'etape', 'statut', 'confidentialite']);
+    }
+
+    /** Types de document présents dans le périmètre (pour la liste déroulante). */
+    #[Computed]
+    public function typesDisponibles(): array
+    {
+        return Courrier::query()->visiblePar(Auth::user())->whereNotNull('type_document')
+            ->distinct()->orderBy('type_document')->pluck('type_document')->all();
+    }
+
+    #[Computed]
+    public function services()
+    {
+        return Service::orderBy('nom')->get(['id', 'nom']);
+    }
+
+    #[Computed]
+    public function total(): int
+    {
+        return $this->base()->count();
+    }
+
+    /** 1. Enregistrements par mois et par sens. */
+    #[Computed]
+    public function parMois(): array
+    {
         $mois = [];
-
-        // Dates immuables dans cette application (CarbonImmutable) :
-        // addMonth() renvoie une nouvelle date, réassignée à chaque tour.
-        for ($courant = $debut; $courant->lte($fin); $courant = $courant->addMonth()) {
-            $mois[] = $courant->format('Y-m');
+        foreach ($this->base()->orderBy('courriers.created_at')->get(['courriers.created_at', 'courriers.sens']) as $c) {
+            $cle = $c->created_at->format('Y-m');
+            $mois[$cle] ??= ['entrant' => 0, 'sortant' => 0];
+            $mois[$cle][$c->sens]++;
         }
 
         return $mois;
     }
 
-    // Période effective des indicateurs : le mois cliqué s'il y en a un.
-    private function moisRetenus(): array
-    {
-        return $this->mois !== '' ? [$this->mois] : $this->moisDeLaPeriode();
-    }
-
     #[Computed]
-    public function indicateurs(): array
+    public function parMode(): array
     {
-        $mois = $this->moisRetenus();
-
-        $receptions = $this->base()->whereIn('mois_reception', $mois)
-            ->selectRaw("sum(case when sens = 'entrant' then 1 else 0 end) as recus, sum(case when sens = 'sortant' then 1 else 0 end) as envoyes")
-            ->first();
-        $clotures = $this->base()->whereIn('mois_cloture', $mois)
-            ->selectRaw('count(*) as n, sum(jours_traitement) as jours, sum(evaluable) as evalues, sum(dans_les_delais) as dans')
-            ->first();
-        $enCours = $this->base()->where('en_cours', 1)
-            ->selectRaw('count(*) as n, sum(en_retard) as retard')
-            ->first();
-
-        return [
-            'recus' => (int) $receptions->recus,
-            'envoyes' => (int) $receptions->envoyes,
-            'traites' => (int) $clotures->n,
-            'delaiMoyen' => $clotures->n > 0 ? round($clotures->jours / $clotures->n, 1) : null,
-            'dansLesDelais' => $clotures->evalues > 0 ? (int) round(100 * $clotures->dans / $clotures->evalues) : null,
-            'enCours' => (int) $enCours->n,
-            'enRetard' => (int) $enCours->retard,
-        ];
-    }
-
-    // Flux mensuels des courriers ENTRANTS : reçus, clôturés, stock en cours
-    // en fin de mois, % clôturés dans les délais (le graphique garde tous les
-    // mois de la période, le mois cliqué est mis en évidence).
-    #[Computed]
-    public function flux(): array
-    {
-        $periode = $this->moisDeLaPeriode();
-
-        $recus = $this->base(['mois'])->where('sens', 'entrant')->whereIn('mois_reception', $periode)
-            ->groupBy('mois_reception')->selectRaw('mois_reception as m, count(*) as n')->pluck('n', 'm');
-        $clotures = $this->base(['mois'])->where('sens', 'entrant')->whereIn('mois_cloture', $periode)
-            ->groupBy('mois_cloture')->selectRaw('mois_cloture as m, count(*) as n, sum(evaluable) as evalues, sum(dans_les_delais) as dans')
-            ->get()->keyBy('m');
-
-        // Stock en fin de mois : reçu avant la fin du mois, pas encore sorti
-        // (clôturé ou rejeté). Étape/ancienneté (instantanés du jour) ne s'y
-        // appliquent pas.
-        $selections = [];
-        $liaisons = [];
-
-        foreach ($periode as $i => $m) {
-            $fin = min(Carbon::createFromFormat('!Y-m', $m)->endOfMonth()->toDateString(), today()->toDateString());
-            $selections[] = "sum(case when date_reception <= ? and (date_sortie is null or date_sortie > ?) then 1 else 0 end) as m{$i}";
-            array_push($liaisons, $fin, $fin);
-        }
-
-        $stock = (array) $this->base(['mois', 'etape', 'anciennete'])->where('sens', 'entrant')
-            ->selectRaw(implode(', ', $selections), $liaisons)->first();
-
-        return array_map(function (string $m, int $i) use ($recus, $clotures, $stock, $periode) {
-            $date = Carbon::createFromFormat('!Y-m', $m);
-            $cloture = $clotures->get($m);
-
-            return [
-                'cle' => $m,
-                'libelle' => $date->translatedFormat('F Y'),
-                // Axe : mois abrégé, l'année en janvier et sur le premier mois affiché.
-                'court' => $date->translatedFormat('M').($date->month === 1 || $i === 0 ? ' '.$date->format('y') : ''),
-                'recus' => (int) ($recus[$m] ?? 0),
-                'clotures' => (int) ($cloture->n ?? 0),
-                'stock' => (int) ($stock["m{$i}"] ?? 0),
-                'dansLesDelais' => ($cloture->evalues ?? 0) > 0 ? (int) round(100 * $cloture->dans / $cloture->evalues) : null,
-            ];
-        }, $periode, array_keys($periode));
-    }
-
-    #[Computed]
-    public function parEtape(): array
-    {
-        $comptes = $this->base(['etape'])->where('en_cours', 1)
-            ->groupBy('etape')->selectRaw('etape, count(*) as n, sum(en_retard) as retard')->get()->keyBy('etape');
-
-        $lignes = [];
-
-        foreach (self::ETAPES as $cle => $libelle) {
-            if (($comptes[$cle]->n ?? 0) > 0) {
-                // 'retard' : part en retard de la barre, dessinée en rouge (2026-10-30).
-                $lignes[] = ['cle' => $cle, 'libelle' => __($libelle), 'valeur' => (int) $comptes[$cle]->n, 'retard' => (int) $comptes[$cle]->retard];
-            }
-        }
-
-        return $lignes;
-    }
-
-    #[Computed]
-    public function parAnciennete(): array
-    {
-        $selections = [];
-
-        foreach (self::TRANCHES as $cle => [$min, $max]) {
-            $condition = $max === null ? "anciennete_jours >= {$min}" : "anciennete_jours between {$min} and {$max}";
-            $selections[] = "sum(case when {$condition} then 1 else 0 end) as t{$cle}";
-            // 2026-10-30 — dont en retard (série rouge à côté de « En cours »).
-            $selections[] = "sum(case when {$condition} and en_retard = 1 then 1 else 0 end) as r{$cle}";
-        }
-
-        $comptes = (array) $this->base(['anciennete'])->where('en_cours', 1)->selectRaw(implode(', ', $selections))->first();
-
-        return collect(self::TRANCHES)->map(fn ($tranche, $cle) => [
-            'cle' => $cle,
-            'libelle' => __($tranche[2]),
-            'court' => __($tranche[2]),
-            'valeurs' => ['enCours' => (int) ($comptes["t{$cle}"] ?? 0), 'retard' => (int) ($comptes["r{$cle}"] ?? 0)],
-        ])->values()->all();
-    }
-
-    // Courriers ENTRANTS reçus sur la période, regroupés par une dimension.
-    private function repartition(string $dimension, string $colonne, int $limite, callable $libelle): array
-    {
-        return $this->base([$dimension])
-            ->where('sens', 'entrant')->whereIn('mois_reception', $this->moisRetenus())
-            ->groupBy($colonne)->selectRaw("{$colonne} as cle, count(*) as n")
-            ->orderByDesc('n')->limit($limite)->get()
-            ->map(fn ($l) => [
-                'cle' => $l->cle === '' ? self::VIDE : (string) $l->cle,
-                'libelle' => $l->cle === '' ? __('Non précisé') : $libelle($l->cle),
-                'valeur' => (int) $l->n,
-            ])->all();
-    }
-
-    #[Computed]
-    public function parService(): array
-    {
-        $noms = $this->nomsServices();
-
-        return $this->repartition('service', 'service_id', 8, fn ($id) => $noms[(int) $id] ?? __('Service supprimé'));
+        return $this->base()->selectRaw('mode_reception libelle, count(*) n')
+            ->groupBy('mode_reception')->orderByDesc('n')->pluck('n', 'libelle')->all();
     }
 
     #[Computed]
     public function parType(): array
     {
-        return $this->repartition('type', 'type_document', 8, fn ($v) => $v);
+        return $this->base()->selectRaw('type_document libelle, count(*) n')
+            ->groupBy('type_document')->orderByDesc('n')->limit(8)->pluck('n', 'libelle')->all();
+    }
+
+    /** 1. Numérisation et OCR : ce que la machine a lu. */
+    #[Computed]
+    public function numerisation(): array
+    {
+        $ocr = $this->base()->selectRaw('ocr_statut s, count(*) n')->groupBy('ocr_statut')->pluck('n', 's');
+        $lus = (int) ($ocr['reussi'] ?? 0);
+        $echecs = (int) ($ocr['echec'] ?? 0) + (int) ($ocr['echec_qualite'] ?? 0);
+
+        return [
+            'lus' => $lus,
+            'echecs' => $echecs,
+            'attente' => (int) ($ocr['non_traite'] ?? 0) + (int) ($ocr['en_cours'] ?? 0),
+            'confiance' => (int) round((float) $this->base()->where('ocr_statut', 'reussi')->avg('ocr_confiance')),
+            'confidentiels' => $this->base()->where('confidentiel_direct', true)->count(),
+        ];
+    }
+
+    /** 2. Transfert vers un service : acceptation, refus, attente, remise de l'original. */
+    #[Computed]
+    public function transferts(): array
+    {
+        $liste = TransfertService::whereIn('courrier_id', $this->base()->select('courriers.id'))
+            ->get(['statut', 'created_at', 'decide_le', 'original_remis_le', 'motif_refus']);
+
+        $decides = $liste->whereNotNull('decide_le');
+        $heures = $decides->avg(fn ($t) => $t->created_at->diffInMinutes($t->decide_le, true) / 60);
+        $acceptes = $liste->where('statut', 'accepte');
+
+        return [
+            'total' => $liste->count(),
+            'attente' => $liste->where('statut', 'en_attente')->count(),
+            'acceptes' => $acceptes->count(),
+            'refuses' => $liste->where('statut', 'refuse')->count(),
+            'delaiHeures' => $decides->isEmpty() ? null : round($heures, 1),
+            'originauxRemis' => $acceptes->whereNotNull('original_remis_le')->count(),
+        ];
+    }
+
+    /** 3. Où sont les courriers aujourd'hui. */
+    #[Computed]
+    public function etapes(): array
+    {
+        $parStatut = $this->base()->selectRaw('statut, count(*) n')->groupBy('statut')->pluck('n', 'statut');
+
+        return collect(self::ETAPES)->map(fn ($e) => [
+            'libelle' => $e[0],
+            'n' => (int) collect($e[1])->sum(fn ($s) => $parStatut[$s] ?? 0),
+        ])->all();
     }
 
     #[Computed]
-    public function parPriorite(): array
+    public function prioritesOuvertes(): array
     {
-        return $this->repartition('priorite', 'priorite', 5, fn ($v) => __(self::PRIORITES[$v] ?? ucfirst($v)));
+        return $this->base()->whereNotIn('statut', ['traite', 'archive', 'rejete'])
+            ->selectRaw('priorite libelle, count(*) n')->groupBy('priorite')->pluck('n', 'libelle')->all();
     }
 
     #[Computed]
-    public function parCanal(): array
+    public function parService(): array
     {
-        return $this->repartition('canal', 'mode_reception', 6, fn ($v) => __(self::CANAUX[$v] ?? ucfirst(str_replace('_', ' ', $v))));
+        return $this->base()->leftJoin('services', 'services.id', '=', 'courriers.service_id')
+            ->selectRaw("coalesce(services.nom, 'Sans service (accueil)') libelle, count(*) n")
+            ->groupBy('libelle')->orderByDesc('n')->limit(8)->pluck('n', 'libelle')->all();
     }
 
+    // Associe chaque action du journal à l'étape où elle place le courrier, les autres actions étant ignorées.
+    private const ACTION_ETAPE = [
+        'creation' => 'recu',
+        'transfert' => 'transfert', 'transmission' => 'transfert',
+        'transfert_accepte' => 'affecter', 'service_valide_dga' => 'affecter',
+        'affectation' => 'demarrer', 'reaffectation' => 'demarrer',
+        'traitement_demarre' => 'traitement', 'reprise' => 'traitement', 'validation_refusee' => 'traitement',
+        'mise_en_attente' => 'attente',
+        'soumis_validation' => 'validation',
+        'validation_acceptee' => null, 'rejet' => null, 'archivage_automatique' => null, 'confidentiel_remis' => null,
+    ];
+
+    private const LIBELLES_ETAPE = [
+        'recu' => 'Avant orientation', 'transfert' => 'Attente d\'acceptation par le service', 'affecter' => 'Avant affectation',
+        'demarrer' => 'Avant démarrage du traitement', 'traitement' => 'En traitement', 'attente' => 'En attente d\'information',
+        'validation' => 'En validation',
+    ];
+
+    /**
+     * Calcule le temps moyen passé dans chaque étape, d'après le journal.
+     *
+     * @return array<string, array{libelle: string, heures: float, n: int}>
+     */
     #[Computed]
-    public function parExpediteur(): array
+    public function dureesParEtape(): array
     {
-        return $this->repartition('expediteur', 'expediteur', 10, fn ($v) => $v);
-    }
+        $somme = [];
+        $nombre = [];
+        $cours = [];
+        $courrier = null;
 
-    // Charge par personne : en cours et en retard aujourd'hui, clôturés et
-    // délai moyen sur la période.
-    #[Computed]
-    public function chargeParPersonne(): array
-    {
-        $enCours = $this->base(['collaborateur'])->where('en_cours', 1)->whereNotNull('collaborateur_id')
-            ->groupBy('collaborateur_id')->selectRaw('collaborateur_id as id, count(*) as n, sum(en_retard) as retard')
-            ->get()->keyBy('id');
-        $clotures = $this->base(['collaborateur'])->whereIn('mois_cloture', $this->moisRetenus())->whereNotNull('collaborateur_id')
-            ->groupBy('collaborateur_id')->selectRaw('collaborateur_id as id, count(*) as n, sum(jours_traitement) as jours')
-            ->get()->keyBy('id');
+        $cloturer = function (?array $enCours, $fin) use (&$somme, &$nombre) {
+            if ($enCours) {
+                $somme[$enCours[0]] = ($somme[$enCours[0]] ?? 0) + $enCours[1]->diffInMinutes($fin, true) / 60;
+                $nombre[$enCours[0]] = ($nombre[$enCours[0]] ?? 0) + 1;
+            }
+        };
 
-        $ids = $enCours->keys()->merge($clotures->keys())->unique();
-        $noms = User::whereIn('id', $ids)->pluck('name', 'id');
+        $lignes = \App\Models\CourrierHistorique::whereIn('courrier_id', $this->base()->select('courriers.id'))
+            ->whereIn('action', array_keys(self::ACTION_ETAPE))
+            ->orderBy('courrier_id')->orderBy('created_at')->orderBy('id')
+            ->cursor();
 
-        return $ids->map(fn ($id) => [
-            'id' => (int) $id,
-            'nom' => $noms[$id] ?? __('Utilisateur supprimé'),
-            'enCours' => (int) ($enCours[$id]->n ?? 0),
-            'enRetard' => (int) ($enCours[$id]->retard ?? 0),
-            'clotures' => (int) ($clotures[$id]->n ?? 0),
-            'delaiMoyen' => ($clotures[$id]->n ?? 0) > 0 ? round($clotures[$id]->jours / $clotures[$id]->n, 1) : null,
-        ])->sortByDesc(fn ($l) => [$l['enCours'], $l['clotures']])->values()->all();
-    }
+        foreach ($lignes as $h) {
+            if ($h->courrier_id !== $courrier) {
+                $courrier = $h->courrier_id;
+                $cours = null;
+            }
 
-    #[Computed]
-    public function detailParService(): array
-    {
-        $mois = $this->moisRetenus();
+            $etape = self::ACTION_ETAPE[$h->action];
 
-        $receptions = $this->base(['service'])->whereIn('mois_reception', $mois)->groupBy('service_id')
-            ->selectRaw("service_id as id, sum(case when sens = 'entrant' then 1 else 0 end) as recus, sum(case when sens = 'sortant' then 1 else 0 end) as envoyes")
-            ->get()->keyBy('id');
-        $clotures = $this->base(['service'])->whereIn('mois_cloture', $mois)->groupBy('service_id')
-            ->selectRaw('service_id as id, count(*) as n, sum(jours_traitement) as jours, sum(evaluable) as evalues, sum(dans_les_delais) as dans')
-            ->get()->keyBy('id');
-        $enCours = $this->base(['service'])->where('en_cours', 1)->groupBy('service_id')
-            ->selectRaw('service_id as id, count(*) as n, sum(en_retard) as retard')
-            ->get()->keyBy('id');
-
-        $noms = $this->nomsServices();
-
-        return $receptions->keys()->merge($clotures->keys())->merge($enCours->keys())->unique()
-            ->map(fn ($id) => [
-                'id' => (int) $id,
-                'service' => $noms[(int) $id] ?? __('Service supprimé'),
-                'recus' => (int) ($receptions[$id]->recus ?? 0),
-                'envoyes' => (int) ($receptions[$id]->envoyes ?? 0),
-                'traites' => (int) ($clotures[$id]->n ?? 0),
-                'delaiMoyen' => ($clotures[$id]->n ?? 0) > 0 ? round($clotures[$id]->jours / $clotures[$id]->n, 1) : null,
-                'dansLesDelais' => ($clotures[$id]->evalues ?? 0) > 0 ? (int) round(100 * $clotures[$id]->dans / $clotures[$id]->evalues) : null,
-                'enCours' => (int) ($enCours[$id]->n ?? 0),
-                'enRetard' => (int) ($enCours[$id]->retard ?? 0),
-            ])->sortByDesc(fn ($l) => [$l['recus'], $l['enCours']])->values()->all();
-    }
-
-    private function nomsServices(): array
-    {
-        return once(fn () => Service::pluck('nom', 'id')->all() + [0 => __('Plis confidentiels (sans service)')]);
-    }
-
-    // Puces des filtres actifs : [dimension, libellé du filtre, valeur lisible].
-    #[Computed]
-    public function filtresActifs(): array
-    {
-        $puces = [];
-
-        foreach (self::FILTRES as $dimension => $propriete) {
-            $valeur = $this->{$propriete};
-
-            if ($valeur === '') {
+            if ($cours && $etape === $cours[0]) {
                 continue;
             }
 
-            [$nomFiltre, $lisible] = match ($dimension) {
-                'service' => [__('Service'), $this->nomsServices()[(int) $valeur] ?? $valeur],
-                'mois' => [__('Mois'), Carbon::createFromFormat('!Y-m', $valeur)->translatedFormat('F Y')],
-                'type' => [__('Type'), $valeur === self::VIDE ? __('Non précisé') : $valeur],
-                'priorite' => [__('Priorité'), __(self::PRIORITES[$valeur] ?? ($valeur === self::VIDE ? 'Non précisé' : $valeur))],
-                'canal' => [__('Canal'), __(self::CANAUX[$valeur] ?? ($valeur === self::VIDE ? 'Non précisé' : $valeur))],
-                'expediteur' => [__('Expéditeur'), $valeur === self::VIDE ? __('Non précisé') : $valeur],
-                'etape' => [__('Étape'), __(self::ETAPES[$valeur] ?? $valeur)],
-                'anciennete' => [__('Ancienneté'), __(self::TRANCHES[$valeur][2] ?? $valeur)],
-                'collaborateur' => [__('Personne'), User::whereKey((int) $valeur)->value('name') ?? $valeur],
-            };
-
-            $puces[] = ['dimension' => $dimension, 'nom' => $nomFiltre, 'valeur' => $lisible];
+            $cloturer($cours, $h->created_at);
+            $cours = $etape === null ? null : [$etape, $h->created_at];
         }
 
-        return $puces;
+        $resultat = [];
+        foreach (self::LIBELLES_ETAPE as $cle => $libelle) {
+            if (isset($nombre[$cle])) {
+                $resultat[$cle] = ['libelle' => $libelle, 'heures' => round($somme[$cle] / $nombre[$cle], 1), 'n' => $nombre[$cle]];
+            }
+        }
+
+        return $resultat;
+    }
+
+    /** Courriers encore en cours, selon leur âge depuis l'enregistrement. */
+    #[Computed]
+    public function ancienneteOuverts(): array
+    {
+        $tranches = ['0 à 7 jours' => 0, '8 à 30 jours' => 0, '31 à 90 jours' => 0, 'Plus de 90 jours' => 0];
+
+        foreach ($this->base()->whereNotIn('statut', ['traite', 'archive', 'rejete'])->pluck('courriers.created_at') as $date) {
+            $age = $date->diffInDays(now(), true);
+            $tranches[match (true) {
+                $age <= 7 => '0 à 7 jours',
+                $age <= 30 => '8 à 30 jours',
+                $age <= 90 => '31 à 90 jours',
+                default => 'Plus de 90 jours',
+            }]++;
+        }
+
+        return $tranches;
+    }
+
+    /** Qui porte quoi : courriers en cours par collaborateur (dernière affectation) et dont l'échéance est dépassée. */
+    #[Computed]
+    public function chargeParCollaborateur(): array
+    {
+        $enRetard = array_flip($this->base()->enRetard()->pluck('courriers.id')->all());
+
+        $courant = [];
+        foreach (\App\Models\Affectation::whereIn('courrier_id', $this->base()->whereNotIn('statut', ['traite', 'archive', 'rejete'])->select('courriers.id'))
+            ->orderBy('created_at')->orderBy('id')->get(['courrier_id', 'user_id']) as $a) {
+            $courant[$a->courrier_id] = $a->user_id;
+        }
+
+        $parUser = [];
+        foreach ($courant as $courrierId => $userId) {
+            $parUser[$userId]['ouverts'] = ($parUser[$userId]['ouverts'] ?? 0) + 1;
+            $parUser[$userId]['retard'] = ($parUser[$userId]['retard'] ?? 0) + (isset($enRetard[$courrierId]) ? 1 : 0);
+        }
+
+        $noms = \App\Models\User::whereIn('id', array_keys($parUser))->pluck('name', 'id');
+
+        return collect($parUser)
+            ->map(fn ($v, $id) => ['nom' => $noms[$id] ?? '—', 'ouverts' => $v['ouverts'], 'retard' => $v['retard']])
+            ->sortByDesc('ouverts')->take(8)->values()->all();
+    }
+
+    /** 4. SLA : échéances tenues, en retard, à venir. */
+    #[Computed]
+    public function delais(): array
+    {
+        $clos = $this->base()->whereNotNull('chrono_debut_le')->whereNotNull('chrono_fin_le')
+            ->get(['chrono_debut_le', 'chrono_fin_le', 'date_limite']);
+
+        $n = $clos->count();
+        $hors = $clos->filter(fn ($c) => $c->date_limite && $c->chrono_fin_le->toDateString() > $c->date_limite->toDateString())->count();
+        $heures = $clos->avg(fn ($c) => $c->chrono_debut_le->diffInMinutes($c->chrono_fin_le, true) / 60);
+
+        $ouverts = fn () => $this->base()->whereNotIn('statut', ['traite', 'archive', 'rejete'])->whereNotNull('date_limite');
+
+        return [
+            'clos' => $n,
+            'jours' => $n > 0 ? round($heures / 24, 1) : null,
+            'tauxRespect' => $n > 0 ? (int) round(100 * ($n - $hors) / $n) : null,
+            'enRetard' => $this->base()->enRetard()->count(),
+            'cetteSemaine' => $ouverts()->whereBetween('date_limite', [now()->toDateString(), now()->addDays(7)->toDateString()])->count(),
+        ];
+    }
+
+    private function ouverts()
+    {
+        return $this->base()->whereNotIn('courriers.statut', ['traite', 'archive', 'rejete']);
+    }
+
+    /** Les 9 chiffres clés de la note : total, reçus, sortants, en retard, en attente, délai, terminés cette semaine, urgents, archivés. */
+    #[Computed]
+    public function chiffres(): array
+    {
+        return [
+            'total' => $this->total,
+            'recus' => $this->base()->where('courriers.sens', 'entrant')->count(),
+            'sortants' => $this->base()->where('courriers.sens', 'sortant')->count(),
+            'retard' => $this->base()->enRetard()->count(),
+            'attente' => $this->base()->whereIn('courriers.statut', self::STATUTS_ATTENTE)->count(),
+            'terminesSemaine' => $this->base()->whereBetween('courriers.chrono_fin_le', [now()->startOfWeek(), now()->endOfWeek()])->count(),
+            'urgents' => $this->ouverts()->where('courriers.priorite', 'urgente')->count(),
+            'archives' => $this->base()->where('courriers.statut', 'archive')->count(),
+        ];
+    }
+
+    /**
+     * Regroupe une mesure par service ou par type de document, de la plus grande valeur à la plus petite.
+     *
+     * @return array<string, float|int>
+     */
+    public function donneesGraphique(string $mesure, string $regroupement): array
+    {
+        $parType = $regroupement === 'type';
+        $colonne = $parType ? "coalesce(courriers.type_document, 'Non précisé')" : "coalesce(services.nom, 'Sans service (accueil)')";
+
+        $q = $this->base();
+        if (! $parType) {
+            $q->leftJoin('services', 'services.id', '=', 'courriers.service_id');
+        }
+
+        if ($mesure === 'delai') {
+            $lignes = $q->whereNotNull('courriers.chrono_debut_le')->whereNotNull('courriers.chrono_fin_le')
+                ->selectRaw($colonne.' as libelle, courriers.chrono_debut_le as debut, courriers.chrono_fin_le as fin')->get();
+
+            return $lignes->groupBy('libelle')->map(fn ($g) => round($g->avg(
+                fn ($c) => \Illuminate\Support\Carbon::parse($c->debut)->diffInMinutes(\Illuminate\Support\Carbon::parse($c->fin), true) / 1440
+            ), 1))->sortDesc()->all();
+        }
+
+        match ($mesure) {
+            'retard' => $q->enRetard(),
+            'recus' => $q->where('courriers.sens', 'entrant'),
+            'sortants' => $q->where('courriers.sens', 'sortant'),
+            'attente' => $q->whereIn('courriers.statut', self::STATUTS_ATTENTE),
+            'traites' => $q->where('courriers.statut', 'traite'),
+            'archives' => $q->where('courriers.statut', 'archive'),
+            'urgents' => $q->whereNotIn('courriers.statut', ['traite', 'archive', 'rejete'])->where('courriers.priorite', 'urgente'),
+            'semaine' => $q->whereBetween('courriers.chrono_fin_le', [now()->startOfWeek(), now()->endOfWeek()]),
+        };
+
+        return $q->selectRaw($colonne.' as libelle, count(*) as n')->groupBy('libelle')->orderByDesc('n')->orderBy('libelle')
+            ->pluck('n', 'libelle')->map(fn ($n) => (int) $n)->all();
+    }
+
+    /** Les graphiques de la note qui ont des données : [titre, forme, unité, données]. */
+    #[Computed]
+    public function graphiques(): array
+    {
+        $liste = [];
+        foreach (self::GRAPHIQUES as [$mesure, $regroupement, $forme, $titre]) {
+            $donnees = $this->donneesGraphique($mesure, $regroupement);
+            if ($donnees !== []) {
+                $liste[] = ['titre' => $titre, 'forme' => $forme, 'unite' => $mesure === 'delai' ? 'j' : '', 'donnees' => $donnees];
+            }
+        }
+
+        return $liste;
+    }
+
+    /** 4. Délai réel contre cible (sla_jours du courrier), par type de document. */
+    #[Computed]
+    public function delaisParType(): array
+    {
+        return $this->base()->whereNotNull('chrono_debut_le')->whereNotNull('chrono_fin_le')
+            ->get(['type_document', 'sla_jours', 'chrono_debut_le', 'chrono_fin_le'])
+            ->groupBy('type_document')
+            ->map(fn ($g) => [
+                'reel' => round($g->avg(fn ($c) => $c->chrono_debut_le->diffInMinutes($c->chrono_fin_le, true) / 1440), 1),
+                'cible' => $g->whereNotNull('sla_jours')->isEmpty() ? null : (float) round($g->avg('sla_jours'), 1),
+                'n' => $g->count(),
+            ])->sortByDesc('n')->take(6)->all();
+    }
+
+    /** 5. Classement (proposition automatique) et conservation légale. */
+    #[Computed]
+    public function classement(): array
+    {
+        $statuts = $this->base()->selectRaw('classement_statut s, count(*) n')->groupBy('classement_statut')->pluck('n', 's');
+
+        return [
+            'classes' => (int) ($statuts['valide'] ?? 0),
+            'proposes' => (int) ($statuts['propose'] ?? 0),
+            'nonClasses' => (int) ($statuts['non_classe'] ?? 0),
+            'enDossier' => $this->base()->whereNotNull('dossier_classement_id')->count(),
+        ];
+    }
+
+    #[Computed]
+    public function conservation(): array
+    {
+        $archives = fn () => $this->base()->where('statut', 'archive');
+
+        return [
+            'archives' => $archives()->count(),
+            'expirentBientot' => $archives()->whereBetween('conserver_jusqua', [now()->toDateString(), now()->addDays(90)->toDateString()])->count(),
+            'gelJuridique' => $this->base()->where('gel_juridique', true)->count(),
+        ];
+    }
+
+    /** Exporte les mêmes chiffres que la page, en CSV ou en PDF, pour qui a le privilège des rapports. */
+    public function peutExporter(): bool
+    {
+        return (bool) Auth::user()?->hasPrivilege('statistiques.rapports');
+    }
+
+    /** @return array<int, array{titre: string, colonnes: array<int, string>, lignes: array<int, array<int, string|int|float|null>>}> */
+    public function donneesRapport(): array
+    {
+        $d = $this->delais;
+        $n = $this->numerisation;
+        $t = $this->transferts;
+        $c = $this->classement;
+        $k = $this->conservation;
+        $cartes = [__('Indicateur'), __('Valeur')];
+        $paires = fn (array $a) => collect($a)->map(fn ($v, $cle) => [str_replace('_', ' ', ucfirst((string) $cle)), $v])->values()->all();
+
+        return [
+            ['titre' => __('Synthèse'), 'colonnes' => $cartes, 'lignes' => [
+                [__('Courriers dans le périmètre'), $this->total],
+                [__('À orienter (reçus)'), $this->etapes['recu']['n']],
+                [__('Transferts en attente'), $t['attente']],
+                [__('Courriers en retard'), $d['enRetard']],
+                [__('Échéances cette semaine'), $d['cetteSemaine']],
+            ]],
+            ['titre' => __('Enregistrements par mois'), 'colonnes' => [__('Mois'), __('Entrants'), __('Sortants')],
+                'lignes' => collect($this->parMois)->map(fn ($v, $m) => [$m, $v['entrant'], $v['sortant']])->values()->all()],
+            ['titre' => __('Mode de réception'), 'colonnes' => [__('Mode'), __('Courriers')], 'lignes' => $paires($this->parMode)],
+            ['titre' => __('Types de document'), 'colonnes' => [__('Type'), __('Courriers')], 'lignes' => $paires($this->parType)],
+            ['titre' => __('OCR'), 'colonnes' => $cartes, 'lignes' => [
+                [__('Lus'), $n['lus']], [__('Confiance moyenne (%)'), $n['confiance']], [__('En attente'), $n['attente']],
+                [__('Échecs'), $n['echecs']], [__('Confidentiels'), $n['confidentiels']],
+            ]],
+            ['titre' => __('Transfert à un service'), 'colonnes' => $cartes, 'lignes' => [
+                [__('Transferts'), $t['total']], [__('Acceptés'), $t['acceptes']], [__('En attente'), $t['attente']],
+                [__('Refusés'), $t['refuses']], [__('Délai moyen de décision (h)'), $t['delaiHeures']],
+                [__('Originaux remis'), $t['originauxRemis']],
+            ]],
+            ['titre' => __('Affectation et traitement'), 'colonnes' => [__('Étape'), __('Courriers')],
+                'lignes' => collect($this->etapes)->map(fn ($e) => [__($e['libelle']), $e['n']])->values()->all()],
+            ['titre' => __('En cours, par priorité'), 'colonnes' => [__('Priorité'), __('Courriers')], 'lignes' => $paires($this->prioritesOuvertes)],
+            ['titre' => __('Courriers par service'), 'colonnes' => [__('Service'), __('Courriers')], 'lignes' => $paires($this->parService)],
+            ['titre' => __('Temps moyen passé à chaque étape'), 'colonnes' => [__('Étape'), __('Passages'), __('Durée moyenne (heures)')],
+                'lignes' => collect($this->dureesParEtape)->map(fn ($e) => [__($e['libelle']), $e['n'], $e['heures']])->values()->all()],
+            ['titre' => __('Ancienneté des courriers en cours'), 'colonnes' => [__('Âge'), __('Courriers')],
+                'lignes' => collect($this->ancienneteOuverts)->map(fn ($nb, $tranche) => [__($tranche), $nb])->values()->all()],
+            ['titre' => __('Charge par collaborateur'), 'colonnes' => [__('Collaborateur'), __('En cours'), __('Dont en retard')],
+                'lignes' => collect($this->chargeParCollaborateur)->map(fn ($x) => [$x['nom'], $x['ouverts'], $x['retard']])->all()],
+            ['titre' => __('Délais (SLA)'), 'colonnes' => $cartes, 'lignes' => [
+                [__('Courriers clôturés'), $d['clos']], [__('Délai moyen (jours)'), $d['jours']], [__('Dans les délais (%)'), $d['tauxRespect']],
+            ]],
+            ...collect($this->graphiques)->map(fn ($g) => [
+                'graphique' => true, // Dessiné en barres dans le PDF, en tableau dans le CSV.
+                'unite' => $g['unite'],
+                'forme' => $g['forme'],
+                'titre' => __($g['titre']),
+                'colonnes' => [__('Libellé'), $g['unite'] === 'j' ? __('Jours') : __('Courriers')],
+                'lignes' => collect($g['donnees'])->map(fn ($v, $l) => [$l, $v])->values()->all(),
+            ])->all(),
+            ['titre' => __('Délai réel contre cible'), 'colonnes' => [__('Type'), __('Clôturés'), __('Réel (jours)'), __('Cible (jours)')],
+                'lignes' => collect($this->delaisParType)->map(fn ($x, $type) => [$type, $x['n'], $x['reel'], $x['cible']])->values()->all()],
+            ['titre' => __('Classement et conservation'), 'colonnes' => $cartes, 'lignes' => [
+                [__('Classés'), $c['classes']], [__('Proposition à valider'), $c['proposes']], [__('Pas encore analysés'), $c['nonClasses']],
+                [__('Rangés dans un dossier'), $c['enDossier']], [__('Archivés'), $k['archives']],
+                [__('Conservation expirant sous 90 jours'), $k['expirentBientot']], [__('Sous gel juridique'), $k['gelJuridique']],
+            ]],
+        ];
+    }
+
+    private function enteteRapport(): array
+    {
+        $service = $this->service !== '' ? ($this->services->firstWhere('id', (int) $this->service)?->nom ?? '') : __('Tous les services');
+
+        return [
+            'periode' => __([
+                '30_jours' => '30 derniers jours', '3_mois' => '3 derniers mois', '6_mois' => '6 derniers mois',
+                '12_mois' => '12 derniers mois', 'tout' => 'Toute la période',
+                'jour' => 'Aujourd\'hui', 'semaine' => 'Cette semaine', 'mois' => 'Ce mois-ci', 'annee' => 'Cette année',
+            ][$this->periode] ?? '12 derniers mois'),
+            'service' => $service,
+            'filtres' => collect([
+                $this->sens ? __('Sens').' : '.$this->sens : null,
+                $this->type ? __('Type').' : '.$this->type : null,
+                $this->mode ? __('Mode').' : '.str_replace('_', ' ', $this->mode) : null,
+                $this->priorite ? __('Priorité').' : '.$this->priorite : null,
+                isset(self::ETAPES[$this->etape]) ? __('Étape').' : '.__(self::ETAPES[$this->etape][0]) : null,
+                isset(Courrier::LIBELLES_STATUT[$this->statut]) ? __('Statut').' : '.Courrier::libelleStatut($this->statut) : null,
+                $this->confidentialite !== '' ? __('Confidentialité').' : '.$this->confidentialite : null,
+            ])->filter()->implode(' · '),
+            'par' => Auth::user()->name,
+            'le' => now()->format('d/m/Y H:i'),
+        ];
+    }
+
+    public function exporterCsv()
+    {
+        abort_unless($this->peutExporter(), 403);
+
+        $entete = $this->enteteRapport();
+        $nom = 'analyse-rapport-'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($entete) {
+            $f = fopen('php://output', 'w');
+            fwrite($f, "\xEF\xBB\xBF");
+            fputcsv($f, [__('Analyse et rapport GEC')], ';');
+            fputcsv($f, [__('Période'), $entete['periode']], ';');
+            fputcsv($f, [__('Service'), $entete['service']], ';');
+            fputcsv($f, [__('Autres filtres'), $entete['filtres'] ?: __('Aucun')], ';');
+            fputcsv($f, [__('Généré par'), $entete['par'], $entete['le']], ';');
+
+            foreach ($this->donneesRapport() as $section) {
+                fputcsv($f, [], ';');
+                fputcsv($f, [$section['titre']], ';');
+                fputcsv($f, $section['colonnes'], ';');
+                foreach ($section['lignes'] as $ligne) {
+                    fputcsv($f, $ligne, ';');
+                }
+            }
+            fclose($f);
+        }, $nom, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exporterPdf()
+    {
+        abort_unless($this->peutExporter(), 403);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.analyse-rapport', [
+            'entete' => $this->enteteRapport(),
+            'sections' => $this->donneesRapport(),
+            'chiffres' => $this->chiffres,
+            'delai' => $this->delais,
+        ])->setPaper('a4');
+
+        return response()->streamDownload(fn () => print ($pdf->output()), 'analyse-rapport-'.now()->format('Y-m-d').'.pdf', ['Content-Type' => 'application/pdf']);
     }
 
     public function render()
     {
         return view('frontend::statistiques');
-    }
-
-    // Graduation « propre » de l'axe des valeurs (1, 2, 5 × 10^n), au moins 1.
-    public static function maximumArrondi(int $valeur): int
-    {
-        if ($valeur <= 4) {
-            return max(1, $valeur);
-        }
-
-        $puissance = 10 ** (int) floor(log10($valeur));
-
-        foreach ([1, 2, 5, 10] as $facteur) {
-            if ($facteur * $puissance >= $valeur) {
-                return $facteur * $puissance;
-            }
-        }
-
-        return 10 * $puissance;
     }
 }

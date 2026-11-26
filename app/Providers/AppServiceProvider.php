@@ -6,54 +6,97 @@ use App\Listeners\EnregistrerDerniereConnexion;
 use App\Models\Courrier;
 use App\Models\DossierClassement;
 use App\Models\PieceJointe;
+use App\Models\TentativeConnexion;
 use App\Models\User;
 use App\Services\ChiffrementFichiers;
 use App\Services\SauvegardeLocale;
 use App\Services\StockageChiffre;
+use App\Services\TentativesConnexion;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
-use League\Flysystem\Filesystem;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use League\Flysystem\Filesystem;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
+    /** Enregistre les services de l'application. */
     public function register(): void
     {
         $this->app->singleton(ChiffrementFichiers::class, fn () => ChiffrementFichiers::depuisConfiguration());
     }
 
     /**
-     * Bootstrap any application services.
+     * Journalise les requêtes web de 3 secondes ou plus, et les requêtes SQL d'une seconde ou plus, sauf en console et en test.
      */
+    private function journaliserLesLenteurs(): void
+    {
+        if ($this->app->runningInConsole() || ! defined('LARAVEL_START')) {
+            return;
+        }
+
+        $requetesSql = 0;
+
+        DB::listen(function ($requete) use (&$requetesSql) {
+            $requetesSql++;
+
+            if ($requete->time >= 1000) {
+                Log::warning('Requête SQL lente', ['ms' => (int) $requete->time, 'sql' => Str::limit($requete->sql, 200), 'adresse' => request()->path()]);
+            }
+        });
+
+        $this->app->terminating(function () use (&$requetesSql) {
+            $ms = (int) ((microtime(true) - LARAVEL_START) * 1000);
+
+            if ($ms >= 3000) {
+                Log::warning('Requête web lente', [
+                    'ms' => $ms,
+                    'methode' => request()->method(),
+                    'adresse' => request()->path(),
+                    'utilisateur' => auth()->id(),
+                    'requetes_sql' => $requetesSql,
+                    'memoire_mo' => (int) (memory_get_peak_usage(true) / 1048576),
+                ]);
+            }
+        });
+    }
+
+    /** Démarre les services de l'application. */
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->journaliserLesLenteurs();
 
-        // Composants Livewire GEC sous app/Livewire/Backend (voir DECISIONS.md) —
-        // Livewire ne connaît par défaut que App\Livewire (config('livewire.class_namespace')),
-        // il faut donc lui déclarer explicitement ce second emplacement de classes.
+        // Déclare l'emplacement des composants Livewire de GEC.
         Livewire::addLocation(classNamespace: 'App\\Livewire\\Backend');
 
-        // Vues des composants Livewire GEC (resources/views/livewire/frontend) —
-        // séparées du reste du starter kit (resources/views/livewire/*), voir DECISIONS.md.
+        // Déclare l'emplacement des vues des composants Livewire de GEC.
         View::addNamespace('frontend', resource_path('views/livewire/frontend'));
 
-        // Page "Utilisateurs & Accès" (2026-09-21) — colonne "Dernière
-        // connexion" : voir EnregistrerDerniereConnexion.
+        // Enregistre la dernière connexion.
         Event::listen(Login::class, EnregistrerDerniereConnexion::class);
+
+        // Journalise les connexions réussies.
+        Event::listen(Login::class, fn (Login $e) => app(TentativesConnexion::class)
+            ->enregistrer($e->user->email, TentativeConnexion::REUSSIE, null, $e->user->id));
+
+        // Une connexion normale lève l'accès limité à un courrier (le lien d'e-mail le rouvre juste après la sienne).
+        Event::listen(Login::class, fn () => \App\Services\AccesRestreint::fermer());
+
+        $this->limiterLAccesRestreintDansLivewire();
 
         $this->declarerLeDisqueChiffre();
 
@@ -62,11 +105,7 @@ class AppServiceProvider extends ServiceProvider
         $this->servirLesAssetsCompilesAuxVisiteurs();
     }
 
-    // 2026-11-11 (« est-ce qu'elle serait créée automatiquement chaque fois
-    // qu'un utilisateur va créer un dossier ») — copie de secours sur le PC
-    // (App\Services\SauvegardeLocale) : un dossier créé, renommé, déplacé ou
-    // supprimé, un courrier enregistré, classé ou supprimé, une pièce jointe
-    // ajoutée → mise à jour dans les secondes qui suivent.
+    // Met à jour la copie de secours sur le PC dans les secondes qui suivent chaque changement de dossier, courrier ou pièce jointe.
     private function tenirLaCopieDuPcAJour(): void
     {
         $signaler = fn () => SauvegardeLocale::signalerChangement();
@@ -79,10 +118,7 @@ class AppServiceProvider extends ServiceProvider
         DossierClassement::restored($signaler);
         Courrier::restored($signaler);
 
-        // Copie personnelle : mot de passe de sauvegarde défini ou retiré,
-        // compte activé/désactivé, nom ou accès changé — pas à chaque
-        // enregistrement d'un compte (la date de dernière connexion change
-        // à chaque connexion).
+        // Met à jour la copie personnelle quand le mot de passe de sauvegarde, l'activation ou l'accès changent, pas à chaque enregistrement d'un compte.
         User::saved(function (User $user) use ($signaler) {
             if ($user->wasChanged(['mot_de_passe_sauvegarde', 'actif', 'name', 'profil_id', 'service_id', 'niveau_confidentialite'])) {
                 $signaler();
@@ -91,9 +127,30 @@ class AppServiceProvider extends ServiceProvider
         User::deleted($signaler);
     }
 
-    // 2026-11-09, voir DECISIONS.md « Fichiers : chiffrement, aperçu
-    // sécurisé, aucun téléchargement » — pilote « s3-chiffre » des disques
-    // s3 et s3_backup : le même S3/MinIO, enveloppé par StockageChiffre.
+    // Accès limité à un courrier (lien d'e-mail ou de push sans être connecté) : seule la fiche de ce courrier
+    // peut être rechargée par Livewire, et seules les actions du circuit permises (AccesRestreint::ACTIONS).
+    // Contrôle côté serveur : cacher les boutons ne suffirait pas.
+    private function limiterLAccesRestreintDansLivewire(): void
+    {
+        \Livewire\on('hydrate', function ($component) {
+            if (! \App\Services\AccesRestreint::actif()) {
+                return;
+            }
+
+            $autorise = $component instanceof \App\Livewire\Backend\ShowCourrier
+                && (int) $component->courrierId === \App\Services\AccesRestreint::courrierId();
+
+            abort_unless($autorise, 403, __('Accès limité à un seul courrier : connectez-vous à GEC.'));
+        });
+
+        \Livewire\on('call', function ($component, $methode) {
+            if (\App\Services\AccesRestreint::actif() && ! \App\Services\AccesRestreint::methodeAutorisee((string) $methode)) {
+                abort(403, __('Cette action demande de se connecter à GEC.'));
+            }
+        });
+    }
+
+    // Déclare le pilote « s3-chiffre » des disques de stockage, chiffré par l'enveloppe de stockage.
     private function declarerLeDisqueChiffre(): void
     {
         Storage::extend('s3-chiffre', function ($app, array $config) {
@@ -108,17 +165,7 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
-    // 2026-10-27, voir DECISIONS.md "Partage local : assets compilés pour les
-    // visiteurs" — le serveur Vite de `php artisan dev` n'est joignable que
-    // depuis ce poste (https://gecs.test:5173) : un visiteur via Expose ou
-    // le réseau du bureau (http://<IP>:8090) recevait une page sans CSS. Tout
-    // hôte autre que celui d'APP_URL ignore donc public/hot et reçoit
-    // public/build (à régénérer par `npm run build` après une modification
-    // de style). Local uniquement : aucun fichier hot n'existe en production.
-    // Même traitement pour un fichier hot VIDE (constaté plusieurs fois le
-    // 2026-10-27 : deux serveurs Vite concurrents, celui de Herd et un
-    // `npm run dev` lancé à la main) — sinon page sans CSS ni JS même sur
-    // https://gecs.test.
+    // Ignore le fichier de développement Vite pour tout hôte autre que celui de l'application, ou s'il est vide.
     private function servirLesAssetsCompilesAuxVisiteurs(): void
     {
         if (! $this->app->environment('local') || $this->app->runningInConsole()) {
@@ -133,12 +180,17 @@ class AppServiceProvider extends ServiceProvider
         }
     }
 
-    /**
-     * Configure default behaviors for production-ready applications.
-     */
+    /** Configure les comportements par défaut pour la production. */
     protected function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);
+
+        // Force le https pour les liens, redirections et ressources.
+        URL::forceHttps((bool) config('app.force_https'));
+
+        if (filled($proxies = config('app.trusted_proxies'))) {
+            TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
 
         DB::prohibitDestructiveCommands(
             app()->isProduction(),

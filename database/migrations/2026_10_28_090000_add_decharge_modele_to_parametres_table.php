@@ -4,10 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// 2026-10-28 (« je veux qu'elle soit modifiable à partir de l'interface ») —
-// textes du modèle de décharge de remise de l'original, modifiables dans
-// Paramètres système. NULL = modèle par défaut (Parametre::modeleDechargeParDefaut()) :
-// aucun changement d'affichage au déploiement.
+// Ajoute les textes modifiables du modèle de décharge, le modèle par défaut s'appliquant quand ils sont vides.
 return new class extends Migration
 {
     public function up(): void

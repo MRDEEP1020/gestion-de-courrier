@@ -16,10 +16,12 @@ use App\Models\EmpreinteFichier;
 use App\Models\OccupationStockage;
 use App\Models\Parametre;
 use App\Models\PieceJointe;
+use App\Models\TentativeConnexion;
 use App\Services\ChiffrementFichiers;
 use App\Services\ConservationService;
 use App\Services\EtatSysteme;
 use App\Services\SauvegardeLocale;
+use App\Services\TentativesConnexion;
 use Flux\Flux;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -31,24 +33,19 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use RuntimeException;
 
-// Module 9 — Administration › Sécurité & Audit (2026-10-30, conformité de
-// l'archivage, voir DECISIONS.md) : journal des consultations, intégrité des
-// fichiers, conservation des archives (durées, échéances, gel juridique,
-// destruction avec motif), état du planificateur et de la sauvegarde.
-// Lecture : administration.audit ; actions de conservation :
-// archives.gerer_conservation (revérifiées à chaque action, Règle n°6).
+// Page d'administration qui regroupe le journal des consultations, l'intégrité des fichiers, la conservation des archives et l'état du système.
 #[Title('Sécurité & Audit')]
 class SecuriteAudit extends Component
 {
     use WithPagination;
 
-    // 'stockage' (2026-11-09) : occupation de l'espace de stockage.
-    public const ONGLETS = ['consultations', 'integrite', 'conservation', 'stockage', 'systeme'];
+    // Occupation de l'espace de stockage.
+    public const ONGLETS = ['consultations', 'connexions', 'integrite', 'conservation', 'stockage', 'systeme'];
 
     #[Url]
     public string $onglet = 'consultations';
 
-    // Filtres du journal (chaînes, Règle 19 des pièges Livewire).
+    // Filtres du journal, gardés sous forme de texte.
     #[Url]
     public string $recherche = '';
 
@@ -68,7 +65,7 @@ class SecuriteAudit extends Component
 
     public string $nouvellesAnnees = '';
 
-    // Action sur une archive (modale).
+    // Archive sur laquelle porte l'action de la fenêtre.
     public ?int $courrierActionId = null;
 
     public string $actionConservation = '';
@@ -100,10 +97,9 @@ class SecuriteAudit extends Component
         }
     }
 
-    // ===== Stockage (2026-11-09) =====
+    // ===== Stockage =====
 
-    // Jamais calculé : le premier calcul part en file d'attente (Règle n°1),
-    // une seule fois (ShouldBeUnique).
+    // Lance le premier calcul en arrière-plan, une seule fois.
     private function premierCalculStockage(): void
     {
         if ($this->onglet === 'stockage' && ! OccupationStockage::exists()) {
@@ -111,7 +107,7 @@ class SecuriteAudit extends Component
         }
     }
 
-    // Le dernier calcul et les précédents (évolution).
+    // Garde le dernier calcul et les précédents pour montrer l'évolution.
     #[Computed]
     public function stockage(): array
     {
@@ -129,8 +125,7 @@ class SecuriteAudit extends Component
         Flux::toast(variant: 'success', text: __('Calcul lancé en tâche de fond : rouvrez cet onglet dans un instant pour le résultat.'));
     }
 
-    // 2026-11-11 — copie de secours sur le PC, rangée par dossier (ZIP
-    // chiffrés, voir App\Services\SauvegardeLocale).
+    // Copie de secours sur le PC, rangée par dossier dans des ZIP chiffrés.
     #[Computed]
     public function sauvegardeLocale(): array
     {
@@ -180,6 +175,43 @@ class SecuriteAudit extends Component
             ->when($this->au !== '', fn ($q) => $q->whereDate('created_at', '<=', $this->au))
             ->latest('created_at')->latest('id')
             ->paginate(20);
+    }
+
+    // ===== Tentatives de connexion =====
+
+    #[Computed]
+    public function connexions()
+    {
+        return TentativeConnexion::query()->with('utilisateur:id,name')
+            ->when($this->recherche !== '', fn ($q) => $q->where('email', 'like', "%{$this->recherche}%"))
+            ->when(isset(TentativeConnexion::RESULTATS[$this->action]), fn ($q) => $q->where('resultat', $this->action))
+            ->when($this->du !== '', fn ($q) => $q->whereDate('created_at', '>=', $this->du))
+            ->when($this->au !== '', fn ($q) => $q->whereDate('created_at', '<=', $this->au))
+            ->latest('created_at')->latest('id')
+            ->paginate(20, ['*'], 'connexionsPage');
+    }
+
+    // Liste les adresses actuellement bloquées avec la fin de leur blocage.
+    #[Computed]
+    public function comptesBloques(): array
+    {
+        $suivi = app(TentativesConnexion::class);
+
+        return TentativeConnexion::where('resultat', TentativeConnexion::ECHEC)
+            ->where('created_at', '>=', now()->subMinutes(TentativesConnexion::DUREE_MINUTES))
+            ->distinct()->pluck('email')
+            ->mapWithKeys(fn ($email) => [$email => $suivi->bloqueJusqua($email)])
+            ->filter()->all();
+    }
+
+    public function debloquer(string $email): void
+    {
+        abort_unless(Auth::user()->hasPrivilege('utilisateurs.gerer'), 403);
+
+        app(TentativesConnexion::class)->debloquer($email);
+        unset($this->comptesBloques, $this->connexions);
+
+        Flux::toast(variant: 'success', text: __('Compte débloqué : la personne peut se reconnecter.'));
     }
 
     // ===== Intégrité =====
@@ -258,9 +290,7 @@ class SecuriteAudit extends Component
             ->whereDate('conserver_jusqua', '>', today())->orderBy('conserver_jusqua')->limit(10)->get();
     }
 
-    // Archives antérieures à la fonctionnalité, ou dont le recalcul nocturne
-    // n'a pas tourné (serveur éteint à 03:00 : une tâche manquée n'est pas
-    // rattrapée) — sans échéance, elles n'apparaîtraient nulle part.
+    // Reprend les archives sans échéance, faute de recalcul nocturne ou parce qu'elles datent d'avant la fonctionnalité.
     #[Computed]
     public function archivesSansEcheance(): int
     {
@@ -320,34 +350,47 @@ class SecuriteAudit extends Component
         unset($this->durees);
         RecalculerConservationJob::dispatch();
 
-        Flux::toast(text: __('Durée retirée : ce type suit désormais la durée par défaut.'));
+        Flux::toast(variant: 'success', text: __('Durée retirée : ce type suit désormais la durée par défaut.'));
     }
+
+    private const ACTIONS_CONSERVATION = ['prolonger', 'geler', 'degeler', 'detruire'];
 
     public function ouvrirAction(int $courrierId, string $action): void
     {
         $this->authorize('gererConservation', Courrier::class);
 
-        if (! in_array($action, ['prolonger', 'geler', 'degeler', 'detruire'], true)) {
+        if (! in_array($action, self::ACTIONS_CONSERVATION, true)) {
             return;
         }
 
         $this->reset('anneesProlongation', 'motif', 'confirmation');
         $this->resetValidation();
-        $this->courrierActionId = $courrierId;
+        $this->courrierActionId = self::archive($courrierId)->id;
         $this->actionConservation = $action;
 
         Flux::modal('action-conservation')->show();
     }
 
+    // Ne retient que les archives, pour qu'un identifiant envoyé par le navigateur ne donne pas accès à un autre courrier.
+    private static function archive(?int $id): Courrier
+    {
+        $courrier = $id ? Courrier::query()->where('statut', 'archive')->find($id) : null;
+        abort_if($courrier === null, 404);
+
+        return $courrier;
+    }
+
     #[Computed]
     public function courrierAction(): ?Courrier
     {
-        return $this->courrierActionId ? Courrier::find($this->courrierActionId) : null;
+        return $this->courrierActionId ? Courrier::query()->where('statut', 'archive')->find($this->courrierActionId) : null;
     }
 
     public function executerAction(ConservationService $conservation): void
     {
-        $courrier = Courrier::findOrFail($this->courrierActionId);
+        abort_unless(in_array($this->actionConservation, self::ACTIONS_CONSERVATION, true), 404);
+
+        $courrier = self::archive($this->courrierActionId);
         $this->authorize($this->actionConservation === 'detruire' ? 'detruire' : 'gererConservation', $this->actionConservation === 'detruire' ? $courrier : Courrier::class);
 
         $regles = ['motif' => ['required', 'string', 'min:5', 'max:500']];
@@ -407,16 +450,24 @@ class SecuriteAudit extends Component
             'sauvegarde' => EtatSysteme::etatSauvegarde(),
             'archivesSansPdfa' => Courrier::where('statut', 'archive')->whereNull('fichier_pdfa_path')->where('fichier_path', 'like', '%.pdf')->count(),
             'ghostscript' => filled(config('services.ghostscript.binary')),
-            // 2026-11-09 — chiffrement des fichiers au repos.
+            // Chiffrement des fichiers au repos.
             'cleChiffrement' => app(ChiffrementFichiers::class)->cleConfiguree(),
             'chiffrementExistants' => Cache::get(ChiffrerFichiersExistantsJob::CLE_ETAT),
+            // Rotation de la clé, avec les anciennes clés conservées.
+            'clesFichiersPrecedentes' => app(ChiffrementFichiers::class)->idsClesPrecedentes(),
+            // Réglages du fichier d'environnement qui exposent l'application s'ils sont mal positionnés en production.
+            'configuration' => [
+                'production' => app()->isProduction(),
+                'environnement' => app()->environment(),
+                'debug' => (bool) config('app.debug'),
+                'https' => (bool) config('app.force_https'),
+                'enCache' => app()->configurationIsCached(),
+                'motDePasseSauvegardeFaible' => ($mdp = (string) config('services.sauvegarde_locale.mot_de_passe')) !== '' && mb_strlen($mdp) < 12,
+            ],
         ];
     }
 
-    // Chiffre en place les fichiers encore en clair (déposés avant le
-    // chiffrement), en file d'attente : chaque fichier est vérifié avant et
-    // après (voir ChiffrerFichiersExistantsJob). Réservé à qui gère la
-    // conservation des archives : l'opération réécrit les fichiers stockés.
+    // Chiffre en arrière-plan les fichiers encore en clair, après vérification de chacun.
     public function chiffrerExistants(): void
     {
         $this->authorize('gererConservation', Courrier::class);

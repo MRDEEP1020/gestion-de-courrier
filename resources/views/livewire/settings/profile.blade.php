@@ -1,8 +1,4 @@
-{{-- 2026-10-26 — « Mon profil » sur le modèle de la modale « Modifier
-     l'utilisateur » (Utilisateurs & Accès) : fiche à gauche, « Aperçu du
-     compte » à droite. Seule la photo est modifiable par l'utilisateur ; nom,
-     prénom, email, téléphone et tout le reste sont gérés par l'administrateur
-     et affichés en lecture seule (voir App\Livewire\Settings\Profile). --}}
+{{-- Affiche « Mon profil » sur le modèle de la fenêtre de modification d'un utilisateur, avec un aperçu du compte. --}}
 @php
     $utilisateur = auth()->user();
 @endphp
@@ -15,9 +11,8 @@
     <x-settings.layout :heading="__('Mon profil')" :subheading="__('Vous pouvez changer votre photo et votre mot de passe de sauvegarde. Le reste de votre compte est géré par l\'administrateur.')" :large="true">
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div class="space-y-6">
-                {{-- Seule partie modifiable par l'utilisateur, enregistrée
-                     dès le choix du fichier (Profile::updatedPhoto()). --}}
-                <div class="rounded-xl border border-brand-border p-5 dark:border-zinc-700">
+                {{-- Laisse modifiable la seule photo, enregistrée dès le choix du fichier. --}}
+                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-5 dark:border-zinc-700">
                     <div class="mb-4 flex items-center gap-2">
                         <flux:icon.camera class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Photo de profil') }}</flux:heading>
@@ -39,10 +34,8 @@
                     </div>
                 </div>
 
-                {{-- 2026-11-11 — mot de passe de sauvegarde : il ouvre SA copie
-                     de secours sur le PC, sans GEC (Profile::definirMotDePasseSauvegarde(),
-                     App\Services\SauvegardeLocale). --}}
-                <div class="rounded-xl border border-brand-border p-5 dark:border-zinc-700">
+                {{-- Ouvre la copie de secours de la personne sur son PC avec son mot de passe de sauvegarde. --}}
+                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-5 dark:border-zinc-700">
                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <flux:icon.archive-box class="size-4 text-brand-accent" />
@@ -94,8 +87,8 @@
                     </form>
                 </flux:modal>
 
-                {{-- Lecture seule : coordonnées (modifiables par l'administrateur seulement) --}}
-                <div class="space-y-4 rounded-xl border border-brand-border bg-brand-surface-soft p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
+                {{-- Affiche en lecture seule les coordonnées, modifiables par l'administrateur seulement. --}}
+                <div class="space-y-4 rounded-xl border border-brand-border bg-white shadow-sm p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <flux:icon.identification class="size-4 text-brand-accent" />
@@ -108,7 +101,7 @@
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <flux:input :label="__('Nom')" :value="$this->nomPrenom['nom']" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
-                        <flux:input :label="__('Prénom')" :value="$this->nomPrenom['prenom'] ?: '—'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
+                        <flux:input :label="__('Prénom')" :value="$this->nomPrenom['prenom'] ?: '-'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
@@ -122,12 +115,12 @@
                                 </flux:text>
                             @endif
                         </div>
-                        <flux:input :label="__('Téléphone')" :value="$utilisateur->telephone ?: '—'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
+                        <flux:input :label="__('Téléphone')" :value="$utilisateur->telephone ?: '-'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
                     </div>
                 </div>
 
-                {{-- Lecture seule : géré par l'administrateur --}}
-                <div class="space-y-4 rounded-xl border border-brand-border bg-brand-surface-soft p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
+                {{-- Affiche en lecture seule ce que gère l'administrateur. --}}
+                <div class="space-y-4 rounded-xl border border-brand-border bg-white shadow-sm p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <flux:icon.building-office-2 class="size-4 text-brand-accent" />
@@ -141,9 +134,9 @@
 
                     <flux:input :label="__('Entité')" :value="$this->cheminEntite ?? __('Aucune entité')" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <flux:input :label="__('Profil')" :value="$utilisateur->profil?->nom ?? '—'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
-                        {{-- « Poste occupé » : la clé « Poste » désigne déjà le mode de réception (« Postal mail »). --}}
-                        <flux:input :label="__('Poste occupé')" :value="$utilisateur->poste ?: '—'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
+                        <flux:input :label="__('Profil')" :value="$utilisateur->profil?->nom ?? '-'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
+                        {{-- Distingue « Poste occupé » du mode de réception « Postal mail ». --}}
+                        <flux:input :label="__('Poste occupé')" :value="$utilisateur->poste ?: '-'" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
                     </div>
                     <flux:input :label="__('Niveau de confidentialité')" :value="__('Niveau :n', ['n' => $utilisateur->niveau_confidentialite])" :description="__('Définit le niveau d\'accès aux informations confidentielles.')" disabled class:input="bg-brand-disabled-bg! text-brand-text-secondary! dark:bg-zinc-800!" />
 
@@ -164,10 +157,9 @@
                 </div>
             </div>
 
-            {{-- Aperçu du compte — même carte que dans Utilisateurs & Accès,
-                 reflète l'état ENREGISTRÉ du compte. --}}
+            {{-- Affiche l'aperçu du compte, comme dans la page des utilisateurs, avec l'état enregistré. --}}
             <div class="space-y-4 lg:sticky lg:top-20 lg:self-start">
-                <div class="rounded-xl border border-brand-border p-4 dark:border-zinc-700">
+                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
                     <div class="flex items-center gap-3">
                         <flux:avatar circle :initials="$utilisateur->initials()" :src="$utilisateur->photoUrl()" />
                         <div class="min-w-0">
@@ -193,7 +185,7 @@
                         @endif
                         <div class="flex items-start gap-2">
                             <flux:icon.building-office-2 class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                            <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Entité') }}</dt><dd class="truncate" title="{{ $this->cheminEntite }}">{{ $utilisateur->entitePrincipale()?->name ?? '—' }}</dd></div>
+                            <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Entité') }}</dt><dd class="truncate" title="{{ $this->cheminEntite }}">{{ $utilisateur->entitePrincipale()?->name ?? '-' }}</dd></div>
                         </div>
                         <div class="flex items-start gap-2">
                             <flux:icon.lock-closed class="mt-0.5 size-4 shrink-0 text-zinc-400" />
@@ -208,9 +200,9 @@
                         </div>
                         <div class="flex items-start gap-2">
                             <flux:icon.clock class="mt-0.5 size-4 shrink-0 text-zinc-400" />
-                            <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Dernière connexion') }}</dt><dd>{{ $utilisateur->derniere_connexion_le?->format('d/m/Y H:i') ?? '—' }}</dd></div>
+                            <div class="min-w-0"><dt class="text-xs text-zinc-500">{{ __('Dernière connexion') }}</dt><dd>{{ $utilisateur->derniere_connexion_le?->format('d/m/Y H:i') ?? '-' }}</dd></div>
                         </div>
-                        {{-- 2026-11-11 — expiration du mot de passe (User::motDePasseExpireLe()). --}}
+                        {{-- Affiche l'expiration du mot de passe. --}}
                         <div class="flex items-start gap-2">
                             <flux:icon.key class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                             <div class="min-w-0">
@@ -227,9 +219,6 @@
             </div>
         </div>
 
-        {{-- « Supprimer mon compte » (kit de démarrage) retiré le 2026-10-26 :
-             dans GEC, c'est l'administrateur qui désactive un compte
-             (Utilisateurs & Accès) ; un utilisateur présent dans
-             l'historique des courriers ne doit jamais disparaître (Règle n°5). --}}
+        {{-- Retire « Supprimer mon compte », un administrateur désactivant un compte. --}}
     </x-settings.layout>
 </section>

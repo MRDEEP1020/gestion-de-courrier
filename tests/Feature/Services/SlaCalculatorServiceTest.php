@@ -9,8 +9,7 @@ use App\Services\SlaCalculatorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Module 5 — date limite SLA et statut de délai (2026-09-23, voir
-// DECISIONS.md "SLA et alertes").
+// Module 5 — date limite SLA et statut de délai.
 class SlaCalculatorServiceTest extends TestCase
 {
     use RefreshDatabase;
@@ -29,7 +28,7 @@ class SlaCalculatorServiceTest extends TestCase
         ], $attributs));
     }
 
-    // 2026-09-23 — les délais viennent de Parametre::actuel() (page
+    // les délais viennent de Parametre::actuel() (page
     // "Paramètres système", éditable sans redéploiement), plus de
     // config/gec.php. La ligne singleton met à jour son propre cache
     // (Parametre::invaliderCache()) — jamais oublier après un ->update()

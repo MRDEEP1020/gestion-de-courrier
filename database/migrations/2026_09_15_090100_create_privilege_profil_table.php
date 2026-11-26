@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Assignation d'un privilège à TOUS les utilisateurs d'un profil — voir
-// DECISIONS.md "Système de privilèges".
+// Assigne un privilège à tous les utilisateurs d'un profil.
 return new class extends Migration
 {
     public function up(): void

@@ -10,17 +10,13 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-// Module 7 — centre de notifications in-app, page complète (2026-10-05).
-// Règle n°3 — toujours paginé, jamais ->get() sur une table qui va grossir.
+// Affiche la liste paginée des notifications de l'utilisateur connecté.
 #[Title('Notifications')]
 class NotificationsIndex extends Component
 {
     use WithPagination;
 
-    // Même garde-fou que Dashboard::mount() : sans le privilège, redirection
-    // plutôt qu'un 403 brut (voir CONVENTIONS.md Règle n°6 — jamais un simple
-    // `if` dans la vue, mais ici il n'y a rien à filtrer PAR courrier,
-    // chaque utilisateur ne voit QUE ses propres notifications).
+    // Redirige l'utilisateur sans le privilège au lieu de lui montrer une erreur 403.
     public function mount(): void
     {
         if (! Auth::user()->hasPrivilege('general.notifications')) {
@@ -32,9 +28,7 @@ class NotificationsIndex extends Component
     {
         Auth::user()->notifications()->whereKey($notificationId)->whereNull('read_at')->first()?->markAsRead();
 
-        // Voir NotificationBell::marquerCommeLue() — même événement
-        // navigateur, pour que le badge de la sidebar persistante se
-        // resynchronise depuis cette page aussi.
+        // Prévient le badge de la barre latérale pour qu'il se mette à jour.
         $this->dispatch('notifications-mises-a-jour');
     }
 
@@ -45,9 +39,7 @@ class NotificationsIndex extends Component
         $this->dispatch('notifications-mises-a-jour');
     }
 
-    // 2026-10-27 — nouvelle notification reçue en direct (relayée par
-    // NotificationBell::notificationRecue()) : la liste se re-rend avec elle,
-    // sans recharger la page.
+    // Ajoute une notification reçue en direct à la liste sans recharger la page.
     #[On('notifications-mises-a-jour')]
     public function rafraichir(): void {}
 

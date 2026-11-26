@@ -14,12 +14,10 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 1/2 — "Dossier surveillé" déplacé dans l'administration
-// (2026-09-24, voir DECISIONS.md "Dossier surveillé : configuration dans
-// l'administration"). La configuration elle-même vit dans le navigateur
-// (IndexedDB) — seuls l'accès à la page, le menu et le rafraîchissement
-// automatique de Numérisation sont testables côté serveur (pas d'outil de
-// test JS dans ce projet, voir notes internes).
+// Module 1/2 — "Dossier surveillé" déplacé dans l'administration. La
+// configuration elle-même vit dans le navigateur (IndexedDB) — seuls l'accès à
+// la page, le menu et le rafraîchissement automatique de Numérisation sont
+// testables côté serveur (pas d'outil de test JS dans ce projet, voir notes internes).
 class DossierSurveilleTest extends TestCase
 {
     use RefreshDatabase;
@@ -58,7 +56,7 @@ class DossierSurveilleTest extends TestCase
             ->assertSee('Demandez à un administrateur de le configurer.');
     }
 
-    // Retour de l'utilisateur (2026-09-24) : le tableau des imports ne se
+    // Retour de l'utilisateur : le tableau des imports ne se
     // mettait à jour qu'en rechargeant la page.
     public function test_un_import_automatique_apparait_dans_le_tableau_sans_recharger(): void
     {

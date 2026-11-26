@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 7 — centre de notifications in-app (2026-10-05).
+// Module 7 — centre de notifications in-app.
 class NotificationBellTest extends TestCase
 {
     use RefreshDatabase;
@@ -59,12 +59,11 @@ class NotificationBellTest extends TestCase
         $utilisateur->notify(new CourrierEnRetardNotification($courrier, enRetard: true));
         $id = $utilisateur->notifications()->first()->id;
 
-        // 2026-10-12 — 'bg-brand-danger' n'est plus un proxy fiable pour "le
-        // badge de compteur a disparu" depuis que chaque notification porte
-        // SA PROPRE pastille de couleur (voir notification-bell.blade.php,
-        // retour utilisateur "i can't disting between them") : une
-        // notification "en retard" (danger) GARDE cette classe sur sa
-        // pastille même une fois lue, seul le compteur doit disparaître.
+        // 'bg-brand-danger' n'est plus un proxy fiable pour "le badge de
+        // compteur a disparu" depuis que chaque notification porte SA PROPRE
+        // pastille de couleur : une notification "en retard" (danger) GARDE
+        // cette classe sur sa pastille même une fois lue, seul le compteur doit
+        // disparaître.
         Livewire::actingAs($utilisateur)
             ->test(NotificationBell::class)
             ->call('marquerCommeLue', $id)
@@ -87,8 +86,8 @@ class NotificationBellTest extends TestCase
         $this->assertSame(0, $utilisateur->fresh()->unreadNotifications()->count());
     }
 
-    // Règle n°6 — jamais les notifications d'un autre utilisateur, même par
-    // un ID de notification deviné/passé côté client.
+    // Jamais les notifications d'un autre utilisateur, même par un ID de
+    // notification deviné/passé côté client.
     public function test_marquer_comme_lue_ne_touche_jamais_la_notification_dun_autre_utilisateur(): void
     {
         $utilisateur = $this->utilisateurAvecPrivilege('general.notifications');

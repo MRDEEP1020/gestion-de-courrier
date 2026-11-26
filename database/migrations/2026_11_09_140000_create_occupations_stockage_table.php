@@ -4,9 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Module 9 — occupation du stockage (2026-11-09, demande « on doit aussi
-// pouvoir voir l'espace de stockage », voir DECISIONS.md) : une ligne par
-// calcul (CalculerOccupationStockageJob), ce qui donne aussi l'évolution.
+// Crée une ligne par calcul de l'occupation du stockage, ce qui donne aussi l'évolution.
 return new class extends Migration
 {
     public function up(): void
@@ -16,7 +14,7 @@ return new class extends Migration
             $table->timestamp('calcule_le')->index();
             $table->unsignedInteger('fichiers');
             $table->unsignedBigInteger('octets');
-            // {type: {fichiers, octets}} — documents, pièces jointes, PDF/A…
+            // Détaille documents, pièces jointes et PDF/A.
             $table->json('par_type');
             $table->unsignedInteger('sauvegarde_fichiers')->nullable();
             $table->unsignedBigInteger('sauvegarde_octets')->nullable();

@@ -11,18 +11,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class CourrierAccuseReceptionController extends Controller
 {
-    // Module 1 — "Cas particulier : courrier confidentiel" (specifications-modules-GEC.md) :
-    // "un accusé de réception est généré et remis au déposant... c'est la
-    // seule preuve documentée de ce courrier" — document dédié, distinct du
-    // bordereau général (CourrierBordereauController), volontairement minimal
-    // (jamais l'objet réel, jamais le contenu — il n'y en a pas ici).
+    // Génère l'accusé de réception d'un courrier confidentiel, volontairement minimal.
     public function __invoke(Courrier $courrier): Response
     {
         Gate::authorize('imprimerAccuseReception', $courrier);
 
-        // N'a de sens que pour un courrier réellement passé par le flux
-        // confidentiel — pas un document générique consultable par ID pour
-        // n'importe quel courrier.
+        // Refuse un courrier qui n'est pas passé par le flux confidentiel.
         if ($courrier->confidentialite <= 1) {
             throw new NotFoundHttpException;
         }
@@ -32,7 +26,7 @@ class CourrierAccuseReceptionController extends Controller
         $pdf = Pdf::loadView('pdf.accuse-reception', ['courrier' => $courrier, 'auteur' => $auteur])
             ->setPaper('a5');
 
-        // 2026-10-30 — journal des consultations (conformité de l'archivage).
+        // Inscrit la consultation dans le journal.
         CourrierConsultation::enregistrer($courrier->id, 'impression');
 
         return $pdf->stream("accuse-reception-{$courrier->numero_reference}.pdf");

@@ -19,8 +19,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-// Module 5/7 — alertes SLA et relances automatiques (2026-09-23, voir
-// DECISIONS.md "SLA et alertes").
+// Module 5/7 — alertes SLA et relances automatiques.
 class SendMailAlertJobTest extends TestCase
 {
     use RefreshDatabase;
@@ -69,7 +68,7 @@ class SendMailAlertJobTest extends TestCase
         app()->call([new SendMailAlertJob, 'handle']);
     }
 
-    // Règle n°7 — le job se dispatche bien sur la queue.
+    // Le job se dispatche bien sur la queue.
     public function test_le_job_se_dispatche_sur_la_queue(): void
     {
         Queue::fake();
@@ -160,7 +159,7 @@ class SendMailAlertJobTest extends TestCase
         Notification::assertSentToTimes($this->responsable, CourrierEnRetardNotification::class, 1);
     }
 
-    // 2026-11-11 (« like in the clock phone ») — intervalle en heures, compté
+    // (« like in the clock phone ») — intervalle en heures, compté
     // depuis le début de l'heure du dernier envoi : le job passe chaque
     // heure à quelques secondes près, la relance ne glisse pas d'une heure.
     public function test_une_relance_en_heures_tombe_a_lheure_pile_sans_glisser(): void
@@ -185,7 +184,7 @@ class SendMailAlertJobTest extends TestCase
         Notification::assertSentToTimes($this->collaborateur, CourrierEnRetardNotification::class, 3);
     }
 
-    // 2026-11-10 — les canaux ne se coupent plus que par l'administrateur
+    // les canaux ne se coupent plus que par l'administrateur
     // (privilège general.choisir_canaux_notification) : coupés puis remis
     // dans Paramètres système ; le rythme personnel reste celui du collaborateur.
     public function test_une_relance_desactivee_peut_reprendre_sans_attendre_le_delai_global(): void
@@ -220,7 +219,7 @@ class SendMailAlertJobTest extends TestCase
         Notification::assertSentTo($this->collaborateur, CourrierEnRetardNotification::class, fn ($n) => ! $n->enRetard);
     }
 
-    // Règle n°6 — jamais d'alerte vers qui ne peut pas voir le courrier.
+    // Jamais d'alerte vers qui ne peut pas voir le courrier.
     public function test_un_courrier_trop_confidentiel_nest_pas_envoye_a_un_niveau_insuffisant(): void
     {
         Notification::fake();
@@ -229,7 +228,7 @@ class SendMailAlertJobTest extends TestCase
         $this->executer();
 
         Notification::assertNothingSent();
-        // Tracé quand même (Règle n°5), et marqué pour ne pas boucler.
+        // Tracé quand même, et marqué pour ne pas boucler.
         $this->assertDatabaseHas('courrier_historiques', ['courrier_id' => $courrier->id, 'action' => 'alerte_retard']);
         $this->assertNotNull($courrier->fresh()->alerte_retard_le);
     }
@@ -245,7 +244,7 @@ class SendMailAlertJobTest extends TestCase
         $this->assertStringContainsString($courrier->numero_reference, $mail->subject);
     }
 
-    // ===== Escalade (2026-10-05, Module 7, "escalade... configurable selon
+    // ===== Escalade (Module 7, "escalade... configurable selon
     // le niveau de retard") =====
 
     public function test_escalade_desactivee_par_defaut_ne_notifie_personne_de_plus(): void
@@ -304,11 +303,11 @@ class SendMailAlertJobTest extends TestCase
         Parametre::actuel()->update(['sla_escalade_jours' => 3]);
         Parametre::invaliderCache();
 
-        // Règle n°6 — l'escalade reste soumise à CourrierPolicy::view() comme
-        // tout destinataire d'alerte : un simple "Responsable de service"
-        // d'un AUTRE service n'y suffit pas (courriers.voir_service n'accorde
-        // que SON PROPRE service) ; le niveau hiérarchique supérieur a donc
-        // besoin d'une visibilité plus large, ici courriers.voir_tout.
+        // L'escalade reste soumise à CourrierPolicy::view() comme tout
+        // destinataire d'alerte : un simple "Responsable de service" d'un AUTRE
+        // service n'y suffit pas (courriers.voir_service n'accorde que SON
+        // PROPRE service); le niveau hiérarchique supérieur a donc besoin d'une
+        // visibilité plus large, ici courriers.voir_tout.
         $directeur = User::factory()->create(['profil_id' => Profil::where('nom', 'Responsable de service')->value('id')]);
         Privilege::where('cle', 'courriers.voir_tout')->firstOrFail()->users()->attach($directeur->id);
         $departement = OrganizationUnit::factory()->create(['type' => OrganizationUnit::TYPE_DEPARTMENT, 'responsible_user_id' => $directeur->id]);
@@ -342,7 +341,7 @@ class SendMailAlertJobTest extends TestCase
         $this->assertNotNull($courrier->fresh()->alerte_escalade_le);
     }
 
-    // 2026-11-10 — le responsable qui traite lui-même reçoit ses relances
+    // le responsable qui traite lui-même reçoit ses relances
     // « en retard », mais l'escalade ne va qu'au niveau supérieur.
     public function test_escalade_nest_pas_adressee_au_responsable_qui_traite_lui_meme(): void
     {

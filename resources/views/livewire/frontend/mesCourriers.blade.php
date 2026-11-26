@@ -9,9 +9,7 @@
         </div>
     </div>
 
-    {{-- 2026-10-23 (voir DECISIONS.md "Transfert direct au service et
-         acceptation") — 3 étapes : à transférer (ou refusé, à réorienter),
-         en attente d'acceptation par le service, accepté. --}}
+    {{-- Répartit les courriers en trois étapes : à transférer, en attente d'acceptation, et acceptés. --}}
     <div class="mt-6 flex flex-wrap gap-2">
         <flux:button size="sm" :variant="$onglet === 'en_attente_de_transfert' ? 'primary' : 'ghost'" wire:click="changerOnglet('en_attente_de_transfert')">
             {{ __('À transférer') }}
@@ -24,10 +22,7 @@
         </flux:button>
     </div>
 
-    {{-- 2026-10-30 (« they have to also see the search and filter inside Mes
-         courriers ») — l'agent n'a plus « Tous les courriers » au menu :
-         recherche toujours visible, autres filtres repliés (dépliés d'office
-         si l'un d'eux est actif), appliqués dans l'onglet courant. --}}
+    {{-- Garde la recherche et les filtres toujours visibles, l'agent n'ayant plus « Tous les courriers ». --}}
     <div class="mt-4 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
         x-data="{ filtres: {{ $this->filtresActifs() ? 'true' : 'false' }} }">
         <div class="flex items-center gap-3">
@@ -72,8 +67,8 @@
                     <flux:select.option value="cette_annee">{{ __('Cette année') }}</flux:select.option>
                 </flux:select>
 
-                <flux:input type="date" wire:model.live="dateDebut" :label="__('Date de réception — du')" />
-                <flux:input type="date" wire:model.live="dateFin" :label="__('Date de réception — au')" />
+                <flux:input type="date" wire:model.live="dateDebut" :label="__('Date de réception - du')" />
+                <flux:input type="date" wire:model.live="dateFin" :label="__('Date de réception - au')" />
             </div>
 
             <div class="mt-4">
@@ -97,10 +92,7 @@
             @endif
         </flux:text>
     @else
-        {{-- Actions groupées : transfert vers UN service (onglet "À
-             transférer"), remise des originaux (onglet "Acceptés"). Toujours
-             dans un <flux:checkbox.group> (jamais wire:model direct sur une
-             case isolée). --}}
+        {{-- Regroupe les actions groupées : transfert vers un service et remise des originaux. --}}
         @if ($onglet === 'en_attente_de_transfert')
             <div class="mt-4 flex items-center gap-2">
                 <flux:modal.trigger name="transferer-selection-modal">
@@ -136,8 +128,7 @@
                 </flux:modal.trigger>
             </div>
 
-            {{-- 2026-10-23 — vraie modale plutôt que la boîte de confirmation
-                 du navigateur (retour utilisateur). --}}
+            {{-- Utilise une vraie fenêtre plutôt que la boîte de confirmation du navigateur. --}}
             <flux:modal name="remise-originaux-modal" class="w-full max-w-md">
                 <div class="space-y-4">
                     <flux:heading size="lg">{{ __('Originaux papier remis ?') }}</flux:heading>
@@ -154,21 +145,15 @@
 
         <flux:heading level="2" class="mt-4 text-base">{{ __('Liste des courriers') }} ({{ $this->courriers->total() }})</flux:heading>
 
-        {{-- Format de tableau commun (2026-10-29, « same format on all the
-             tables of the project ») — celui de « Tous les courriers » (voir le
-             commentaire de courrierList.blade.php). Lignes sur UNE seule
-             ligne : un refus par un service devient un badge à côté de
-             l'objet, son motif complet au survol (et sur la fiche). --}}
+        {{-- Met le tableau au même format que « Tous les courriers ». --}}
         @php $sansCase = $onglet === 'en_cours_de_transfert'; @endphp
         <flux:checkbox.group wire:model.live="selection">
             <div class="@container mt-3 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <table class="w-full text-sm">
-                    <thead class="border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
+                    <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                         <tr>
                             @unless ($sansCase)
-                                {{-- 2026-10-30 (« there is no select all button ») — coche
-                                     toutes les cases de la page (seulement les courriers sur
-                                     lesquels l'agent peut agir : seules ces lignes ont une case). --}}
+                                {{-- Coche toutes les cases de la page, seulement pour les courriers sur lesquels l'agent peut agir. --}}
                                 <th class="relative w-4 py-3 pl-4 pr-3">
                                     <flux:checkbox.all :aria-label="__('Tout sélectionner')" />
                                 </th>
@@ -188,17 +173,17 @@
                         @foreach ($this->courriers as $courrier)
                             @php
                                 $transfert = $courrier->dernierTransfert;
-                                $serviceLigne = $courrier->service?->nom ?? __('—');
+                                $serviceLigne = $courrier->service?->nom ?? __('-');
                             @endphp
-                            <tr class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800" onclick="window.location='{{ route('courriers.show', $courrier->id) }}'">
+                            <tr class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800" x-on:click="window.location = '{{ route('courriers.show', $courrier->id) }}'">
                                 @if ($onglet === 'en_attente_de_transfert')
-                                    <td class="py-4 pl-4 pr-3" onclick="event.stopPropagation()">
+                                    <td class="py-4 pl-4 pr-3" x-on:click.stop="">
                                         @can('transferer', $courrier)
                                             <flux:checkbox value="{{ $courrier->id }}" :aria-label="__('Sélectionner :ref', ['ref' => $courrier->numero_reference])" />
                                         @endcan
                                     </td>
                                 @elseif ($onglet === 'acceptes')
-                                    <td class="py-4 pl-4 pr-3" onclick="event.stopPropagation()">
+                                    <td class="py-4 pl-4 pr-3" x-on:click.stop="">
                                         @can('marquerOriginalRemis', $courrier)
                                             <flux:checkbox value="{{ $courrier->id }}" :aria-label="__('Sélectionner :ref', ['ref' => $courrier->numero_reference])" />
                                         @endcan
@@ -210,7 +195,7 @@
                                 <td class="w-[56%] min-w-32 py-4 pr-3 @min-[60rem]:pr-5">
                                     <div class="flex w-0 min-w-full items-center gap-1.5">
                                         <span class="min-w-0 truncate" title="{{ $courrier->objet }}">{{ $courrier->objet }}</span>
-                                        {{-- Refusé par un service : à réorienter, avec son motif. --}}
+                                        {{-- Signale un courrier refusé par un service, à réorienter avec son motif. --}}
                                         @if ($onglet === 'en_attente_de_transfert' && $transfert?->estRefuse())
                                             <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-brand-warning-light px-1.5 py-0.5 text-xs font-semibold text-brand-warning-dark" title="{{ __('Refusé par :service : :motif', ['service' => $transfert->service?->nom, 'motif' => $transfert->motif_refus]) }}">
                                                 {{ __('Refusé par :service', ['service' => $transfert->service?->nom]) }}
@@ -221,12 +206,12 @@
                                 <td class="w-[18%] min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">
                                     <div class="w-0 min-w-full truncate" title="{{ $courrier->type_document }}">{{ $courrier->type_document }}</div>
                                 </td>
-                                {{-- service null-safe : un courrier à transférer n'a pas encore de service. --}}
+                                {{-- Tolère l'absence de service d'un courrier à transférer. --}}
                                 <td class="w-[26%] min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">
                                     <div class="w-0 min-w-full truncate" title="{{ $serviceLigne }}">{{ $serviceLigne }}</div>
                                 </td>
                                 @if ($onglet === 'acceptes')
-                                    <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">{{ $transfert?->numero_decharge ?? __('—') }}</td>
+                                    <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">{{ $transfert?->numero_decharge ?? __('-') }}</td>
                                     <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
                                         @if ($transfert?->original_remis_le)
                                             <span class="inline-flex items-center rounded-md bg-brand-success-light px-2 py-0.5 text-xs font-semibold text-brand-success-dark">{{ __('Remis') }}</span>

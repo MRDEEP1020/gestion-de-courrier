@@ -4,10 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-// Module 9 — empreinte SHA-256 d'un fichier stocké (2026-10-30, conformité de
-// l'archivage) : scellée au premier passage, revérifiée chaque jour par
-// VerifierIntegriteFichiersJob. Une empreinte qui ne correspond plus au
-// contenu = fichier altéré sur le stockage.
+// Empreinte SHA-256 d'un fichier, scellée au premier passage et revérifiée chaque jour pour détecter une altération.
 class EmpreinteFichier extends Model
 {
     public $timestamps = false;

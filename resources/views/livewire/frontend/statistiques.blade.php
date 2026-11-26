@@ -1,285 +1,184 @@
-{{-- Module 10 étendu — « Dashboard statistiques » façon Power BI (2026-10-30,
-     voir DECISIONS.md). Sections : indicateurs, flux et délais (période),
-     circuit et ancienneté (aujourd'hui), répartition des courriers reçus,
-     charge par personne, détail par service. Un clic sur une barre, une
-     colonne ou une ligne de tableau filtre toute la page (puces retirables,
-     gardées dans l'URL) ; le graphique cliqué garde toutes ses barres et met
-     la sélection en évidence. Graphiques : components/stats/* (guide de
-     visualisation : barres fines, grille fine, info-bulles, tableaux). --}}
+{{-- Affiche l'analyse : neuf chiffres clés puis une comparaison en barres ou en anneau. --}}
 @php
-    $calculeLe = $this->calculeLe;
-    $carte = 'rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
-    $enTeteTableau = 'border-b-2 border-brand-navy text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400';
-    $jours = fn ($n) => $n === null ? '—' : __(':n j', ['n' => str_replace('.', ',', (string) $n)]);
+    $carte = 'rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
+    $marine = '#15296B'; $or = '#D4A72C'; $bleu = '#2563EB'; $vert = '#16A34A'; $rouge = '#DC2626'; $ambre = '#F59E0B'; $ardoise = '#64748B';
+    $ch = $this->chiffres;
+    $d = $this->delais;
+    $teintes = [$marine, $or, $bleu, '#94A3B8', '#0EA5E9', '#B45309', $vert, '#7C3AED'];
+    $titre = fn (string $t) => '<div class="mb-3 flex items-center gap-2"><span class="h-5 w-1 rounded-full" style="background:#D4A72C"></span><h2 class="text-lg font-semibold">'.e($t).'</h2></div>';
 @endphp
 
-<section class="statistiques w-full space-y-6">
+
+<div class="w-full space-y-6 p-6" x-data="{ avance: {{ ($this->filtresActifs > 2) ? 'true' : 'false' }} }">
+
+    {{-- ===== Barre d'outils ===== --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                <flux:icon.chart-bar class="size-5" />
-            </div>
+        <div class="titre-avec-barre flex items-stretch gap-3">
+            <span class="w-1 rounded-full" style="background: linear-gradient(180deg, #D4A72C, #15296B)"></span>
             <div>
-                <flux:heading level="1">{{ __('Dashboard statistiques') }}</flux:heading>
-                <flux:subheading>{{ __('Volumes, délais et retards des courriers de votre périmètre. Cliquez sur une barre pour filtrer toute la page.') }}</flux:subheading>
+                <flux:heading size="xl" level="1">{{ __('Analyse et rapport') }}</flux:heading>
+                <p class="mt-1 text-sm text-zinc-600">{{ now()->translatedFormat('l j F Y') }} · {{ __(':n courrier(s)', ['n' => $this->total]) }}</p>
             </div>
+            @php $actif = \App\Services\EtatSysteme::planificateurActif(); @endphp
+            <span class="ms-2 self-center rounded-full px-3 py-1 text-xs font-semibold" style="background: {{ $actif ? '#DCFCE7' : '#FEF3C7' }}; color: {{ $actif ? '#166534' : '#92400E' }}">
+                <span class="me-1 inline-block size-1.5 rounded-full align-middle" style="background: {{ $actif ? '#16A34A' : '#F59E0B' }}"></span>{{ $actif ? __('Système opérationnel') : __('Planificateur arrêté') }}
+            </span>
         </div>
-        @if ($calculeLe)
-            <flux:text class="text-xs text-zinc-500">{{ __('Chiffres mis à jour :quand', ['quand' => $calculeLe->diffForHumans()]) }}</flux:text>
+        @if ($this->peutExporter())
+            <flux:dropdown align="end">
+                <flux:button variant="primary" icon="arrow-down-tray" icon:trailing="chevron-down" class="!bg-[#15296B] hover:!bg-[#1C3480]">{{ __('Exporter le rapport') }}</flux:button>
+                <flux:menu>
+                    <flux:menu.item icon="table-cells" wire:click="exporterCsv">{{ __('Excel (CSV)') }}</flux:menu.item>
+                    <flux:menu.item icon="document-text" wire:click="exporterPdf">{{ __('PDF') }}</flux:menu.item>
+                </flux:menu>
+            </flux:dropdown>
         @endif
     </div>
 
-    {{-- Filtres : une rangée au-dessus de tout ce qu'ils filtrent, puis les
-         filtres posés au clic, sous forme de puces retirables. --}}
-    <div class="space-y-3">
+    {{-- ===== Filtres de base et avancés ===== --}}
+    <div class="{{ $carte }} p-4">
         <div class="flex flex-wrap items-end gap-3">
-            <div class="w-full sm:w-60">
-                <flux:select wire:model.live="periode" :label="__('Période')">
-                    <flux:select.option value="ce_mois">{{ __('Ce mois') }}</flux:select.option>
-                    <flux:select.option value="3_mois">{{ __('3 derniers mois') }}</flux:select.option>
-                    <flux:select.option value="12_mois">{{ __('12 derniers mois') }}</flux:select.option>
-                    <flux:select.option value="cette_annee">{{ __('Cette année') }}</flux:select.option>
-                    <flux:select.option value="annee_precedente">{{ __('Année précédente') }}</flux:select.option>
-                </flux:select>
+            <div class="w-48"><flux:select wire:model.live="periode" :label="__('Période')">
+                <flux:select.option value="jour">{{ __('Aujourd\'hui') }}</flux:select.option>
+                <flux:select.option value="semaine">{{ __('Cette semaine') }}</flux:select.option>
+                <flux:select.option value="mois">{{ __('Ce mois-ci') }}</flux:select.option>
+                <flux:select.option value="annee">{{ __('Cette année') }}</flux:select.option>
+                <flux:select.option value="30_jours">{{ __('30 derniers jours') }}</flux:select.option>
+                <flux:select.option value="3_mois">{{ __('3 derniers mois') }}</flux:select.option>
+                <flux:select.option value="6_mois">{{ __('6 derniers mois') }}</flux:select.option>
+                <flux:select.option value="12_mois">{{ __('12 derniers mois') }}</flux:select.option>
+                <flux:select.option value="tout">{{ __('Toute la période') }}</flux:select.option>
+                <flux:select.option value="perso">{{ __('Dates personnalisées') }}</flux:select.option>
+            </flux:select></div>
+            @if ($periode === 'perso')
+                <div class="w-40"><flux:input type="date" wire:model.live="dateDebut" :label="__('Du')" /></div>
+                <div class="w-40"><flux:input type="date" wire:model.live="dateFin" :label="__('Au')" /></div>
+            @endif
+            <div class="w-60"><flux:select wire:model.live="service" :label="__('Service')">
+                <flux:select.option value="">{{ __('Tous les services') }}</flux:select.option>
+                @foreach ($this->services as $s)<flux:select.option value="{{ $s->id }}">{{ $s->nom }}</flux:select.option>@endforeach
+            </flux:select></div>
+            <div class="w-48"><flux:select wire:model.live="sens" :label="__('Sens')">
+                <flux:select.option value="">{{ __('Entrants et sortants') }}</flux:select.option>
+                <flux:select.option value="entrant">{{ __('Entrants') }}</flux:select.option>
+                <flux:select.option value="sortant">{{ __('Sortants') }}</flux:select.option>
+            </flux:select></div>
+            <div class="ms-auto flex items-center gap-2">
+                <flux:button size="sm" variant="subtle" icon="adjustments-horizontal" x-on:click="avance = ! avance">
+                    {{ __('Filtres avancés') }}
+                    @if ($this->filtresActifs > 2)<span class="ms-1 rounded-full px-1.5 text-xs text-white" style="background:#15296B">{{ $this->filtresActifs - 2 }}</span>@endif
+                </flux:button>
+                @if ($this->filtresActifs)
+                    <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="reinitialiserFiltres">{{ __('Réinitialiser') }}</flux:button>
+                @endif
             </div>
-            @if ($this->servicesDisponibles->count() > 1)
-                <div class="w-full sm:w-72">
-                    <flux:select wire:model.live="serviceId" :label="__('Service')">
-                        <flux:select.option value="">{{ $this->perimetre === null ? __('Tous les services') : __('Tous mes services') }}</flux:select.option>
-                        @foreach ($this->servicesDisponibles as $service)
-                            <flux:select.option value="{{ $service->id }}">{{ $service->nom }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
+        </div>
+        <div x-show="avance" x-collapse x-cloak class="mt-4 grid gap-4 border-t border-brand-border pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <flux:select wire:model.live="type" :label="__('Type de document')">
+                <flux:select.option value="">{{ __('Tous les types') }}</flux:select.option>
+                @foreach ($this->typesDisponibles as $tp)<flux:select.option value="{{ $tp }}">{{ $tp }}</flux:select.option>@endforeach
+            </flux:select>
+            <flux:select wire:model.live="mode" :label="__('Mode de réception')">
+                <flux:select.option value="">{{ __('Tous les modes') }}</flux:select.option>
+                <flux:select.option value="depot_physique">{{ __('Dépôt physique') }}</flux:select.option>
+                <flux:select.option value="email">{{ __('Email') }}</flux:select.option>
+                <flux:select.option value="poste">{{ __('Poste') }}</flux:select.option>
+                <flux:select.option value="fax">{{ __('Fax') }}</flux:select.option>
+            </flux:select>
+            <flux:select wire:model.live="priorite" :label="__('Priorité')">
+                <flux:select.option value="">{{ __('Toutes les priorités') }}</flux:select.option>
+                <flux:select.option value="basse">{{ __('Basse') }}</flux:select.option>
+                <flux:select.option value="normale">{{ __('Normale') }}</flux:select.option>
+                <flux:select.option value="haute">{{ __('Haute') }}</flux:select.option>
+                <flux:select.option value="urgente">{{ __('Urgente') }}</flux:select.option>
+            </flux:select>
+            <flux:select wire:model.live="etape" :label="__('Étape actuelle')">
+                <flux:select.option value="">{{ __('Toutes les étapes') }}</flux:select.option>
+                @foreach (\App\Livewire\Backend\Statistiques::ETAPES as $cle => $e)<flux:select.option value="{{ $cle }}">{{ __($e[0]) }}</flux:select.option>@endforeach
+            </flux:select>
+            <flux:select wire:model.live="statut" :label="__('Statut précis')">
+                <flux:select.option value="">{{ __('Tous les statuts') }}</flux:select.option>
+                @foreach (\App\Models\Courrier::LIBELLES_STATUT as $cle => $libelle)<flux:select.option value="{{ $cle }}">{{ __($libelle) }}</flux:select.option>@endforeach
+            </flux:select>
+            <flux:select wire:model.live="confidentialite" :label="__('Confidentialité')">
+                <flux:select.option value="">{{ __('Tous les niveaux') }}</flux:select.option>
+                @for ($niv = 1; $niv <= \App\Models\User::niveauConfidentialiteMax(); $niv++)<flux:select.option value="{{ $niv }}">{{ __('Niveau :n', ['n' => $niv]) }}</flux:select.option>@endfor
+            </flux:select>
+        </div>
+    </div>
+
+    @if ($this->total === 0)
+        <div class="{{ $carte }} p-10 text-center"><flux:text>{{ __('Aucun courrier sur cette période.') }}</flux:text></div>
+    @else
+        {{-- ===== Neuf chiffres clés ===== --}}
+        @php
+            $kpi = fn (string $libelle, $valeur, string $note, string $couleur) => '<div class="'.$carte.' p-4" style="border-inline-start: 4px solid '.$couleur.'">'
+                .'<p class="text-[11px] font-medium uppercase tracking-wider text-zinc-600">'.e($libelle).'</p>'
+                .'<p class="mt-1 text-3xl font-semibold tabular-nums" style="color:'.$couleur.'">'.e((string) $valeur).'</p>'
+                .'<p class="mt-1 truncate text-xs text-zinc-600">'.e($note).'</p></div>';
+        @endphp
+        <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+            {!! $kpi(__('Total courriers'), $ch['total'], __('sur la période'), $marine) !!}
+            {!! $kpi(__('Courriers reçus'), $ch['recus'], __('entrants'), $bleu) !!}
+            {!! $kpi(__('Courriers sortants'), $ch['sortants'], __('envoyés'), $or) !!}
+            {!! $kpi(__('En retard'), $ch['retard'], __('échéance dépassée'), $ch['retard'] ? $rouge : $vert) !!}
+            {!! $kpi(__('En attente'), $ch['attente'], __('transfert ou information'), $ambre) !!}
+        </div>
+        <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            {!! $kpi(__('Délai moyen de traitement'), $d['jours'] !== null ? $d['jours'].' j' : '—', $d['tauxRespect'] !== null ? __(':n % dans les délais', ['n' => $d['tauxRespect']]) : __('aucun courrier clôturé'), $marine) !!}
+            {!! $kpi(__('Terminés cette semaine'), $ch['terminesSemaine'], __('clôturés depuis lundi'), $vert) !!}
+            {!! $kpi(__('Courriers urgents'), $ch['urgents'], __('encore ouverts'), $ch['urgents'] ? $rouge : $vert) !!}
+            {!! $kpi(__('Total archivés'), $ch['archives'], __('conservés'), $ardoise) !!}
+        </div>
+
+        {{-- ===== Comparaison : tous les graphiques, chacun dans sa forme ===== --}}
+        <section>
+            {!! $titre(__('Comparaison')) !!}
+            @php $graphiques = $this->graphiques; @endphp
+            @if ($graphiques === [])
+                <div class="{{ $carte }} p-6"><flux:text>{{ __('Aucune donnée à comparer sur la période.') }}</flux:text></div>
+            @else
+                <div class="grid gap-4 xl:grid-cols-2">
+                    @foreach ($graphiques as $g)
+                        @php
+                            $donnees = $g['donnees']; $unite = $g['unite'];
+                            $maxi = max(1, max($donnees));
+                            $somme = max(1, array_sum($donnees));
+                            $fmt = fn ($v) => $unite === 'j' ? rtrim(rtrim(number_format($v, 1, ',', ''), '0'), ',').' j' : (string) $v;
+                        @endphp
+                        <div class="{{ $carte }} p-6">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-black">{{ __($g['titre']) }}</h3><span class="mb-1 mt-1 block h-0.5 w-10 rounded" style="background: linear-gradient(90deg, #15296B, #D4A72C)"></span>
+
+                            @if ($g['forme'] === 'anneau')
+                                @php
+                                    $cumul = 0; $arcs = [];
+                                    foreach ($donnees as $v) { $arcs[] = $teintes[count($arcs) % 8].' '.round(360 * $cumul / $somme, 2).'deg '.round(360 * ($cumul += $v) / $somme, 2).'deg'; }
+                                @endphp
+                                <div class="mt-4 flex flex-wrap items-center gap-6">
+                                    <div class="relative size-40 shrink-0">
+                                        <div class="size-full rounded-full" style="background: conic-gradient({{ implode(', ', $arcs) }}); mask: radial-gradient(circle, transparent 50px, #000 51px); -webkit-mask: radial-gradient(circle, transparent 50px, #000 51px)"></div>
+                                        <div class="absolute inset-0 flex flex-col items-center justify-center"><span class="text-2xl font-semibold tabular-nums">{{ $somme }}</span><span class="text-xs text-zinc-600">{{ __('au total') }}</span></div>
+                                    </div>
+                                    <ul class="min-w-48 flex-1 space-y-2 text-sm">
+                                        @foreach ($donnees as $libelle => $v)
+                                            <li class="flex items-center justify-between gap-3"><span class="flex min-w-0 items-center gap-2"><span class="size-3 shrink-0 rounded-full" style="background: {{ $teintes[$loop->index % 8] }}"></span><span class="truncate" title="{{ $libelle }}">{{ $libelle }}</span></span><strong class="whitespace-nowrap tabular-nums">{{ $v }} · {{ round(100 * $v / $somme) }} %</strong></li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @else
+                                <ul class="mt-4 space-y-3">
+                                    @foreach ($donnees as $libelle => $v)
+                                        <li class="grid grid-cols-[10rem_1fr_3.5rem] items-center gap-3 text-sm"><span class="truncate" title="{{ $libelle }}">{{ $libelle }}</span><div class="h-3 rounded-full bg-zinc-100"><div class="h-3 rounded-full" style="width: {{ max(2, 100 * $v / $maxi) }}%; background: {{ $marine }}"></div></div><span class="text-right font-semibold tabular-nums">{{ $fmt($v) }}</span></li>
+                                    @endforeach
+                                </ul>
+                                @if ($unite === 'j')
+                                    <p class="mt-3 text-xs text-zinc-600">{{ __('Moyenne de chaque service, en jours, sur ses courriers clôturés.') }}</p>
+                                @endif
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
-        </div>
-
-        @if ($this->filtresActifs !== [])
-            <div class="flex flex-wrap items-center gap-2">
-                <flux:text class="text-sm text-zinc-500">{{ __('Filtres :') }}</flux:text>
-                @foreach ($this->filtresActifs as $puce)
-                    <button type="button" wire:click="retirerFiltre('{{ $puce['dimension'] }}')" wire:key="puce-{{ $puce['dimension'] }}"
-                        aria-label="{{ __('Retirer le filtre :nom', ['nom' => $puce['nom'].' : '.$puce['valeur']]) }}"
-                        class="inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-surface-soft px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700">
-                        <span class="text-zinc-500">{{ $puce['nom'] }} :</span>
-                        <span class="font-medium text-brand-text-primary">{{ $puce['valeur'] }}</span>
-                        <flux:icon.x-mark variant="micro" class="size-4 text-zinc-500" />
-                    </button>
-                @endforeach
-                <flux:button size="sm" variant="ghost" wire:click="effacerFiltres">{{ __('Tout effacer') }}</flux:button>
-            </div>
-        @endif
-    </div>
-
-    @if ($this->perimetre === [])
-        <flux:callout icon="information-circle">
-            <flux:callout.text>{{ __('Aucun service n\'est rattaché à votre compte : il n\'y a pas de statistiques à afficher.') }}</flux:callout.text>
-        </flux:callout>
-    @elseif ($calculeLe === null)
-        <flux:callout icon="clock">
-            <flux:callout.heading>{{ __('Statistiques en cours de calcul') }}</flux:callout.heading>
-            <flux:callout.text>{{ __('Elles seront prêtes dans quelques instants : rechargez la page.') }}</flux:callout.text>
-        </flux:callout>
-    @else
-        @php
-            $indicateurs = $this->indicateurs;
-            $fluxMensuels = $this->flux;
-            // 'couleur' : repère de la phase (reçu bleu, clôturé vert, en retard
-            // rouge) à côté du libellé — le texte garde ses couleurs de texte.
-            $tuiles = [
-                ['libelle' => __('Courriers reçus'), 'valeur' => number_format($indicateurs['recus'], 0, ',', ' '), 'aide' => null, 'couleur' => 'var(--serie-recu)'],
-                ['libelle' => __('Courriers envoyés'), 'valeur' => number_format($indicateurs['envoyes'], 0, ',', ' '), 'aide' => null, 'couleur' => null],
-                ['libelle' => __('Courriers traités'), 'valeur' => number_format($indicateurs['traites'], 0, ',', ' '), 'aide' => null, 'couleur' => 'var(--serie-cloture)'],
-                ['libelle' => __('Délai moyen'), 'valeur' => $jours($indicateurs['delaiMoyen']), 'aide' => __('de la réception à la clôture'), 'couleur' => null],
-                ['libelle' => __('Dans les délais'), 'valeur' => $indicateurs['dansLesDelais'] === null ? '—' : $indicateurs['dansLesDelais'].' %', 'aide' => __('des courriers traités'), 'couleur' => 'var(--serie-cloture)'],
-                ['libelle' => __('En retard'), 'valeur' => number_format($indicateurs['enRetard'], 0, ',', ' '), 'aide' => __('aujourd\'hui, sur :n en cours', ['n' => $indicateurs['enCours']]), 'couleur' => 'var(--serie-retard)'],
-            ];
-            // Repère coloré d'une colonne de tableau (même code couleur).
-            $repere = fn (string $couleur) => '<span class="mr-1.5 inline-block size-2 rounded-full align-middle" style="background: '.$couleur.'"></span>';
-        @endphp
-
-        {{-- Rechargement : le contenu reste en place, atténué (pas de saut). --}}
-        <div class="space-y-8 transition-opacity" wire:loading.class="opacity-50">
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-                @foreach ($tuiles as $tuile)
-                    <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                        <flux:text class="flex items-center gap-1.5 text-sm text-zinc-500">
-                            @if ($tuile['couleur'])
-                                <span class="inline-block h-3.5 w-1 shrink-0 rounded-full" style="background: {{ $tuile['couleur'] }}"></span>
-                            @endif
-                            {{ $tuile['libelle'] }}
-                        </flux:text>
-                        <div class="mt-1 text-2xl font-semibold text-brand-text-primary">{{ $tuile['valeur'] }}</div>
-                        @if ($tuile['aide'])
-                            <flux:text class="mt-0.5 text-xs text-zinc-500">{{ $tuile['aide'] }}</flux:text>
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-
-            {{-- ===== Flux et délais (sur la période) ===== --}}
-            <div class="space-y-4">
-                <div>
-                    <flux:heading level="2" size="lg">{{ __('Flux et délais') }}</flux:heading>
-                    <flux:text class="text-sm text-zinc-500">{{ __('Courriers entrants, mois par mois sur la période. Cliquez sur un mois pour filtrer la page.') }}</flux:text>
-                </div>
-                <div class="{{ $carte }}">
-                    <flux:heading level="3">{{ __('Reçus et clôturés par mois') }}</flux:heading>
-                    <x-stats.colonnes dimension="mois" :selection="$mois" :en-tete-x="__('Mois')"
-                        :series="[['cle' => 'recus', 'nom' => __('Reçus'), 'couleur' => 'var(--serie-recu)'], ['cle' => 'clotures', 'nom' => __('Clôturés'), 'couleur' => 'var(--serie-cloture)']]"
-                        :points="array_map(fn ($p) => $p + ['valeurs' => ['recus' => $p['recus'], 'clotures' => $p['clotures']]], $fluxMensuels)" />
-                </div>
-                <div class="grid gap-4 lg:grid-cols-2">
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('Stock en cours en fin de mois') }}</flux:heading>
-                        <flux:text class="text-xs text-zinc-500">{{ __('Courriers reçus et pas encore clôturés ni rejetés à la fin de chaque mois.') }}</flux:text>
-                        <x-stats.colonnes dimension="mois" :selection="$mois" :en-tete-x="__('Mois')"
-                            :series="[['cle' => 'stock', 'nom' => __('En cours'), 'couleur' => 'var(--serie-recu)']]"
-                            :points="array_map(fn ($p) => $p + ['valeurs' => ['stock' => $p['stock']]], $fluxMensuels)" />
-                    </div>
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('Clôturés dans les délais') }}</flux:heading>
-                        <flux:text class="text-xs text-zinc-500">{{ __('Part des courriers clôturés ce mois-là avant leur échéance.') }}</flux:text>
-                        <x-stats.colonnes dimension="mois" :selection="$mois" :en-tete-x="__('Mois')" :maximum="100" suffixe=" %"
-                            :series="[['cle' => 'delais', 'nom' => __('Dans les délais'), 'couleur' => 'var(--serie-cloture)']]"
-                            :points="array_map(fn ($p) => $p + ['valeurs' => ['delais' => $p['dansLesDelais']]], $fluxMensuels)" />
-                    </div>
-                </div>
-            </div>
-
-            {{-- ===== Circuit et ancienneté (aujourd'hui) ===== --}}
-            <div class="space-y-4">
-                <div>
-                    <flux:heading level="2" size="lg">{{ __('Circuit et ancienneté') }}</flux:heading>
-                    <flux:text class="text-sm text-zinc-500">{{ __('Courriers encore en cours aujourd\'hui (la période ne s\'applique pas). Montre où le courrier s\'accumule.') }}</flux:text>
-                </div>
-                <div class="grid gap-4 lg:grid-cols-2">
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('En cours par étape du circuit') }}</flux:heading>
-                        <x-stats.barres dimension="etape" :selection="$etape" :lignes="$this->parEtape" :vide="__('Aucun courrier en cours.')" :nom-serie="__('Dans les temps')" />
-                    </div>
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('Depuis combien de temps ils attendent') }}</flux:heading>
-                        <x-stats.colonnes dimension="anciennete" :selection="$anciennete" :en-tete-x="__('Ancienneté')"
-                            :series="[['cle' => 'enCours', 'nom' => __('En cours'), 'couleur' => 'var(--serie-recu)'], ['cle' => 'retard', 'nom' => __('Dont en retard'), 'couleur' => 'var(--serie-retard)']]"
-                            :points="$this->parAnciennete" />
-                    </div>
-                </div>
-            </div>
-
-            {{-- ===== Répartition des courriers reçus (sur la période) ===== --}}
-            <div class="space-y-4">
-                <div>
-                    <flux:heading level="2" size="lg">{{ __('Répartition des courriers reçus') }}</flux:heading>
-                    <flux:text class="text-sm text-zinc-500">{{ __('Courriers entrants reçus sur la période.') }}</flux:text>
-                </div>
-                <div class="grid gap-4 lg:grid-cols-2">
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('Par service') }}</flux:heading>
-                        <x-stats.barres dimension="service" :selection="$serviceId" :lignes="$this->parService" />
-                    </div>
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('Principaux expéditeurs') }}</flux:heading>
-                        <x-stats.barres dimension="expediteur" :selection="$expediteur" :lignes="$this->parExpediteur" />
-                    </div>
-                    <div class="{{ $carte }}">
-                        <flux:heading level="3">{{ __('Par type de document') }}</flux:heading>
-                        <x-stats.barres dimension="type" :selection="$type" :lignes="$this->parType" />
-                    </div>
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                        <div class="{{ $carte }}">
-                            <flux:heading level="3">{{ __('Par priorité') }}</flux:heading>
-                            <x-stats.barres dimension="priorite" :selection="$priorite" :lignes="$this->parPriorite" />
-                        </div>
-                        <div class="{{ $carte }}">
-                            <flux:heading level="3">{{ __('Par canal de réception') }}</flux:heading>
-                            <x-stats.barres dimension="canal" :selection="$canal" :lignes="$this->parCanal" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- ===== Charge par personne ===== --}}
-            <div class="{{ $carte }}">
-                <flux:heading level="2" size="lg">{{ __('Charge par personne') }}</flux:heading>
-                <flux:text class="text-sm text-zinc-500">{{ __('En cours et en retard aujourd\'hui ; clôturés et délai moyen sur la période. Cliquez sur une personne pour filtrer la page.') }}</flux:text>
-                @if ($this->chargeParPersonne === [])
-                    <flux:text class="mt-4 text-sm text-zinc-500">{{ __('Aucun courrier affecté.') }}</flux:text>
-                @else
-                    <div class="mt-3 overflow-x-auto">
-                        <table class="w-full text-sm">
-                            <thead class="{{ $enTeteTableau }}">
-                                <tr>
-                                    <th class="py-3 pl-4 pr-3">{{ __('Personne') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-3 text-right">{{ __('En cours') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-3 text-right">{!! $repere('var(--serie-retard)') !!}{{ __('En retard') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-3 text-right">{!! $repere('var(--serie-cloture)') !!}{{ __('Clôturés') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-4 text-right">{{ __('Délai moyen') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-zinc-200 dark:divide-zinc-700">
-                                @foreach ($this->chargeParPersonne as $ligne)
-                                    @php $choisie = $collaborateurId === (string) $ligne['id']; @endphp
-                                    <tr wire:key="personne-{{ $ligne['id'] }}" @class(['bg-brand-surface-soft dark:bg-zinc-800' => $choisie, 'opacity-40' => $collaborateurId !== '' && ! $choisie])>
-                                        <td class="py-4 pl-4 pr-3">
-                                            <button type="button" wire:click="filtrer('collaborateur', '{{ $ligne['id'] }}')" aria-pressed="{{ $choisie ? 'true' : 'false' }}"
-                                                class="cursor-pointer text-left font-medium text-brand-accent hover:underline">{{ $ligne['nom'] }}</button>
-                                        </td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['enCours'] }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['enRetard'] }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['clotures'] }}</td>
-                                        <td class="py-4 pr-4 text-right tabular-nums">{{ $jours($ligne['delaiMoyen']) }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-
-            {{-- ===== Détail par service ===== --}}
-            <div class="{{ $carte }}">
-                <flux:heading level="2" size="lg">{{ __('Détail par service') }}</flux:heading>
-                @if ($this->detailParService === [])
-                    <flux:text class="mt-4 text-sm text-zinc-500">{{ __('Aucun courrier sur cette période.') }}</flux:text>
-                @else
-                    <div class="mt-3 overflow-x-auto">
-                        <table class="w-full text-sm">
-                            <thead class="{{ $enTeteTableau }}">
-                                <tr>
-                                    <th class="py-3 pl-4 pr-3">{{ __('Service') }}</th>
-                                    <th class="py-3 pr-3 text-right">{!! $repere('var(--serie-recu)') !!}{{ __('Reçus') }}</th>
-                                    <th class="py-3 pr-3 text-right">{{ __('Envoyés') }}</th>
-                                    <th class="py-3 pr-3 text-right">{!! $repere('var(--serie-cloture)') !!}{{ __('Traités') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-3 text-right">{{ __('Délai moyen') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-3 text-right">{{ __('Dans les délais') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-3 text-right">{{ __('En cours') }}</th>
-                                    <th class="whitespace-nowrap py-3 pr-4 text-right">{!! $repere('var(--serie-retard)') !!}{{ __('En retard') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-zinc-200 dark:divide-zinc-700">
-                                @foreach ($this->detailParService as $ligne)
-                                    @php $choisi = $serviceId === (string) $ligne['id']; @endphp
-                                    <tr wire:key="service-{{ $ligne['id'] }}" @class(['bg-brand-surface-soft dark:bg-zinc-800' => $choisi, 'opacity-40' => $serviceId !== '' && ! $choisi])>
-                                        <td class="py-4 pl-4 pr-3">
-                                            <button type="button" wire:click="filtrer('service', '{{ $ligne['id'] }}')" aria-pressed="{{ $choisi ? 'true' : 'false' }}"
-                                                class="cursor-pointer text-left font-medium text-brand-accent hover:underline">{{ $ligne['service'] }}</button>
-                                        </td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['recus'] }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['envoyes'] }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['traites'] }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $jours($ligne['delaiMoyen']) }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['dansLesDelais'] === null ? '—' : $ligne['dansLesDelais'].' %' }}</td>
-                                        <td class="py-4 pr-3 text-right tabular-nums">{{ $ligne['enCours'] }}</td>
-                                        <td class="py-4 pr-4 text-right tabular-nums">{{ $ligne['enRetard'] }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    <flux:text class="mt-3 text-xs text-zinc-500">{{ __('« En cours » et « En retard » : situation d\'aujourd\'hui, quelle que soit la période choisie.') }}</flux:text>
-                @endif
-            </div>
-        </div>
+        </section>
     @endif
-</section>
+</div>

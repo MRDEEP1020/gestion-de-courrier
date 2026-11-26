@@ -8,18 +8,10 @@ use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
-// Module 9 — copie d'archive au format PDF/A-2b (2026-10-30, conformité de
-// l'archivage, voir DECISIONS.md) : norme d'archivage à long terme (polices
-// incorporées, profil de couleurs, aucune dépendance externe). L'original
-// n'est jamais modifié (Règle n°4) : la copie est écrite à côté
-// (…-pdfa.pdf). Ghostscript reste en mode sûr (-dSAFER, document reçu =
-// donnée non fiable), seule la lecture du profil de couleurs est autorisée.
-// Appelé uniquement depuis ConvertirPdfaJob (Règle n°1).
+// Crée une copie d'archive au format PDF/A à côté de l'original, sans jamais modifier celui-ci.
 class ConvertisseurPdfa
 {
-    // Chemin de la copie PDF/A, ou null si le document ne s'y prête pas
-    // (image, Ghostscript non configuré). Lève une exception en cas d'échec
-    // réel de conversion (le job retente).
+    // Donne le chemin de la copie PDF/A, rien si le document ne s'y prête, et lève une exception si la conversion échoue.
     public function convertir(Courrier $courrier): ?string
     {
         $binaire = config('services.ghostscript.binary');
@@ -30,7 +22,7 @@ class ConvertisseurPdfa
 
         $cible = preg_replace('/\.pdf$/i', '-pdfa.pdf', $courrier->fichier_path);
 
-        // Écriture unique : une copie déjà produite n'est jamais réécrite.
+        // Ne réécrit jamais une copie déjà produite.
         if (Storage::disk('s3')->exists($cible)) {
             return $cible;
         }

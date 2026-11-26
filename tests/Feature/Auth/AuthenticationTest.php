@@ -68,7 +68,7 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    // Page "Utilisateurs & Accès" (2026-09-21) — colonne "Dernière connexion" :
+    // Page "Utilisateurs & Accès" — colonne "Dernière connexion" :
     // voir EnregistrerDerniereConnexion, écouteur de l'événement Login natif.
     public function test_la_derniere_connexion_est_enregistree_a_la_connexion(): void
     {

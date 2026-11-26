@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Module 7 — centre de notifications in-app, page complète (2026-10-05).
+// Module 7 — centre de notifications in-app, page complète.
 class NotificationsIndexTest extends TestCase
 {
     use RefreshDatabase;
@@ -64,7 +64,7 @@ class NotificationsIndexTest extends TestCase
             ->assertSee(__('Tout marquer comme lu'));
     }
 
-    // Règle n°3 — toujours paginé, jamais ->get() brut.
+    // Toujours paginé, jamais ->get() brut.
     public function test_est_paginee_a_20_par_page(): void
     {
         $utilisateur = $this->utilisateurAvecPrivilege('general.notifications');
@@ -94,7 +94,7 @@ class NotificationsIndexTest extends TestCase
         $this->assertNotNull($utilisateur->notifications()->find($id)->read_at);
     }
 
-    // 2026-10-12, demande explicite de l'utilisateur ("make each
+    // demande explicite de l'utilisateur ("make each
     // notification to show who send it").
     public function test_affiche_lauteur_de_la_notification_quand_disponible(): void
     {
@@ -133,7 +133,7 @@ class NotificationsIndexTest extends TestCase
             ->assertSee(__('Aucune notification pour l\'instant.'));
     }
 
-    // 2026-10-30 (« where does the message go », capture d'une relance) —
+    // (« where does the message go », capture d'une relance) —
     // le message de l'auteur est enregistré avec la notification et affiché.
     public function test_le_message_de_la_relance_est_affiche_avec_la_notification(): void
     {

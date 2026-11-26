@@ -1,21 +1,4 @@
-# Taches automatiques de GEC sur un poste Windows (2026-11-09, voir
-# ARCHITECTURE.md > "Taches automatiques en local (Windows)").
-#
-# Installe deux taches du Planificateur de taches Windows, pour l'utilisateur
-# courant, qui tournent en arriere-plan sans fenetre (php-win.exe) des que la
-# session est ouverte, et reprennent apres un redemarrage :
-#   - "GEC - planificateur" : php artisan schedule:run chaque minute (le meme
-#     geste que le cron de production) ;
-#   - "GEC - file d'attente" : php artisan queue:work sur toutes les files
-#     (ocr, indexation, replication, default), relance chaque minute, ce qui
-#     recharge aussi le code modifie.
-#
-# Usage (depuis la racine du projet) :
-#   powershell -ExecutionPolicy Bypass -File .\taches-windows.ps1
-#   powershell -ExecutionPolicy Bypass -File .\taches-windows.ps1 -Desinstaller
-#
-# En production (serveur Linux), utiliser le cron et Horizon decrits dans
-# ARCHITECTURE.md, pas ce script.
+# Installe deux taches du Planificateur de taches Windows, sans fenetre, qui demarrent a l'ouverture de session : le planificateur chaque minute et la file d'attente. A utiliser en local seulement, la production passant par le cron et Horizon.
 
 param([switch]$Desinstaller)
 
@@ -33,33 +16,38 @@ if ($Desinstaller) {
     return
 }
 
-# php-win.exe : meme PHP que la ligne de commande, sans fenetre de console.
+# Lance php.exe, le meme PHP que la ligne de commande, dans une console invisible (conhost --headless).
+# Surtout pas php-win.exe : n'ayant aucune console, chaque commande qu'il lance (stty et mode CON au demarrage
+# d'artisan, commandes planifiees, OCR) ouvrait sa propre fenetre cmd, qui clignotait plusieurs fois par minute.
 $php = (& php -r 'echo PHP_BINARY;')
-$phpWin = Join-Path (Split-Path $php) 'php-win.exe'
-if (-not (Test-Path $phpWin)) {
-    throw "php-win.exe introuvable a cote de $php"
+$conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+if (-not (Test-Path $conhost)) {
+    throw "conhost.exe introuvable : $conhost"
 }
 
+# File d'attente :
+# - notifications en premier : e-mails, cloche et push ne patientent plus derriere un OCR ou une conversion PDF/A ;
+# - --max-time=3300 (55 min) : le worker reste en marche ; avec un declenchement chaque minute et IgnoreNew, l'ancien
+#   --max-time=55 laissait le worker arrete pres d'une minute sur deux (declenchement saute pendant qu'il finissait) ;
+# - --sleep=1 : une file vide est relue chaque seconde au lieu de trois.
 $taches = @(
     @{ Nom = $noms[0]; Arguments = 'artisan schedule:run'; Limite = (New-TimeSpan -Minutes 30) },
-    @{ Nom = $noms[1]; Arguments = 'artisan queue:work --queue=ocr,indexation,replication,default --max-time=55 --sleep=3 --tries=3'; Limite = (New-TimeSpan -Hours 2) }
+    @{ Nom = $noms[1]; Arguments = 'artisan queue:work --queue=notifications,ocr,indexation,replication,default --max-time=3300 --sleep=1 --tries=3'; Limite = (New-TimeSpan -Hours 2) }
 )
 
 foreach ($tache in $taches) {
-    $action = New-ScheduledTaskAction -Execute $phpWin -Argument $tache.Arguments -WorkingDirectory $projet
+    $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$php`" $($tache.Arguments)" -WorkingDirectory $projet
 
-    # Chaque minute, sans fin ; plus un declenchement a l'ouverture de session
-    # pour repartir tout de suite apres un redemarrage.
+    # Repete la tache chaque minute, avec un declenchement a l'ouverture de session pour repartir apres un redemarrage.
     $chaqueMinute = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(5) -RepetitionInterval (New-TimeSpan -Minutes 1)
     $ouverture = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 
-    # IgnoreNew : jamais deux exemplaires en meme temps (un long job de la
-    # file d'attente fait simplement sauter les declenchements suivants).
+    # Evite deux exemplaires en meme temps, un long job faisant simplement sauter les declenchements suivants.
     $reglages = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit $tache.Limite
 
     Register-ScheduledTask -TaskName $tache.Nom -Action $action -Trigger @($chaqueMinute, $ouverture) `
         -Settings $reglages -Description 'GEC - voir taches-windows.ps1 a la racine du projet' -Force | Out-Null
 
-    Write-Output "Tache installee : $($tache.Nom) -> $phpWin $($tache.Arguments)"
+    Write-Output "Tache installee : $($tache.Nom) -> $conhost --headless $php $($tache.Arguments)"
 }

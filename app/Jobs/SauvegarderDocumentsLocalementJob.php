@@ -12,14 +12,7 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
 
-// 2026-11-11 — copie de secours sur le PC, rangée par dossier (voir
-// App\Services\SauvegardeLocale). Chaque heure, et après chaque changement
-// (dossier créé/renommé/supprimé, courrier classé…, voir
-// SauvegardeLocale::signalerChangement()) ; ne fait rien tant que le dossier
-// ou le mot de passe n'est pas renseigné.
-// Une seule synchronisation EN ATTENTE à la fois (unique jusqu'à son
-// démarrage : un changement pendant qu'elle tourne en relance une autre) et
-// jamais deux EN MÊME TEMPS (même manifeste) — la seconde repasse 30 s après.
+// Synchronise la copie de secours sur le PC chaque heure et après chaque changement, une seule fois à la fois.
 class SauvegarderDocumentsLocalementJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -41,7 +34,7 @@ class SauvegarderDocumentsLocalementJob implements ShouldBeUniqueUntilProcessing
 
         $stats = $sauvegarde->synchroniser();
 
-        // Affiché dans Sécurité & Audit › Stockage.
+        // Affiche l'état dans la page Sécurité et audit.
         Cache::forever(SauvegardeLocale::CLE_ETAT, [...$stats, 'le' => now()->toIso8601String()]);
     }
 }

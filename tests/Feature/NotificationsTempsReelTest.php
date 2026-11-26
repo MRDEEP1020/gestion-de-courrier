@@ -25,7 +25,7 @@ use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\TestCase;
 
-// 2026-10-27 (tâche « Real time alert without the need of refreshing the
+// (tâche « Real time alert without the need of refreshing the
 // page ») — chaque notification est diffusée en direct sur le canal privé de
 // son destinataire ; la cloche l'écoute et se met à jour sans recharger.
 class NotificationsTempsReelTest extends TestCase
@@ -83,7 +83,7 @@ class NotificationsTempsReelTest extends TestCase
         }
     }
 
-    // 2026-10-27 — un onglet resté ouvert après déconnexion redemande
+    // un onglet resté ouvert après déconnexion redemande
     // l'autorisation de son canal privé : la page 403 rendue pour ce visiteur
     // non connecté plantait en 500 (sidebar sans utilisateur).
     public function test_la_page_403_d_un_visiteur_non_connecte_ne_plante_pas(): void

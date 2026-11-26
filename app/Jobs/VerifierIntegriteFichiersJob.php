@@ -15,13 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-// Module 9 — vérification quotidienne de l'intégrité des fichiers
-// (2026-10-30, conformité de l'archivage). Scelle d'abord les fichiers qui
-// n'ont pas encore d'empreinte (fichiers antérieurs à cette fonctionnalité,
-// ou scellement manqué), puis recalcule chaque empreinte et la compare.
-// Une différence ou un fichier disparu déclenche une alerte (journal
-// d'erreurs + historique du courrier, voir IntegriteFichiers::alerter()).
-// Planifié chaque nuit (bootstrap/app.php) ; lançable depuis Sécurité & Audit.
+// Vérifie chaque nuit l'intégrité des fichiers, en scellant d'abord ceux sans empreinte, et alerte en cas de différence.
 class VerifierIntegriteFichiersJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -43,7 +37,7 @@ class VerifierIntegriteFichiersJob implements ShouldQueue
                     try {
                         $integrite->verifier($empreinte);
                     } catch (Throwable $e) {
-                        // Un fichier en échec (stockage injoignable…) ne bloque jamais les autres.
+                        // Ne laisse pas un fichier en échec bloquer les autres.
                         report($e);
                     }
                 }

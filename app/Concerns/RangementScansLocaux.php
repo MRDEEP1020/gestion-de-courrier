@@ -6,15 +6,7 @@ use App\Models\Courrier;
 use App\Models\PieceJointe;
 use Illuminate\Support\Facades\Auth;
 
-// Module 1/2 — rangement, sur le poste de numérisation, des scans importés
-// depuis le dossier surveillé (2026-11-09, demande « les fichiers scannés et
-// enregistrés restent sur la machine de l'utilisateur, rangés à partir du
-// logiciel », voir DECISIONS.md « Scans conservés et rangés sur le poste de
-// numérisation »). Le serveur ne touche jamais au poste : il dit seulement
-// à la page (resources/js/scan-watcher.js) quel courrier chaque scan est
-// devenu, et c'est le navigateur qui déplace le fichier dans
-// « Courriers enregistrés/{année}/{mois}/{référence} ».
-// Partagé par les deux pages qui importent (Numérisation, Nouveau courrier).
+// Dit à la page quel courrier chaque scan importé est devenu, pour que le navigateur le range sur le poste.
 trait RangementScansLocaux
 {
     /**
@@ -32,8 +24,7 @@ trait RangementScansLocaux
 
         $infos = [];
 
-        // Règle n°6 — seulement les courriers que la personne peut voir : un
-        // scan devenu un courrier hors de son périmètre reste où il est.
+        // Ne garde que les courriers que la personne peut voir.
         foreach (Courrier::with('service')->whereIn('brouillon_origine_id', $ids)->get() as $courrier) {
             if ($utilisateur->can('view', $courrier)) {
                 $infos[] = $this->infoRangement($courrier->brouillon_origine_id, $courrier, false);

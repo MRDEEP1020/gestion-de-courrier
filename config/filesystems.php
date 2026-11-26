@@ -2,31 +2,11 @@
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Default Filesystem Disk
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify the default filesystem disk that should be used
-    | by the framework. The "local" disk, as well as a variety of cloud
-    | based disks are available to your application for file storage.
-    |
-    */
+    // Disque de fichiers utilisé par défaut.
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Filesystem Disks
-    |--------------------------------------------------------------------------
-    |
-    | Below you may configure as many filesystem disks as necessary, and you
-    | may even configure multiple disks for the same driver. Examples for
-    | most supported storage drivers are configured here for reference.
-    |
-    | Supported drivers: "local", "ftp", "sftp", "s3"
-    |
-    */
+    // Disques de fichiers disponibles, avec leur pilote.
 
     'disks' => [
 
@@ -47,10 +27,7 @@ return [
             'report' => false,
         ],
 
-        // 2026-11-09 — pilote « s3-chiffre » (voir App\Services\StockageChiffre
-        // et DECISIONS.md « Fichiers : chiffrement, aperçu sécurisé, aucun
-        // téléchargement ») : même S3/MinIO, contenu chiffré AES-256 avec la
-        // clé GEC_FICHIERS_CLE. Idem pour s3_backup ci-dessous.
+        // Déclare un pilote chiffré en AES-256 avec la clé des fichiers, aussi pour la copie de secours.
         's3' => [
             'driver' => 's3-chiffre',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -64,12 +41,7 @@ return [
             'report' => false,
         ],
 
-        // Règle n°4 (complétée — voir DECISIONS.md "Stockage hybride") : copie
-        // de secours vers un stockage distant, écrite en asynchrone après le
-        // disque `s3` primaire (rapide, local/on-premise). Jamais lu en direct
-        // par l'application — uniquement écrit par ReplicateFichierJob. Laissé
-        // vide en dev (aucune valeur de secours n'est configurée), auquel cas
-        // la réplication est silencieusement ignorée (voir le Job).
+        // Copie de secours écrite en arrière-plan après le disque principal, jamais lue directement, et ignorée si elle n'est pas configurée.
         's3_backup' => [
             'driver' => 's3-chiffre',
             'key' => env('AWS_BACKUP_ACCESS_KEY_ID'),
@@ -85,16 +57,7 @@ return [
 
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Symbolic Links
-    |--------------------------------------------------------------------------
-    |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
-    |
-    */
+    // Liens symboliques créés par la commande de liaison du stockage.
 
     'links' => [
         public_path('storage') => storage_path('app/public'),

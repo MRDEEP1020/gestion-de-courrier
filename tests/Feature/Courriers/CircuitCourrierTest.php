@@ -34,7 +34,7 @@ class CircuitCourrierTest extends TestCase
         ]);
     }
 
-    // Module "Organisation" v2 (2026-09-22) — la cascade Site/Département de
+    // Module "Organisation" v2 — la cascade Site/Département de
     // ShowCourrier résout un VRAI service_id via ce pont (voir
     // OrganizationUnit::service_id) ; ces tests créent un Département ponté
     // directement (spec §1 : un Département peut être la destination finale
@@ -63,18 +63,16 @@ class CircuitCourrierTest extends TestCase
         ], $attributs));
     }
 
-    // 2026-10-13, bug réel (retour utilisateur, "it is not working" après
-    // avoir accordé courriers.traiter_affecte à "Responsable de service") —
-    // deux conditions devaient être réunies et aucun test ne les couvrait
-    // ensemble : (1) le responsable doit apparaître dans la liste des
+    // bug réel — deux conditions devaient être réunies et aucun test ne les
+    // couvrait ensemble : (1) le responsable doit apparaître dans la liste des
     // collaborateurs sélectionnables pour pouvoir s'affecter le courrier à
-    // lui-même (ShowCourrier::collaborateursDuService(), n'incluait avant
-    // que le profil "Collaborateur") ; (2) avec le privilège accordé, il
-    // peut ensuite réellement démarrer le traitement.
-    // 2026-10-29 (« remove responsable from that list of collaborateur ») —
-    // le point (1) passe désormais par « Me l'affecter et commencer » (voir
-    // le test suivant) : la liste ne montre plus que les collaborateurs, et
-    // l'identifiant du responsable posté à la main est refusé (Règle n°6).
+    // lui-même (ShowCourrier::collaborateursDuService(), n'incluait avant que
+    // le profil "Collaborateur"); (2) avec le privilège accordé, il peut
+    // ensuite réellement démarrer le traitement. (« remove responsable from
+    // that list of collaborateur ») — le point (1) passe désormais par « Me
+    // l'affecter et commencer » (voir le test suivant) : la liste ne montre
+    // plus que les collaborateurs, et l'identifiant du responsable posté à la
+    // main est refusé.
     public function test_le_responsable_nest_plus_dans_la_liste_des_collaborateurs(): void
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -100,11 +98,11 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame('enregistre', $courrier->fresh()->statut);
     }
 
-    // Filet de sécurité (Règle n°6) — sans le privilège, le responsable ne
-    // peut pas s'affecter le courrier : ni « Me l'affecter et commencer »,
-    // ni son identifiant posté à la main. courriers.traiter_affecte est un
-    // défaut du profil depuis le 2026-10-13 (voir PrivilegeSeeder) — retiré
-    // explicitement ici pour tester vraiment le cas "sans le privilège".
+    // Filet de sécurité — sans le privilège, le responsable ne peut pas
+    // s'affecter le courrier : ni « Me l'affecter et commencer », ni son
+    // identifiant posté à la main. courriers.traiter_affecte est un défaut du
+    // profil depuis le 2026-10-13 (voir PrivilegeSeeder) — retiré explicitement
+    // ici pour tester vraiment le cas "sans le privilège".
     public function test_un_responsable_sans_le_privilege_ne_peut_pas_saffecter_le_courrier(): void
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -125,7 +123,7 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame('enregistre', $courrier->fresh()->statut);
     }
 
-    // 2026-10-13, demande explicite de l'utilisateur ("isnt the another way
+    // demande explicite de l'utilisateur ("isnt the another way
     // to that without selecting his name") — raccourci "Traiter moi-même"
     // (CourrierPolicy::traiterMoiMeme()) : un clic, pas de recherche de son
     // propre nom dans le menu "Affecter à".
@@ -139,7 +137,7 @@ class CircuitCourrierTest extends TestCase
         $courrier = $this->courrier($service);
         $this->actingAs($responsable);
 
-        // 2026-10-13, retour utilisateur ("je ne peut pa mettre un
+        // retour utilisateur ("je ne peut pa mettre un
         // delais") — délai préempli au SLA par défaut. 2026-10-29 (« Un seul
         // bouton Affecter ») : plus de bouton ni de modale à part, c'est le
         // choix « Me l'affecter et commencer » de la modale « Affecter ».
@@ -158,7 +156,7 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame($responsable->id, $courrier->affectationCourante->user_id);
         $this->assertNotNull($courrier->chrono_fin_le, 'Le délai préempli à l\'ouverture de la modale devrait avoir été appliqué.');
 
-        // 2026-10-14, retour utilisateur ("the button traite moi meme
+        // retour utilisateur ("the button traite moi meme
         // should hide when we have already use it") — une fois le courrier
         // déjà auto-affecté/en traitement, le raccourci ne doit plus
         // apparaître (WorkflowService::affecter() ne transitionne que
@@ -168,19 +166,18 @@ class CircuitCourrierTest extends TestCase
             ->assertSet('peutTraiterMoiMeme', false);
     }
 
-    // 2026-10-13, retour utilisateur avec capture d'écran de l'onglet
-    // "Circuit de traitement" ("it is not the[re]") — après "Traiter
-    // moi-même", "Soumettre pour validation" restait absent :
-    // courriers.soumettre_validation ne couvrait par défaut QUE le profil
-    // "Collaborateur", jamais "Responsable de service" malgré
-    // courriers.traiter_affecte déjà accordé — un responsable qui se traite
-    // lui-même un courrier a besoin des DEUX privilèges "côté collaborateur"
-    // pour aller jusqu'au bout du cycle, pas seulement du premier.
-    // 2026-10-29 (« retire Réaffecter, Rejeter ce courrier et Soumettre
-    // pour validation quand c'est responsable et directeur », précisé :
-    // quand il traite lui-même) — le chef qui s'est affecté le courrier ne
-    // voit plus que « Valider directement » (CourrierPolicy::traiteLuiMeme()) ;
-    // les trois actions retirées sont aussi refusées côté serveur.
+    // retour utilisateur avec capture d'écran de l'onglet "Circuit de
+    // traitement" ("it is not the[re]") — après "Traiter moi-même", "Soumettre
+    // pour validation" restait absent : courriers.soumettre_validation ne
+    // couvrait par défaut QUE le profil "Collaborateur", jamais "Responsable de
+    // service" malgré courriers.traiter_affecte déjà accordé — un responsable
+    // qui se traite lui-même un courrier a besoin des DEUX privilèges "côté
+    // collaborateur" pour aller jusqu'au bout du cycle, pas seulement du
+    // premier. (« retire Réaffecter, Rejeter ce courrier et Soumettre pour
+    // validation quand c'est responsable et directeur », précisé : quand il
+    // traite lui-même) — le chef qui s'est affecté le courrier ne voit plus que
+    // « Valider directement » (CourrierPolicy::traiteLuiMeme()); les trois
+    // actions retirées sont aussi refusées côté serveur.
     public function test_un_responsable_qui_traite_lui_meme_ne_fait_que_valider_directement(): void
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -207,7 +204,7 @@ class CircuitCourrierTest extends TestCase
             ->assertDontSee(__('Soumettre pour validation'))
             ->assertDontSee(__('Réaffecter'))
             ->assertDontSee(__('Rejeter'))
-            // 2026-10-30 — « Responsable » au lieu de « Collaborateur assigné ».
+            // « Responsable » au lieu de « Collaborateur assigné ».
             ->assertDontSee(__('Collaborateur assigné'))
             ->assertSeeInOrder([__('Responsable'), $responsable->name]);
 
@@ -228,7 +225,7 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame('traite', $courrier->fresh()->statut);
     }
 
-    // 2026-10-30 (« if it is the responsible doing the traitement some of the
+    // (« if it is the responsible doing the traitement some of the
     // workflow process should not send notif ») — jamais notifié de ses
     // propres actions : ni « affecté », ni « soumis pour validation », ni
     // « validé » quand il s'affecte, traite et valide lui-même.
@@ -254,7 +251,7 @@ class CircuitCourrierTest extends TestCase
         Notification::assertNotSentTo($responsable, CourrierNotification::class);
     }
 
-    // 2026-10-30 (« since it is the responsable doing the traitement … is
+    // (« since it is the responsable doing the traitement … is
     // this circuit good representing it ») — parcours à 5 étapes quand le
     // chef traite lui-même : « Prise en charge par le responsable », pas de
     // « Réponse » ; 6 étapes inchangées pour un collaborateur.
@@ -307,7 +304,7 @@ class CircuitCourrierTest extends TestCase
             ->assertSeeInOrder([__('Collaborateur assigné'), $collaborateur->name]);
     }
 
-    // 2026-10-14, retour utilisateur ("why can he validate directly") —
+    // retour utilisateur ("why can he validate directly") —
     // quand le traiteur ET le validateur sont la même personne (ici : un
     // responsable qui s'est auto-affecté via traiterMoiMeme()), le
     // raccourci validerDirectement() fait passer en_traitement → traite en
@@ -359,11 +356,10 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame('en_traitement', $courrier->fresh()->statut);
     }
 
-    // Règle n°6 — sans le privilège, l'action reste refusée côté serveur
-    // (403), le courrier n'est même pas affecté (tout ou rien).
-    // courriers.traiter_affecte est un défaut du profil depuis le 2026-10-13
-    // (voir PrivilegeSeeder) — retiré explicitement ici pour tester
-    // vraiment le cas "sans le privilège".
+    // Sans le privilège, l'action reste refusée côté serveur (403), le courrier
+    // n'est même pas affecté (tout ou rien). courriers.traiter_affecte est un
+    // défaut du profil depuis le 2026-10-13 (voir PrivilegeSeeder) — retiré
+    // explicitement ici pour tester vraiment le cas "sans le privilège".
     public function test_traiter_moi_meme_refuse_sans_le_privilege(): void
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -405,10 +401,9 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame(1, CourrierHistorique::where('courrier_id', $courrier->id)->where('action', 'affectation')->count());
     }
 
-    // Module 1/4 (2026-10-23, voir DECISIONS.md "Transfert direct au service
-    // et acceptation") — l'accueil transfère au service par la cascade
-    // Organisation (plus de validation DGA). Courrier créé par $agent, en
-    // attente de transfert, sans service.
+    // Module 1/4 — l'accueil transfère au service par la cascade Organisation
+    // (plus de validation DGA). Courrier créé par $agent, en attente de
+    // transfert, sans service.
     private function courrierATransfererPar(User $agent, array $attributs = []): Courrier
     {
         $courrier = $this->courrier(Service::factory()->create(['code' => 'INI']), array_merge(['statut' => 'en_attente_de_transfert', 'service_id' => null], $attributs));
@@ -422,7 +417,7 @@ class CircuitCourrierTest extends TestCase
         return Service::factory()->create(['code' => $code, 'responsable_id' => $this->utilisateur('Responsable de service')->id]);
     }
 
-    // 2026-09-23, clarification explicite de l'utilisateur (cas réel
+    // clarification explicite de l'utilisateur (cas réel
     // rencontré : "Direction des Sinistres" créée en base SANS Site
     // au-dessus) : un Département RACINE (parent_id null) reste
     // sélectionnable pour transférer, sans qu'un Site soit choisi.
@@ -474,7 +469,7 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame($servicePropose->id, $courrier->refresh()->service_id);
     }
 
-    // 2026-09-24 — les courriers transférés restent dans les listes de la
+    // les courriers transférés restent dans les listes de la
     // DGA (recherche, courriers enregistrés) mais PAS dans sa file "à
     // traiter" : ils ne l'attendent plus.
     public function test_la_dga_retrouve_ses_courriers_transferes_hors_de_sa_file_a_traiter(): void
@@ -502,7 +497,7 @@ class CircuitCourrierTest extends TestCase
         Livewire::withQueryParams([])->test(CourrierList::class)->assertSee('GEC-2026-000201')->assertSee('GEC-2026-000202');
     }
 
-    // 2026-09-24 ("after he transfer he has to see the courier update /
+    // ("after he transfer he has to see the courier update /
     // follow without working on it") : onglet "Suivi" de Courriers
     // enregistrés — le courrier transféré reste suivi à chaque étape, avec
     // son statut et la personne affectée ; l'onglet "Transféré" seul le
@@ -532,7 +527,7 @@ class CircuitCourrierTest extends TestCase
         $this->assertFalse($dga->can('affecter', $courrier->fresh()));
     }
 
-    // Bug réel constaté le 2026-09-23 : courrier envoyé vers "Sinistre Santé"
+    // Bug réel constaté le courrier envoyé vers "Sinistre Santé"
     // (unité d'un AUTRE département, restée en mémoire) alors que l'écran
     // affichait "Departement Informatique".
     public function test_une_unite_perimee_dun_autre_departement_est_refusee(): void
@@ -590,7 +585,7 @@ class CircuitCourrierTest extends TestCase
 
     public function test_le_moins_charge_est_preselectionne_pour_laffectation_sans_rien_choisir(): void
     {
-        // Bug réel constaté par l'utilisateur le 2026-09-04 : le commentaire
+        // Bug réel constaté par l'utilisateur le le commentaire
         // de collaborateursDuService() prétend "le premier de la liste est
         // présélectionné dans la vue", mais rien ne le faisait réellement —
         // cliquer "Affecter" sans toucher au menu déroulant échouait
@@ -657,9 +652,8 @@ class CircuitCourrierTest extends TestCase
         $this->assertSame('traite', $courrier->refresh()->statut);
     }
 
-    // 2026-10-09 — extension du circuit générique (Signature DG / Trésorerie,
-    // entretien terrain Sinistres, voir DECISIONS.md) : opt-in par privilège,
-    // jamais un circuit différent par type/département dans le code.
+    // extension du circuit générique : opt-in par privilège, jamais un circuit
+    // différent par type/département dans le code.
     public function test_un_responsable_sans_le_privilege_ne_peut_pas_envoyer_en_signature_dg(): void
     {
         $responsable = $this->utilisateur('Responsable de service');
@@ -788,7 +782,7 @@ class CircuitCourrierTest extends TestCase
 
     public function test_le_motif_du_renvoi_est_visible_en_haut_de_la_fiche(): void
     {
-        // Demande explicite de l'utilisateur (2026-09-08) : le collaborateur
+        // Demande explicite de l'utilisateur : le collaborateur
         // doit voir tout de suite pourquoi son courrier revient, pas
         // seulement le retrouver dans l'historique en bas de page.
         $responsable = $this->utilisateur('Responsable de service');
@@ -825,15 +819,15 @@ class CircuitCourrierTest extends TestCase
 
         $this->actingAs($collaborateur);
 
-        // "Renvoyé pour correction" seul ne suffit plus comme needle
-        // (2026-10-08, refonte de l'onglet Historique en frise verticale,
-        // voir le journal de développement) : ce libellé devient aussi l'intitulé
-        // PERMANENT de l'entrée d'historique correspondante (Règle n°5 —
-        // jamais supprimée), présente dans le DOM même repliée sous l'onglet
-        // "Historique" caché en Alpine (assertDontSee lit le HTML brut, pas
-        // la visibilité CSS). Seule l'ENCART (callout) disparaît réellement
-        // une fois resoumis — "Motif indiqué par :nom :" n'existe que dans
-        // cet encart, jamais dans la frise.
+        // "Renvoyé pour correction" seul ne suffit plus comme needle (refonte
+        // de l'onglet Historique en frise verticale, voir le journal de développement) :
+        // ce libellé devient aussi l'intitulé PERMANENT de l'entrée
+        // d'historique correspondante (jamais supprimée), présente dans le DOM
+        // même repliée sous l'onglet "Historique" caché en Alpine
+        // (assertDontSee lit le HTML brut, pas la visibilité CSS). Seule
+        // l'ENCART (callout) disparaît réellement une fois resoumis — "Motif
+        // indiqué par :nom :" n'existe que dans cet encart, jamais dans la
+        // frise.
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->call('soumettrePourValidation')
             ->assertDontSee('Motif indiqué par');
@@ -928,7 +922,7 @@ class CircuitCourrierTest extends TestCase
             ->assertForbidden();
     }
 
-    // ===== 2026-10-09 — notifications du circuit (audit "list me all") =====
+    // ===== notifications du circuit (audit "list me all") =====
     // Échantillon représentatif plutôt que les 16 actions une par une :
     // chaque mécanisme de résolution de destinataire (paramètre direct,
     // service->responsable, affectationCourante->collaborateur, ancien VS
@@ -949,14 +943,14 @@ class CircuitCourrierTest extends TestCase
             ->call('affecter')
             ->assertHasNoErrors();
 
-        // 2026-10-12, demande explicite de l'utilisateur ("make each
+        // demande explicite de l'utilisateur ("make each
         // notification to show who send it") — envoyePar doit être
         // l'auteur réel de l'action, pas le destinataire.
         Notification::assertSentTo($collaborateur, CourrierNotification::class, fn ($n) => $n->action === 'affectation' && $n->envoyePar?->id === $responsable->id);
         Notification::assertNotSentTo($responsable, CourrierNotification::class);
     }
 
-    // 2026-10-23 — le transfert au service prévient son responsable, avec
+    // le transfert au service prévient son responsable, avec
     // l'agent comme auteur réel de l'action (remplace la notification de la
     // validation DGA, retirée).
     public function test_transferer_notifie_le_responsable_du_service_retenu(): void
@@ -1085,7 +1079,7 @@ class CircuitCourrierTest extends TestCase
 
         Notification::assertSentTo($emprunteur, CourrierNotification::class, fn ($n) => $n->action === 'decharge_emise');
 
-        // 2026-10-30 — jamais notifié de sa propre action (voir
+        // jamais notifié de sa propre action (voir
         // WorkflowService::notifier()) : le retour est marqué par un autre
         // administrateur pour que l'émetteur soit prévenu.
         $autreAdmin = $this->utilisateur('Administrateur');
@@ -1098,8 +1092,67 @@ class CircuitCourrierTest extends TestCase
         Notification::assertNotSentTo($autreAdmin, CourrierNotification::class);
     }
 
-    // 2026-10-30 (Module 7, « on doit pouvoir les relancer manuellement
-    // aussi ») — courrier en traitement chez un collaborateur, suivi par son
+    // Vérification du 2026-11-25 : les derniers événements dont l'envoi n'était pas encore vérifié.
+    public function test_renvoyer_pour_correction_notifie_le_collaborateur(): void
+    {
+        [$responsable, $collaborateur, $courrier] = $this->courrierEnTraitementChezUnCollaborateur();
+        $workflow = app(WorkflowService::class);
+        $workflow->soumettrePourValidation($courrier, $collaborateur);
+        Notification::fake();
+
+        $workflow->renvoyerPourCorrection($courrier->fresh(), $responsable, 'Compléter la réponse');
+
+        Notification::assertSentTo($collaborateur, CourrierNotification::class, fn ($n) => $n->action === 'validation_refusee'
+            && $n->commentaire === 'Compléter la réponse');
+    }
+
+    public function test_mise_en_attente_et_reprise_notifient_l_autre_partie(): void
+    {
+        [$responsable, $collaborateur, $courrier] = $this->courrierEnTraitementChezUnCollaborateur();
+        $workflow = app(WorkflowService::class);
+        Notification::fake();
+
+        $workflow->mettreEnAttente($courrier, $collaborateur, 'Pièce manquante');
+        Notification::assertSentTo($responsable, CourrierNotification::class, fn ($n) => $n->action === 'mise_en_attente');
+
+        $workflow->reprendre($courrier->fresh(), $collaborateur);
+        Notification::assertSentTo($responsable, CourrierNotification::class, fn ($n) => $n->action === 'reprise');
+    }
+
+    public function test_circuit_tresorerie_notifie_la_tresorerie_puis_la_dg(): void
+    {
+        $responsable = $this->utilisateur('Responsable de service');
+        $service = Service::factory()->create(['responsable_id' => $responsable->id, 'code' => 'TST']);
+        $dg = $this->utilisateur('DG');
+        $tresorier = $this->utilisateur('Collaborateur');
+        $tresorier->privilegesDirectes()->attach(Privilege::where('cle', 'courriers.traiter_tresorerie')->value('id'));
+        $courrier = $this->courrier($service, ['statut' => 'en_attente_signature_dg']);
+        $workflow = app(WorkflowService::class);
+        Notification::fake();
+
+        $workflow->signerEtEnvoyerTresorerie($courrier, $dg);
+        Notification::assertSentTo($tresorier, CourrierNotification::class, fn ($n) => $n->action === 'signe_dg_tresorerie');
+
+        $workflow->traiterParTresorerie($courrier->fresh(), User::find($tresorier->id));
+        Notification::assertSentTo($dg, CourrierNotification::class, fn ($n) => $n->action === 'traite_tresorerie');
+    }
+
+    public function test_un_commentaire_notifie_le_collaborateur_affecte(): void
+    {
+        [$responsable, $collaborateur, $courrier] = $this->courrierEnTraitementChezUnCollaborateur();
+        Notification::fake();
+        $this->actingAs($responsable);
+
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->set('nouveauCommentaire', 'Merci de rappeler le client')
+            ->call('commenter')
+            ->assertHasNoErrors();
+
+        Notification::assertSentTo($collaborateur, CourrierNotification::class, fn ($n) => $n->action === 'commentaire'
+            && $n->commentaire === 'Merci de rappeler le client');
+    }
+
+    // — courrier en traitement chez un collaborateur, suivi par son
     // responsable.
     private function courrierEnTraitementChezUnCollaborateur(): array
     {
@@ -1135,11 +1188,37 @@ class CircuitCourrierTest extends TestCase
             'courrier_id' => $courrier->id,
             'auteur_id' => $responsable->id,
             'action' => 'relance',
-            'commentaire' => "Relance envoyée à {$collaborateur->name} — Merci de traiter avant vendredi",
+            'commentaire' => "Relance envoyée à {$collaborateur->name} - Merci de traiter avant vendredi",
         ]);
     }
 
-    // Règle n°1/7 — la notification de relance (mail compris) part en file
+    // (rate limiting) — une relance par courrier
+    // toutes les 10 minutes : une rafale n'inonde pas la personne relancée.
+    public function test_une_seconde_relance_immediate_est_refusee(): void
+    {
+        Notification::fake();
+        [$responsable, $collaborateur, $courrier] = $this->courrierEnTraitementChezUnCollaborateur();
+        $this->actingAs($responsable);
+
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->call('relancer')
+            ->assertHasNoErrors()
+            ->call('relancer')
+            ->assertHasErrors('messageRelance');
+
+        $relances = fn () => Notification::sent($collaborateur, CourrierNotification::class, fn ($n) => $n->action === 'relance')->count();
+        $this->assertSame(1, $relances());
+
+        $this->travel(11)->minutes();
+
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->call('relancer')
+            ->assertHasNoErrors();
+
+        $this->assertSame(2, $relances());
+    }
+
+    // la notification de relance (mail compris) part en file
     // d'attente, jamais envoyée dans la requête.
     public function test_la_relance_est_envoyee_en_file_dattente(): void
     {
@@ -1155,7 +1234,7 @@ class CircuitCourrierTest extends TestCase
             && $job->notification->action === 'relance');
     }
 
-    // Règle n°6/7 — droits refusés : le collaborateur affecté (ni se relancer
+    // droits refusés : le collaborateur affecté (ni se relancer
     // soi-même, ni le privilège), un responsable d'un autre service, et un
     // courrier pas encore affecté.
     public function test_la_relance_est_refusee_hors_de_ses_droits(): void
