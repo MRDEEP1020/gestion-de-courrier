@@ -409,7 +409,9 @@ class RegistrationForm extends Component
 
         $this->validate(['document' => BrouillonScanService::reglesValidation(ScanForm::resolutionMinimale())]);
 
-        $brouillon = app(BrouillonScanService::class)->creer($this->document, CourrierBrouillon::SOURCE_DOSSIER_SURVEILLE);
+        // Avec OCR_NAVIGATEUR, le navigateur de l'agent lit le scan : le serveur n'en lance pas la lecture.
+        $ocrNavigateur = (bool) config('services.ocr.navigateur');
+        $brouillon = app(BrouillonScanService::class)->creer($this->document, CourrierBrouillon::SOURCE_DOSSIER_SURVEILLE, $ocrNavigateur);
 
         $this->reset('document');
         unset($this->brouillonsEnAttente);
@@ -417,6 +419,7 @@ class RegistrationForm extends Component
         return [
             'brouillonId' => $brouillon->id,
             'nomOriginal' => $brouillon->nom_original,
+            'ocrNavigateur' => $ocrNavigateur,
         ];
     }
 
@@ -592,6 +595,8 @@ class RegistrationForm extends Component
 
     // Rafraîchit la liste et le bandeau quand l'OCR d'un des brouillons de l'agent est terminé.
     #[On('echo-private:App.Models.User.{agentId},.brouillon.ocr.termine')]
+    // Se rafraîchit aussi quand le navigateur de cet agent vient de déposer le texte d'un scan (sans temps réel).
+    #[On('ocr-navigateur-termine')]
     public function brouillonOcrTermine(): void
     {
         unset($this->brouillon, $this->brouillonsEnAttente);

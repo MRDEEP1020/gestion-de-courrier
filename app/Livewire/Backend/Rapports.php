@@ -41,6 +41,13 @@ class Rapports extends Component
 
     public const STATUTS_ATTENTE = ['en_attente_de_transfert', 'en_cours_de_transfert', 'en_attente_information'];
 
+    /**
+     * Rapports qui décrivent la situation du jour : tout ce qui est en attente ou en retard AUJOURD'HUI, quelle que soit
+     * la date de réception (2026-11-26 : avec le filtre « du 1er du mois à aujourd'hui », 2 courriers en attente et
+     * 4 retards reçus en octobre n'apparaissaient pas). La période ne s'y applique donc pas.
+     */
+    public const RAPPORTS_DU_JOUR = ['attente', 'retard'];
+
     /** Au-delà, le PDF devient trop lourd : on le plafonne et on le dit dans le document. */
     public const LIMITE_PDF = 1000;
 
@@ -140,6 +147,34 @@ class Rapports extends Component
         return self::RAPPORTS[$this->cle()][2];
     }
 
+    private function estSituationDuJour(): bool
+    {
+        return in_array($this->cle(), self::RAPPORTS_DU_JOUR, true);
+    }
+
+    /** Pour la page : remplace les dates par la mention « situation à ce jour ». */
+    #[Computed]
+    public function situationDuJour(): bool
+    {
+        return $this->estSituationDuJour();
+    }
+
+    /** « Aujourd'hui », « 1 jour », « 12 jours » depuis une date. */
+    private static function anciennete(?\Carbon\CarbonInterface $date): ?string
+    {
+        if (! $date) {
+            return null;
+        }
+
+        $jours = max(0, (int) $date->copy()->startOfDay()->diffInDays(today()));
+
+        return match (true) {
+            $jours === 0 => __('Aujourd\'hui'),
+            $jours === 1 => __('1 jour'),
+            default => __(':n jours', ['n' => $jours]),
+        };
+    }
+
     public function reinitialiserFiltres(): void
     {
         $this->reset(['service', 'sens', 'type', 'priorite', 'statut', 'confidentialite', 'personne', 'dossier', 'remis', 'signe']);
@@ -167,7 +202,12 @@ class Rapports extends Component
 
     private function courriers()
     {
-        $q = $this->dates(Courrier::query()->visiblePar(Auth::user()), 'courriers.date_mouvement');
+        $q = Courrier::query()->visiblePar(Auth::user());
+
+        // Situation du jour (en attente, en retard) : toutes les dates de réception.
+        if (! $this->estSituationDuJour()) {
+            $this->dates($q, 'courriers.date_mouvement');
+        }
 
         $q->when($this->service !== '', fn ($r) => $r->where('courriers.service_id', (int) $this->service))
             ->when(in_array($this->sens, ['entrant', 'sortant'], true), fn ($r) => $r->where('courriers.sens', $this->sens))
@@ -239,7 +279,7 @@ class Rapports extends Component
                 return [
                     'requete' => $q, 'ordre' => ['affectations.created_at', 'affectations.id'],
                     'colonnes' => [__('N° de référence'), __('Date'), __('Objet'), __('Collaborateur'), __('Affecté par'), __('Priorité'), __('Motif de réaffectation')],
-                    'ligne' => fn (Affectation $a) => [$a->courrier?->numero_reference, $a->created_at?->format('d/m/Y'), $a->courrier?->objet, $a->collaborateur?->name, $a->affectePar?->name, $a->courrier?->priorite, $a->motif_reaffectation],
+                    'ligne' => fn (Affectation $a) => [$a->courrier?->numero_reference, $a->created_at?->format('d/m/Y'), $a->courrier?->objet, $a->collaborateur?->name, $a->affectePar?->name, $a->courrier?->priorite ? __(ucfirst((string) $a->courrier->priorite)) : null, $a->motif_reaffectation],
                     'totaux' => fn ($q) => [
                         [__('Affectations'), (clone $q)->count(), null],
                         [__('Collaborateurs'), (clone $q)->distinct()->count('user_id'), null],
@@ -318,16 +358,34 @@ class Rapports extends Component
                 ];
         }
 
+        // Courriers en attente (2026-11-26) : depuis combien de temps ils attendent remplace le sens, et les totaux disent
+        // qui doit agir (bureau courrier pour transférer, service pour accepter, information attendue).
+        $attente = $this->cle() === 'attente';
+
         return [
             'requete' => $this->courriers()->with('service:id,nom'), 'ordre' => ['courriers.date_mouvement', 'courriers.id'],
-            'colonnes' => [__('N° de référence'), __('Date'), __('Sens'), __('Objet'), __('Type'), __('Service'), __('Priorité'), __('Statut'), __('Échéance')],
-            'ligne' => fn (Courrier $c) => [
-                $c->numero_reference, optional($c->date_mouvement)->format('d/m/Y'), $c->sens === 'sortant' ? __('Sortant') : __('Entrant'),
-                $c->objet, $c->type_document, $c->service?->nom, $c->priorite, Courrier::libelleStatut($c->statut),
+            'colonnes' => $attente
+                ? [__('N° de référence'), __('Reçu le'), __('Objet'), __('Type'), __('Service'), __('Priorité'), __('Statut'), __('Reçu il y a'), __('Échéance')]
+                : [__('N° de référence'), __('Date'), __('Sens'), __('Objet'), __('Type'), __('Service'), __('Priorité'), __('Statut'), __('Échéance')],
+            'ligne' => function (Courrier $c) use ($attente) {
+                $service = $c->service?->nom ?? ($c->statut === 'en_attente_de_transfert' ? __('Non transféré') : null);
+                $priorite = $c->priorite ? __(ucfirst((string) $c->priorite)) : null;
                 // « EN RETARD » est repris en rouge par le rapport PDF.
-                trim(($c->echeanceAffichee() ?? '').($c->estEnRetard() ? ' '.mb_strtoupper(__('En retard')) : '')),
-            ],
-            'totaux' => fn ($q) => [
+                $echeance = trim(($c->echeanceAffichee() ?? '').($c->estEnRetard() ? ' '.mb_strtoupper(__('En retard')) : ''));
+
+                return $attente
+                    ? [$c->numero_reference, optional($c->date_mouvement)->format('d/m/Y'), $c->objet, $c->type_document, $service, $priorite,
+                        Courrier::libelleStatut($c->statut), self::anciennete($c->date_mouvement), $echeance]
+                    : [$c->numero_reference, optional($c->date_mouvement)->format('d/m/Y'), $c->sens === 'sortant' ? __('Sortant') : __('Entrant'),
+                        $c->objet, $c->type_document, $service, $priorite, Courrier::libelleStatut($c->statut), $echeance];
+            },
+            'totaux' => $attente ? fn ($q) => [
+                [__('En attente'), (clone $q)->count(), null],
+                [__('À transférer'), (clone $q)->where('courriers.statut', 'en_attente_de_transfert')->count(), '#B45309'],
+                [__('À accepter par le service'), (clone $q)->where('courriers.statut', 'en_cours_de_transfert')->count(), '#B45309'],
+                [__('Information attendue'), (clone $q)->where('courriers.statut', 'en_attente_information')->count(), null],
+                [__('En retard'), ($r = (clone $q)->enRetard()->count()), $r ? '#DC2626' : '#16A34A'],
+            ] : fn ($q) => [
                 [__('Courriers'), (clone $q)->count(), null],
                 [__('Entrants'), (clone $q)->where('courriers.sens', 'entrant')->count(), null],
                 [__('Sortants'), (clone $q)->where('courriers.sens', 'sortant')->count(), null],
@@ -389,6 +447,7 @@ class Rapports extends Component
         return [
             'titre' => __(self::RAPPORTS[$this->cle()][0]),
             'periode' => match (true) {
+                $courriers && $this->estSituationDuJour() => __('Situation au :date (toutes dates de réception)', ['date' => now()->format('d/m/Y')]),
                 $debut && $fin => __('Du :a au :b', ['a' => $debut->format('d/m/Y'), 'b' => $fin->format('d/m/Y')]),
                 (bool) $debut => __('Depuis le :a', ['a' => $debut->format('d/m/Y')]),
                 (bool) $fin => __('Jusqu\'au :b', ['b' => $fin->format('d/m/Y')]),
@@ -398,7 +457,7 @@ class Rapports extends Component
             'filtres' => collect([
                 in_array($this->sens, ['entrant', 'sortant'], true) && $courriers ? __('Sens').' : '.$this->sens : null,
                 $this->type !== '' && $courriers ? __('Type').' : '.$this->type : null,
-                $this->priorite !== '' ? __('Priorité').' : '.$this->priorite : null,
+                $this->priorite !== '' ? __('Priorité').' : '.__(ucfirst($this->priorite)) : null,
                 $this->statut !== '' ? __('Statut').' : '.(Courrier::LIBELLES_STATUT[$this->statut] ?? str_replace('_', ' ', $this->statut)) : null,
                 $this->confidentialite !== '' && $courriers ? __('Confidentialité').' : '.$this->confidentialite : null,
                 ctype_digit($this->personne) ? __('Par').' : '.($this->utilisateurs->firstWhere('id', (int) $this->personne)?->name) : null,

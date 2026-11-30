@@ -25,6 +25,12 @@ return [
         ],
     ],
 
+    // Lecture des scans du dossier surveillé dans le navigateur de l'agent (Tesseract.js) plutôt que par Tesseract sur le serveur.
+    // Le serveur reste le secours : un document que le navigateur n'a pas pu lire est repris par la file « ocr ».
+    'ocr' => [
+        'navigateur' => (bool) env('OCR_NAVIGATEUR', false),
+    ],
+
     // Chemin du programme d'OCR, pour ne pas dépendre du PATH du système.
     'tesseract' => [
         'binary' => env('TESSERACT_PATH', 'tesseract'),

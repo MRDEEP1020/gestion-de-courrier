@@ -37,6 +37,8 @@
     .liste { margin-top: {{ round(10 * $echelle) }}px; }
     .liste th { background: {{ $marine }}; color: #FFFFFF; text-align: left; padding: {{ $marge + 1 }}px 5px; font-size: {{ max(6, $taille - 1.5) }}px; text-transform: uppercase; }
     .liste td { padding: {{ $marge }}px 5px; border-bottom: 1px solid #EEE7D6; vertical-align: top; }
+    /* La référence (GEC-2026-044, ACC-2026-001) reste sur une ligne : le tiret la coupait en deux. */
+    .liste td:first-child { white-space: nowrap; }
     .liste tr:nth-child(even) td { background: #FAF7F0; }
     .totaux td { background: #EEF3FF; border-left: 4px solid {{ $marine }}; text-align: center; padding: {{ round(9 * $echelle) }}px 4px; }
     .totaux .v { font-size: {{ round(20 * $echelle) }}px; font-weight: bold; }

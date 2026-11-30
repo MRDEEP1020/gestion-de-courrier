@@ -28,8 +28,16 @@
                     @endforeach
                 </flux:select>
             </div>
-            <flux:input type="date" wire:model.live="dateDebut" :label="__('Date début')" />
-            <flux:input type="date" wire:model.live="dateFin" :label="__('Date fin')" />
+            {{-- En attente / en retard : situation du jour, sans période (sinon les courriers reçus avant la période étaient cachés). --}}
+            @if ($this->situationDuJour)
+                <div class="flex items-start gap-2 rounded-lg border border-brand-border bg-brand-surface-soft px-4 py-3 text-sm md:col-span-2">
+                    <flux:icon.information-circle class="mt-0.5 size-4 shrink-0 text-brand-accent" />
+                    <span>{{ __('Situation à ce jour : tous les courriers concernés, quelle que soit leur date de réception.') }}</span>
+                </div>
+            @else
+                <flux:input type="date" wire:model.live="dateDebut" :label="__('Date début')" />
+                <flux:input type="date" wire:model.live="dateFin" :label="__('Date fin')" />
+            @endif
             <flux:select wire:model.live="service" :label="__('Service')">
                 <flux:select.option value="">{{ __('Tous les services') }}</flux:select.option>
                 @foreach ($this->services as $s)<flux:select.option value="{{ $s->id }}">{{ $s->nom }}</flux:select.option>@endforeach

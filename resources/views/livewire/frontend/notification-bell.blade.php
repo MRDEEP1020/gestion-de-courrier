@@ -1,5 +1,5 @@
 {{-- Affiche le centre de notifications, à la place de l'ancien texte fixe de la barre latérale. --}}
-<div data-notifications-non-lues="{{ $this->nombreNonLues }}">
+<div data-notifications-non-lues="{{ $this->nombreNonLues }}" data-sans-squelette>
 <flux:dropdown position="bottom" align="end">
     {{-- Rapproche le badge du bouton, qui débordait trop. --}}
     <span class="relative inline-flex">

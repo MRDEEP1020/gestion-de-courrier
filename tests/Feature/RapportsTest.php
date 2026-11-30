@@ -56,6 +56,41 @@ class RapportsTest extends TestCase
         $this->assertStringContainsString('EN RETARD', $html);
     }
 
+    // Demande du 2026-11-26 (« Rapport des courriers en attente ») : « en attente » et « en retard » décrivent la situation
+    // du jour. Avec la période par défaut (du 1er du mois à aujourd'hui), les courriers reçus avant étaient cachés.
+    public function test_les_rapports_en_attente_et_en_retard_montrent_aussi_les_courriers_anciens(): void
+    {
+        $this->actingAs($this->admin());
+        $this->courrier(['numero_reference' => 'GEC-2026-950', 'statut' => 'en_cours_de_transfert', 'date_mouvement' => now()->subMonths(2)]);
+        $nouveau = $this->courrier(['numero_reference' => 'GEC-2026-951', 'statut' => 'en_attente_de_transfert', 'date_mouvement' => now()]);
+        $this->courrier(['numero_reference' => 'GEC-2026-952', 'statut' => 'en_traitement', 'date_mouvement' => now()->subMonths(2), 'chrono_fin_le' => now()->subDays(10)]);
+
+        $attente = Livewire::test(Rapports::class, ['famille' => 'courriers'])->set('rapport', 'attente');
+        $attente->assertSet('dateDebut', now()->startOfMonth()->format('Y-m-d'))
+            ->assertSee('Situation à ce jour')->assertDontSee('Date début');
+        $this->assertSame(2, $attente->get('total'), 'Le courrier en attente depuis deux mois doit figurer.');
+
+        $retard = Livewire::test(Rapports::class, ['famille' => 'courriers'])->set('rapport', 'retard');
+        $this->assertTrue(Courrier::enRetard()->where('numero_reference', 'GEC-2026-952')->exists());
+        $this->assertSame(Courrier::enRetard()->count(), $retard->get('total'), 'Tous les retards, quelle que soit la date de réception.');
+
+        // La liste générale garde sa période : les courriers reçus il y a deux mois n'y sont pas.
+        $this->assertSame(1, Livewire::test(Rapports::class, ['famille' => 'courriers'])->set('rapport', 'liste')->get('total'));
+
+        // Colonnes du rapport « en attente » : depuis combien de temps, « Non transféré » au lieu d'un tiret, priorité lisible.
+        $instance = $attente->instance();
+        $jeu = (fn () => $this->jeu())->call($instance);
+        $this->assertContains('Reçu il y a', $jeu['colonnes']);
+        $this->assertNotContains('Sens', $jeu['colonnes']);
+        $ligne = $jeu['ligne']($nouveau->fresh()->load('service'));
+        $this->assertContains('Non transféré', $ligne);
+        $this->assertContains('Aujourd\'hui', $ligne);
+        $this->assertContains('Normale', $ligne);
+        $this->assertSame(['En attente', 'À transférer', 'À accepter par le service', 'Information attendue', 'En retard'],
+            array_column($jeu['totaux']($jeu['requete']), 0));
+        $this->assertStringStartsWith('Situation au '.now()->format('d/m/Y'), (fn () => $this->entete())->call($instance)['periode']);
+    }
+
     // Demande du 2026-11-26 : le PDF a sa propre adresse, régénérée à chaque chargement (F5 = données à jour).
     public function test_le_pdf_s_ouvre_sur_son_adresse_et_se_regenere_a_chaque_chargement(): void
     {

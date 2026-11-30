@@ -10,7 +10,7 @@
 <table border="0" cellpadding="0" cellspacing="0" role="presentation">
 <tr>
 <td class="button-cell button-cell-{{ $color }}" align="center">
-<a href="{{ $url }}" class="button button-{{ $color }}" target="_blank" rel="noopener">{!! $slot !!}</a>
+<a href="{{ $url }}" class="button button-{{ $color }}">{!! $slot !!}</a>
 </td>
 </tr>
 </table>

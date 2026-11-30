@@ -23,6 +23,7 @@
         <!-- Les tests ne dépendent pas des réglages https/proxy du .env (ex. test via ngrok) : ils les posent eux-mêmes. -->
         <env name="APP_FORCE_HTTPS" value="false"/>
         <env name="TRUSTED_PROXIES" value=""/>
+        <env name="OCR_NAVIGATEUR" value="false"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>

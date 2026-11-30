@@ -727,6 +727,11 @@ const enregistrerSurveillanceDossier = () => {
                     await window.ScanWatcher.televerser(inputCache, fichier);
                     const resultat = await window.ScanWatcher.creerBrouillon(this.wireId);
 
+                    // Lit le scan dans ce navigateur (sans attendre la fin) quand le serveur l'a laissé « en cours » pour lui.
+                    if (resultat.ocrNavigateur && window.GecOcr) {
+                        window.GecOcr.lireEtEnvoyer(fichier, resultat.brouillonId);
+                    }
+
                     await window.ScanWatcher.marquerFichierTraite(this.db, {
                         cle, nom: fichier.name, statut: 'importe',
                         brouillonId: resultat.brouillonId, raison: null, traiteLe: Date.now(),

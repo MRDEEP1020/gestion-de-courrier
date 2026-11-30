@@ -1368,7 +1368,9 @@ class RegistrationFormTest extends TestCase
 
         $component->call('brouillonOcrTermine')
             ->assertDontSee(__('extraction en cours…'))
-            ->assertSee("NSIA ASSURANCES 21 JUIL '26 10:26:48-1789553");
+            // Le numéro du tampon n'est plus affiché (demande du 2026-11-30) ; sa date pré-remplit la date de réception.
+            ->assertDontSee("NSIA ASSURANCES 21 JUIL '26 10:26:48-1789553")
+            ->assertSet('form.date_mouvement', '2026-07-21');
     }
 
     // Teste le dossier surveillé sur cette page, avec la logique partagée du service.

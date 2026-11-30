@@ -26,8 +26,9 @@ class LienConnexionController extends Controller
         $restreint = AccesRestreint::actif();
 
         // Déjà connecté normalement en tant que destinataire : la fiche, tout simplement.
+        // Le repère « depuis » permet à ce nouvel onglet de passer le courrier à un onglet GEC déjà ouvert, puis de se fermer.
         if ($actuel?->is($user) && ! $restreint) {
-            return redirect()->to($fiche);
+            return redirect()->to($fiche.(str_contains($fiche, '?') ? '&' : '?').'depuis=lien');
         }
 
         $utilisable = $request->hasValidSignature()

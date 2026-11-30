@@ -6,7 +6,9 @@
 @else
 {{-- Pose le fond directement sur la zone de contenu, pas seulement sur le corps de la page. --}}
 <x-layouts::app.sidebar :title="$title ?? null">
-    <flux:main class="bg-brand-surface dark:bg-zinc-800">
+    <flux:main class="relative bg-brand-surface dark:bg-zinc-800">
+        {{-- Squelette de la page, montré par app.js pendant un changement de page (le menu reste visible). --}}
+        <x-skeleton.page />
         {{-- Invite à activer les notifications de bureau tant que ce navigateur ne les a pas autorisées (comme WhatsApp Web). --}}
         <x-push-banniere />
         {{-- Signale un planificateur arrêté, qui coupe alertes, relances, archivage et contrôles sans erreur visible. --}}

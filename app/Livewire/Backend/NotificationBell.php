@@ -19,33 +19,13 @@ class NotificationBell extends Component
         $this->utilisateurId = (int) Auth::id();
     }
 
-    // Rafraîchit la liste et le compteur, et affiche une alerte quand une notification arrive en direct.
+    // Rafraîchit la liste et le compteur quand une notification arrive en direct, sans pop-up (retiré le 2026-11-30 à la demande de l'utilisateur).
     #[On('echo-private:App.Models.User.{utilisateurId},.notification.gec')]
     public function notificationRecue(array $notification = []): void
     {
         unset($this->notifications, $this->nombreNonLues);
 
         $this->dispatch('notifications-mises-a-jour');
-
-        if (filled($notification['libelle'] ?? null)) {
-            Flux::toast(
-                // Place le message de l'auteur avant l'objet quand il y en a un.
-                text: filled($notification['commentaire'] ?? null)
-                    ? '« '.$notification['commentaire'].' »'
-                    : (string) ($notification['sous_libelle'] ?? ''),
-                heading: (string) $notification['libelle'],
-                // Garde l'alerte une minute à l'écran, avec une croix pour la fermer avant.
-                duration: 6000,
-                variant: match ($notification['couleur'] ?? null) {
-                    'danger' => 'danger',
-                    'warning' => 'warning',
-                    // Toujours un type : les informations (bleu, neutre) s'affichent comme une réussite.
-                    default => 'success',
-                },
-                // Utilise le même lien que dans la cloche.
-                link: $notification['lien'] ?? null,
-            );
-        }
     }
 
     #[Computed]

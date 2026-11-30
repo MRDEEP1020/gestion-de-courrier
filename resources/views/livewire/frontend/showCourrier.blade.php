@@ -38,11 +38,6 @@
                     · {{ $courrier->service?->nom ?? __('pas encore transféré') }}
                     · {{ $courrier->date_mouvement->format('d/m/Y') }}
                 </flux:subheading>
-                @if ($courrier->numero_tampon_detecte && $courrier->numero_tampon_detecte !== $courrier->numero_reference)
-                    <flux:text class="mt-1 text-xs text-brand-warning">
-                        {{ __('Numéro détecté sur le tampon (indicatif - à vérifier)') }} : {{ $courrier->numero_tampon_detecte }}
-                    </flux:text>
-                @endif
             </div>
         </div>
 

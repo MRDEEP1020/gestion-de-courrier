@@ -6,7 +6,7 @@
 </head>
 {{-- Utilise le fond de surface de la marque pour la page. --}}
 
-<body class="min-h-screen bg-brand-surface dark:bg-zinc-800">
+<body class="min-h-screen bg-brand-surface dark:bg-zinc-800" data-gec-connecte>
     <x-chargement-page />
     {{-- Utilise le bleu marine de la marque pour la barre latérale, en mode sombre seulement pour elle. --}}
     {{-- Garde la barre latérale en place et ouverte quand la page se rafraîchit. --}}

@@ -35,7 +35,9 @@ class BrouillonScanService
     }
 
     // Distingue un import manuel d'un import par le dossier surveillé, manuel par défaut.
-    public function creer(UploadedFile $document, string $source = CourrierBrouillon::SOURCE_MANUEL): CourrierBrouillon
+    // Avec $ocrNavigateur, le navigateur de l'agent lit le scan et renvoie le texte (voir BrouillonOcrNavigateurController) :
+    // le brouillon passe « en cours » sans job serveur, et le moniteur d'erreurs le reprend s'il reste bloqué plus de 30 minutes.
+    public function creer(UploadedFile $document, string $source = CourrierBrouillon::SOURCE_MANUEL, bool $ocrNavigateur = false): CourrierBrouillon
     {
         $extension = $document->getClientOriginalExtension();
 
@@ -54,10 +56,13 @@ class BrouillonScanService
             'taille' => $document->getSize(),
             'cree_par_id' => Auth::id(),
             'source' => $source,
+            'ocr_statut' => $ocrNavigateur ? 'en_cours' : 'non_traite',
         ]);
 
         // Ne lance jamais l'OCR pendant la requête.
-        ProcessBrouillonOcr::dispatch($brouillon)->onQueue('ocr');
+        if (! $ocrNavigateur) {
+            ProcessBrouillonOcr::dispatch($brouillon)->onQueue('ocr');
+        }
 
         return $brouillon;
     }

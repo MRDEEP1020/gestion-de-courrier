@@ -42,23 +42,29 @@ class ProcessBrouillonOcr implements ShouldQueue
 
             [$texte, $confiance] = ProcessDocumentOcr::ocrFichier($fichierTemporaire, $extension);
 
-            $lisible = mb_strlen($texte) >= ProcessDocumentOcr::longueurMinimaleTexte()
-                && $confiance !== null
-                && $confiance >= ProcessDocumentOcr::confianceMinimale();
-
-            $this->brouillon->update([
-                'texte_ocr' => $texte !== '' ? $texte : null,
-                'ocr_statut' => $lisible ? 'reussi' : 'echec_qualite',
-                'ocr_confiance' => $confiance,
-                'numero_tampon_detecte' => ProcessDocumentOcr::extraireNumeroTampon($texte),
-            ]);
-
-            $this->notifier($lisible ? 'reussi' : 'echec_qualite', $confiance);
+            self::appliquerResultat($this->brouillon, $texte, $confiance);
         } finally {
             if (file_exists($fichierTemporaire)) {
                 unlink($fichierTemporaire);
             }
         }
+    }
+
+    // Enregistre le texte lu et sa confiance, quel que soit le lecteur : ce job (Tesseract du serveur) ou le navigateur de l'agent.
+    public static function appliquerResultat(CourrierBrouillon $brouillon, string $texte, ?int $confiance): void
+    {
+        $lisible = mb_strlen($texte) >= ProcessDocumentOcr::longueurMinimaleTexte()
+            && $confiance !== null
+            && $confiance >= ProcessDocumentOcr::confianceMinimale();
+
+        $brouillon->update([
+            'texte_ocr' => $texte !== '' ? $texte : null,
+            'ocr_statut' => $lisible ? 'reussi' : 'echec_qualite',
+            'ocr_confiance' => $confiance,
+            'numero_tampon_detecte' => ProcessDocumentOcr::extraireNumeroTampon($texte),
+        ]);
+
+        self::diffuser($brouillon, $lisible ? 'reussi' : 'echec_qualite', $confiance);
     }
 
     // Journalise l'échec, le brouillon restant en échec dans la liste en attente.
@@ -71,7 +77,7 @@ class ProcessBrouillonOcr implements ShouldQueue
 
         $this->brouillon->update(['ocr_statut' => 'echec']);
 
-        $this->notifier('echec');
+        self::diffuser($this->brouillon, 'echec');
     }
 
     public function backoff(): array
@@ -79,10 +85,10 @@ class ProcessBrouillonOcr implements ShouldQueue
         return [10, 30, 60];
     }
 
-    private function notifier(string $statut, ?int $confiance = null): void
+    private static function diffuser(CourrierBrouillon $brouillon, string $statut, ?int $confiance = null): void
     {
         try {
-            BrouillonOcrTermine::dispatch($this->brouillon->id, $this->brouillon->cree_par_id, $statut, $confiance);
+            BrouillonOcrTermine::dispatch($brouillon->id, $brouillon->cree_par_id, $statut, $confiance);
         } catch (Throwable $e) {
             report($e);
         }

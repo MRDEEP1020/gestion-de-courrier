@@ -115,7 +115,8 @@ class NotificationsTempsReelTest extends TestCase
         // …puis l'événement Reverb déclenche la mise à jour.
         $cloche->call('notificationRecue', ['libelle' => 'Votre compte a été modifié', 'sous_libelle' => 'par Admin', 'couleur' => 'blue', 'lien' => '/settings/profile'])
             ->assertDispatched('notifications-mises-a-jour')
-            ->assertDispatched('toast-show')
+            // Plus de pop-up à l'arrivée d'une notification (demande du 2026-11-30) : la cloche et le compteur suffisent.
+            ->assertNotDispatched('toast-show')
             ->assertSee('Votre compte a été modifié')
             ->assertSeeHtml('data-notifications-non-lues="1"');
     }

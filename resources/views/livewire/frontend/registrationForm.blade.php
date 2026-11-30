@@ -227,9 +227,8 @@
                         <flux:icon.check-circle class="size-5 shrink-0 text-brand-success-dark" />
                         <div class="text-sm text-brand-success-dark">
                             <div class="font-medium">{{ $this->brouillon->nom_original }}</div>
-                            @if ($this->brouillon->numero_tampon_detecte)
-                                <div>{{ __('Numéro détecté sur le tampon (indicatif)') }} : {{ $this->brouillon->numero_tampon_detecte }}</div>
-                            @elseif ($this->brouillon->ocr_statut === 'en_cours')
+                            {{-- Le numéro du tampon n'est plus affiché (demande du 2026-11-30) ; sa date pré-remplit toujours la date de réception. --}}
+                            @if ($this->brouillon->ocr_statut === 'en_cours')
                                 <div>{{ __('extraction en cours…') }}</div>
                             @endif
                         </div>

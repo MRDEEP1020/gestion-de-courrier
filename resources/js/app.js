@@ -3,46 +3,65 @@
 import './echo';
 import './push';
 import './envoi';
+import './onglet-unique';
+import './ocr-navigateur';
 
-// Affiche un écran de chargement plein page au premier chargement, pendant un changement de page ou une action lente.
+// Écran plein page au premier chargement ; ensuite des squelettes de chargement (page entière ou composant qui se recharge).
 (() => {
     const ecran = () => document.getElementById('chargement-page');
-    // Évite l'écran plein page derrière une fenêtre ouverte, qui a déjà son indicateur.
-    const montrer = () => {
-        if (document.querySelector('dialog[open], [data-flux-modal][open]')) return;
-        ecran()?.classList.add('est-visible');
-    };
     const cacher = () => ecran()?.classList.remove('est-visible');
     const debut = performance.now();
     let minuteurNavigation = null;
-    let actionsEnCours = 0;
-    let minuteurAction = null;
 
     const finDeChargement = () => setTimeout(cacher, Math.max(0, 350 - (performance.now() - debut)));
     document.readyState === 'complete' ? finDeChargement() : window.addEventListener('load', finDeChargement, { once: true });
 
-    // Affiche l'écran si le changement de page dépasse 150 ms.
+    // Demande du 2026-11-27 : des squelettes de chargement partout. L'écran plein page ne reste que pour le premier chargement ;
+    // un changement de page montre le squelette de la page (le menu reste visible) et une action Livewire lente
+    // transforme en squelette le composant qui se recharge.
+    const squeletteDePage = () => document.getElementById('squelette-page');
+
+    // Montre le squelette de la page si la suivante tarde plus de 80 ms.
     document.addEventListener('livewire:navigate', () => {
         clearTimeout(minuteurNavigation);
-        minuteurNavigation = setTimeout(montrer, 150);
+        minuteurNavigation = setTimeout(() => squeletteDePage()?.classList.remove('hidden'), 80);
     });
     document.addEventListener('livewire:navigated', () => {
         clearTimeout(minuteurNavigation);
+        // La nouvelle page arrive avec son propre squelette caché ; le filet couvre une page sans ce squelette.
+        squeletteDePage()?.classList.add('hidden');
         cacher();
     });
 
-    // Affiche l'écran si une action Livewire dépasse 700 ms.
+    // Méthodes appelées par le temps réel ou un rafraîchissement automatique, jamais par un geste : pas de squelette pour elles.
+    const methodesSilencieuses = new Set([
+        '$refresh', 'actualiserEnDirect', 'brouillonOcrTermine', 'classementPropose', 'notificationRecue',
+        'ocrTermine', 'rafraichir', 'rafraichirNotifications', 'statutChange',
+    ]);
+    const attenteEnCours = new WeakMap();
+
+    // Transforme le composant en squelette si sa requête dépasse 100 ms, et le rend dès la réponse.
     document.addEventListener('livewire:init', () => {
-        window.Livewire.hook('commit', ({ succeed, fail }) => {
-            actionsEnCours++;
-            clearTimeout(minuteurAction);
-            minuteurAction = setTimeout(montrer, 700);
+        window.Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
+            const racine = component?.el;
+            const appels = commit?.calls ?? [];
+            const silencieux = appels.length > 0
+                && appels.every((appel) => methodesSilencieuses.has(appel.method))
+                && Object.keys(commit?.updates ?? {}).length === 0;
+
+            if (!racine || silencieux || racine.hasAttribute('data-sans-squelette')) return;
+
+            const etat = attenteEnCours.get(racine) ?? { requetes: 0, minuteur: null };
+            attenteEnCours.set(racine, etat);
+            etat.requetes++;
+            clearTimeout(etat.minuteur);
+            etat.minuteur = setTimeout(() => racine.classList.add('squelette-actif'), 100);
 
             const terminer = () => {
-                if (--actionsEnCours <= 0) {
-                    actionsEnCours = 0;
-                    clearTimeout(minuteurAction);
-                    cacher();
+                if (--etat.requetes <= 0) {
+                    etat.requetes = 0;
+                    clearTimeout(etat.minuteur);
+                    racine.classList.remove('squelette-actif');
                 }
             };
             succeed(terminer);

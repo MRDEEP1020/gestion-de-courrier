@@ -399,6 +399,59 @@ form[data-loading] button[type="submit"]:not([data-flux-button]) {
     }
 }
 
+/* Squelette automatique d'un composant qui se recharge (classe posée par app.js après 100 ms d'attente) :
+   chaque texte devient une barre grise qui pulse, sans squelette à écrire page par page.
+   Restent visibles : le champ en cours de saisie, les fenêtres, les cases, les images, les graphiques et les zones wire:ignore. */
+.squelette-actif * {
+    color: transparent !important;
+    text-shadow: none !important;
+}
+
+.squelette-actif *:not(:has(*)):not(svg, svg *, img, canvas, iframe, video, br, hr, option, input:focus, textarea:focus, input[type="checkbox"], input[type="radio"], dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *) {
+    background-color: transparent !important;
+    background-image: linear-gradient(var(--color-brand-border), var(--color-brand-border)) !important;
+    background-repeat: no-repeat !important;
+    background-position: left center !important;
+    background-size: 72% 0.9em !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    animation: squelette-pulse 1.3s ease-in-out infinite;
+}
+
+.squelette-actif svg:not(dialog *, [popover] *, [wire\:ignore] *),
+.squelette-actif img:not(dialog *, [popover] *, [wire\:ignore] *) {
+    opacity: 0.18;
+}
+
+html.dark .squelette-actif *:not(:has(*)):not(svg, svg *, img, canvas, iframe, video, br, hr, option, input:focus, textarea:focus, input[type="checkbox"], input[type="radio"], dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *) {
+    background-image: linear-gradient(var(--color-zinc-700), var(--color-zinc-700)) !important;
+}
+
+@keyframes squelette-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .squelette-actif *:not(:has(*)) {
+        animation: none;
+    }
+}
+
+/* Squelette d'une page entière, affiché dans la zone de contenu pendant un changement de page (le menu reste visible). */
+.squelette-page {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    overflow: hidden;
+    padding: 1.5rem;
+    background-color: var(--color-brand-surface);
+}
+
+html.dark .squelette-page {
+    background-color: var(--color-zinc-800);
+}
+
 /* Définit les couleurs des séries de la page des statistiques, validées par le guide de visualisation. */
 .statistiques {
     --serie-1: #2a78d6;

@@ -139,7 +139,8 @@ class LienConnexionTest extends TestCase
         $courrier = $this->courrier();
 
         $this->actingAs($user)->get(LienConnexion::pourCourrier($user, $courrier, 'historique'))
-            ->assertRedirect('/courriers/'.$courrier->id.'?onglet=historique');
+            // Le repère « depuis=lien » laisse le nouvel onglet passer le courrier à l'onglet GEC déjà ouvert.
+            ->assertRedirect('/courriers/'.$courrier->id.'?onglet=historique&depuis=lien');
         $this->assertFalse(AccesRestreint::actif());
     }
 

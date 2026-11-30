@@ -79,6 +79,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('courriers/confidentiel', RegistrationForm::class)->name('courriers.confidentiel');
     // Importe d'abord le scan, puis crée le courrier.
     Route::livewire('courriers/numeriser', ScanPremier::class)->name('courriers.numeriser-nouveau');
+    // Reçoit le texte lu par le navigateur de l'agent sur un scan du dossier surveillé (voir OCR_NAVIGATEUR).
+    Route::post('courriers/brouillons/{brouillon}/ocr', \App\Http\Controllers\BrouillonOcrNavigateurController::class)->name('brouillons.ocr');
     // Redirige l'ancienne file d'attente vers la liste des courriers encore en circuit.
     Route::redirect('courriers/a-traiter', '/courriers/rechercher?statut=actifs')->name('courriers.a-traiter');
     // Place la recherche avant la route générique d'un courrier, pour qu'elle ne soit pas prise pour un identifiant.
@@ -120,6 +122,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('admin/parametres/decharge/apercu', ApercuModeleDechargeController::class)->name('admin.parametres.decharge.apercu');
     // Configure le dossier surveillé.
     Route::livewire('admin/dossier-surveille', DossierSurveille::class)->name('admin.dossier-surveille');
+    // Essai de l'OCR dans le navigateur, réservé à l'administration (aucune donnée envoyée au serveur).
+    Route::get('admin/ocr-navigateur', function () {
+        abort_unless(auth()->user()->hasPrivilege('administration.audit'), 403);
+
+        return view('admin.ocr-navigateur');
+    })->name('admin.ocr-navigateur');
     // Affiche la sécurité et l'audit : consultations, intégrité et conservation.
     Route::livewire('admin/securite-audit', SecuriteAudit::class)->name('admin.securite-audit');
     // Abonnement de l'appareil courant aux notifications push (PWA).
