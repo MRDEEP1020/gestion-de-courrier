@@ -8,6 +8,8 @@
     'ton' => 'accent',
     'libelle' => null,
     'etapes' => [],
+    // Remplace le rappel sous la référence ; une chaîne vide le masque (pli confidentiel vu sur l'enveloppe).
+    'rappel' => null,
 ])
 @php
     $pastille = match ($ton) {
@@ -17,7 +19,7 @@
         'navy' => 'bg-brand-navy/10 text-brand-navy dark:bg-zinc-800 dark:text-zinc-200',
         default => 'bg-brand-accent-pale text-brand-accent',
     };
-    $rappel = $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: $courrier->objet;
+    $rappel ??= $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: $courrier->objet;
 @endphp
 <flux:modal :name="$nom" class="w-full max-w-lg">
     <form wire:submit="{{ $action }}" class="space-y-5">

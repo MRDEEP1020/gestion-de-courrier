@@ -128,9 +128,12 @@ class StockageChiffre implements FilesystemAdapter
         return $this->interne->visibility($path);
     }
 
+    // Type d'après l'extension : un disque local examinerait le contenu chiffré et répondrait n'importe quoi.
     public function mimeType(string $path): FileAttributes
     {
-        return $this->interne->mimeType($path);
+        $type = (new ExtensionMimeTypeDetector)->detectMimeTypeFromPath($path);
+
+        return $type !== null ? new FileAttributes($path, mimeType: $type) : $this->interne->mimeType($path);
     }
 
     public function lastModified(string $path): FileAttributes

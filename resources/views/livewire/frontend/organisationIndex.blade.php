@@ -212,6 +212,89 @@
                                         <flux:text class="text-xs text-zinc-500">{{ $unite->responsable?->email ?? '-' }}</flux:text>
                                     </div>
                                 </div>
+
+                                {{-- Représentant du chef absent : il accepte, refuse et affecte avec les droits du chef pendant la période. --}}
+                                @if ($unite->service_id)
+                                    @php($enCours = $this->representations->first(fn ($r) => $r->etat() !== 'terminee'))
+                                    <div class="mt-6 border-t border-brand-border pt-4 dark:border-zinc-700">
+                                        <flux:heading size="sm">{{ __('Représentant pendant une absence') }}</flux:heading>
+                                        <flux:text class="mt-1 text-xs text-zinc-500">{{ __('Pendant un congé ou une mission du :titre, son représentant accepte, refuse, affecte et transmet les courriers de l\'entité avec les mêmes droits, et reçoit ses notifications. Le :titre garde son accès.', ['titre' => mb_strtolower($unite->titreDuChef())]) }}</flux:text>
+
+                                        @if ($enCours)
+                                            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-accent-soft p-3 dark:border-zinc-700 dark:bg-zinc-800">
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="font-medium">{{ $enCours->representant?->name ?? '-' }}</span>
+                                                        @if ($enCours->etat() === 'en_cours')
+                                                            <flux:badge size="sm" color="green">{{ __('En cours') }}</flux:badge>
+                                                        @else
+                                                            <flux:badge size="sm" color="blue">{{ __('Programmée') }}</flux:badge>
+                                                        @endif
+                                                    </div>
+                                                    <flux:text class="text-xs text-zinc-500">
+                                                        {{ __('Du :debut', ['debut' => $enCours->debut_le->format('d/m/Y H:i')]) }}
+                                                        {{ $enCours->fin_le ? __('au :fin', ['fin' => $enCours->fin_le->format('d/m/Y')]) : __('jusqu\'à nouvel ordre') }}
+                                                        @if ($enCours->motif) - {{ $enCours->motif }} @endif
+                                                    </flux:text>
+                                                </div>
+                                                @can('gererRepresentants', $unite)
+                                                    <flux:button size="sm" variant="outline" icon="stop-circle" wire:click="terminerRepresentation({{ $enCours->id }})" wire:confirm="{{ __('Mettre fin à cette représentation maintenant ?') }}">{{ __('Mettre fin') }}</flux:button>
+                                                @endcan
+                                            </div>
+                                        @endif
+
+                                        @can('gererRepresentants', $unite)
+                                            <form wire:submit="definirRepresentant" class="mt-3 grid gap-3 rounded-xl border border-dashed border-brand-border p-3 sm:grid-cols-2 dark:border-zinc-700">
+                                                <flux:select wire:model="representantId" size="sm" :label="$enCours ? __('Remplacer par') : __('Représentant')" class="sm:col-span-2">
+                                                    <flux:select.option value="">{{ __('Choisir une personne') }}</flux:select.option>
+                                                    @foreach ($this->representantsPotentiels as $u)
+                                                        @if ($u->id !== $unite->service?->responsable_id)
+                                                            <flux:select.option value="{{ $u->id }}">{{ $u->name }}</flux:select.option>
+                                                        @endif
+                                                    @endforeach
+                                                </flux:select>
+                                                <flux:input type="date" wire:model="representationDebut" size="sm" :label="__('Début')" />
+                                                <flux:input type="date" wire:model="representationFin" size="sm" :label="__('Fin (incluse, facultative)')" />
+                                                <flux:input wire:model="representationMotif" size="sm" :label="__('Motif (facultatif)')" :placeholder="__('Congé annuel, mission…')" class="sm:col-span-2" />
+                                                <div class="sm:col-span-2">
+                                                    <flux:button type="submit" size="sm" variant="primary" icon="user-plus">{{ $enCours ? __('Remplacer le représentant') : __('Désigner le représentant') }}</flux:button>
+                                                </div>
+                                            </form>
+                                        @endcan
+
+                                        @if ($this->representations->isNotEmpty())
+                                            <div class="mt-4">
+                                                <flux:text class="text-xs font-medium uppercase text-zinc-500">{{ __('Historique') }}</flux:text>
+                                                <ul class="mt-2 divide-y divide-brand-border text-sm dark:divide-zinc-700">
+                                                    @foreach ($this->representations as $r)
+                                                        <li wire:key="representation-{{ $r->id }}" class="py-2">
+                                                            <div class="flex flex-wrap items-center gap-2">
+                                                                <span class="font-medium">{{ $r->representant?->name ?? '-' }}</span>
+                                                                @if ($r->titulaire)
+                                                                    <span class="text-xs text-zinc-500">{{ __('pour :nom', ['nom' => $r->titulaire->name]) }}</span>
+                                                                @endif
+                                                                <flux:badge size="sm" :color="match ($r->etat()) { 'en_cours' => 'green', 'programmee' => 'blue', default => 'zinc' }">
+                                                                    {{ match ($r->etat()) { 'en_cours' => __('En cours'), 'programmee' => __('Programmée'), default => __('Terminée') } }}
+                                                                </flux:badge>
+                                                            </div>
+                                                            <div class="text-xs text-zinc-500">
+                                                                {{ __('Du :debut', ['debut' => $r->debut_le->format('d/m/Y H:i')]) }}
+                                                                {{ $r->finEffective() ? __('au :fin', ['fin' => $r->finEffective()->format('d/m/Y H:i')]) : __('jusqu\'à nouvel ordre') }}
+                                                                @if ($r->motif) - {{ $r->motif }} @endif
+                                                            </div>
+                                                            <div class="text-xs text-zinc-400">
+                                                                {{ __('Désigné par :nom le :date', ['nom' => $r->creePar?->name ?? '-', 'date' => $r->created_at->format('d/m/Y H:i')]) }}
+                                                                @if ($r->termine_le)
+                                                                    - {{ __('arrêté par :nom', ['nom' => $r->terminePar?->name ?? '-']) }}
+                                                                @endif
+                                                            </div>
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
                             @elseif ($ongletDetail === 'informations')
                                 <dl class="grid gap-4 sm:grid-cols-2 text-sm">
                                     <div><dt class="text-xs text-zinc-500">{{ __('Code') }}</dt><dd>{{ $unite->code ?? '-' }}</dd></div>
@@ -270,6 +353,15 @@
                                     <dd class="truncate">{{ $unite->responsable?->name ?? '-' }}</dd>
                                 </div>
                             </div>
+                            @if ($representantActif = $unite->service?->representantActif())
+                                <div class="flex items-start gap-2">
+                                    <flux:icon.user-group class="mt-0.5 size-4 shrink-0 text-zinc-400" />
+                                    <div class="min-w-0">
+                                        <dt class="text-xs text-zinc-500">{{ __('Représentant (absence)') }}</dt>
+                                        <dd class="truncate">{{ $representantActif->name }}</dd>
+                                    </div>
+                                </div>
+                            @endif
                             <div class="flex items-start gap-2">
                                 <flux:icon.document-text class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                                 <div class="min-w-0">

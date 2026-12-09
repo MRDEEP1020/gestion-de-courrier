@@ -7,13 +7,10 @@
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
-{{-- Police de GEC (Kumbh Sans) pour les messageries qui la chargent (Apple Mail, iPhone, Outlook Mac) ; --}}
-{{-- les autres (Outlook Windows, Gmail) prennent Segoe UI ou Arial, jamais une police à empattements. --}}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Kumbh+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+{{-- Police de GEC : Arial Nova installée sur le poste, sinon Arial ; jamais une police à empattements. --}}
 <!--[if mso]>
 <style type="text/css">
-body, table, td, p, a, h1, h2, span, strong, div { font-family: 'Segoe UI', Arial, sans-serif !important; }
+body, table, td, p, a, h1, h2, span, strong, div { font-family: 'Arial Nova', Arial, sans-serif !important; }
 </style>
 <![endif]-->
 <style>

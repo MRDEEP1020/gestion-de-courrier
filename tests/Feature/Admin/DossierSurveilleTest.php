@@ -17,7 +17,8 @@ use Tests\TestCase;
 // Module 1/2 — "Dossier surveillé" déplacé dans l'administration. La
 // configuration elle-même vit dans le navigateur (IndexedDB) — seuls l'accès à
 // la page, le menu et le rafraîchissement automatique de Numérisation sont
-// testables côté serveur (pas d'outil de test JS dans ce projet, voir notes internes).
+// testables côté serveur (pas d'outil de test JS dans ce projet, voir memory
+// dossier_surveille_scan).
 class DossierSurveilleTest extends TestCase
 {
     use RefreshDatabase;

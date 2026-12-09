@@ -37,7 +37,8 @@
     <x-circuit.modale nom="accepter-transfert-modal" icone="check" ton="succes" :titre="__('Accepter ce courrier ?')" :courrier="$courrier" action="accepterTransfert" :libelle="__('Accepter le courrier')" :etapes="[
         __('Une décharge numérotée est créée pour la remise de l\'original.'),
         __('Le contenu du courrier devient visible pour votre service.'),
-        __('L\'accueil est prévenu qu\'il peut vous remettre l\'original papier.'),
+        __('L\'accueil est prévenu pour remettre l\'original papier à votre entité.'),
+        __('La personne de l\'entité qui reçoit l\'original signe la décharge ; vous pouvez ensuite affecter le courrier.'),
     ]">
         <flux:text>{{ __('Transféré par :agent le :date.', ['agent' => $transfert?->transferePar?->name ?? __('L\'accueil'), 'date' => $transfert?->created_at?->format('d/m/Y H:i')]) }}</flux:text>
     </x-circuit.modale>
@@ -53,21 +54,21 @@
 
 @if ($transfert?->estAccepte())
     @if ($this->peutMarquerOriginalRemis)
-        {{-- Laisse l'accueil confirmer la remise sans signer, seul le destinataire signant. --}}
+        {{-- Ancienne décharge signée dès l'acceptation : l'accueil confirme encore la remise physique. --}}
         <x-circuit.modale nom="remise-original-modal" icone="document-check" ton="succes" :titre="__('Original papier remis ?')" :courrier="$courrier" action="marquerOriginalRemis" :libelle="__('Confirmer la remise')" :etapes="[
             __('La remise est enregistrée dans l\'historique du courrier, avec votre nom, la date et l\'heure.'),
-            __('Seul le destinataire signe la décharge, dans le cadre « Reçu par ».'),
+            __('La décharge est déjà signée.'),
         ]">
-            <flux:text>{{ __('Confirmez que l\'original papier a bien été remis au service :service, à :nom.', ['service' => $transfert->service?->nom, 'nom' => $transfert->decidePar?->name]) }}</flux:text>
+            <flux:text>{{ __('Confirmez que l\'original papier a bien été remis au service :service, à :nom.', ['service' => $transfert->service?->nom, 'nom' => ($transfert->receptionSigneePar ?? $transfert->decidePar)?->name]) }}</flux:text>
         </x-circuit.modale>
     @endif
 
-    {{-- Fait signer la réception par le service. --}}
+    {{-- Fait signer la décharge par la personne de l'entité qui reçoit l'original. --}}
     @if ($this->peutSignerReception)
-        <x-circuit.modale nom="signer-reception-modal" icone="pencil-square" ton="succes" :titre="__('Signer la réception de l\'original')" :courrier="$courrier" action="signerReceptionOriginal" :libelle="__('Signer la réception')" :etapes="[
+        <x-circuit.modale nom="signer-reception-modal" icone="pencil-square" ton="succes" :titre="__('Signer la décharge')" :courrier="$courrier" action="signerReceptionOriginal" :libelle="__('Signer la décharge')" :etapes="[
             __('Votre nom figure comme signature dans le cadre « Reçu par » de la décharge, avec la date et l\'heure.'),
-            __('La signature est tracée dans l\'historique du courrier.'),
-            __('La décharge n\'a plus besoin d\'être imprimée pour être signée.'),
+            __('La première signature verrouille la décharge : personne d\'autre de l\'entité ne peut plus la signer.'),
+            __('Le chef de l\'entité est prévenu et peut affecter le courrier.'),
         ]">
             <flux:text>{{ __('Confirmez que vous avez bien reçu l\'original papier de ce courrier (décharge :numero).', ['numero' => $transfert->numero_decharge]) }}</flux:text>
             <x-circuit.apercu-signature :nom="auth()->user()->name" />

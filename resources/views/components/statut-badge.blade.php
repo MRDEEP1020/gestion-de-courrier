@@ -3,7 +3,9 @@
 {{-- Affiche le badge de statut d'un courrier, avec la correspondance statut et couleur à un seul endroit. --}}
 @php
     $classes = match ($statut) {
-        'traite', 'affecte' => 'bg-brand-success-light text-brand-success-dark',
+        'traite' => 'bg-brand-success-light text-brand-success-dark',
+        // Violet, propre à « Affecté » (2026-12-04) : en vert comme « Traité », un courrier encore à traiter semblait terminé.
+        'affecte' => 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
         'archive' => 'bg-brand-disabled-bg text-brand-disabled-text',
         'rejete' => 'bg-brand-danger-light text-brand-danger-dark',
         'en_traitement', 'enregistre' => 'bg-brand-info-light text-brand-info-dark',

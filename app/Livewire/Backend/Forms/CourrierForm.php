@@ -20,6 +20,7 @@ class CourrierForm extends Form
 
     public string $sens = 'entrant';
 
+    // Date et heure de réception, au format du sélecteur « datetime-local » (2026-12-04T10:30).
     public string $date_mouvement = '';
 
     public ?string $expediteur_nom = null;
@@ -43,9 +44,6 @@ class CourrierForm extends Form
     public string $objet = '';
 
     public string $type_document = '';
-
-    // Sous-type de sinistre, matériel ou corporel, utile seulement pour un sinistre.
-    public ?string $sous_type_sinistre = null;
 
     public string $mode_reception = 'depot_physique';
 
@@ -71,10 +69,6 @@ class CourrierForm extends Form
             'destinataire' => ['nullable', 'string'],
             'objet' => ['required', 'string', 'max:255'],
             'type_document' => ['required', 'string', 'max:255'],
-            // Exige le sous-type seulement pour un sinistre, avec deux jeux de règles car Laravel ignore les règles implicites quand le champ est facultatif.
-            'sous_type_sinistre' => $this->estUnSinistre()
-                ? ['required', Rule::in(['materiel', 'corporel'])]
-                : ['nullable', Rule::in(['materiel', 'corporel'])],
             'mode_reception' => ['required', Rule::in(ListeReference::valeursActives(ListeReference::MODE_RECEPTION))],
             // Ne demande plus de service pour un courrier entrant, que l'accueil transfère ensuite, mais le garde obligatoire pour un sortant.
             'service_id' => $this->sens === 'sortant'

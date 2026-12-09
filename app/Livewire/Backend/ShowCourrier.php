@@ -7,14 +7,12 @@ use App\Models\Courrier;
 use App\Models\CourrierCommentaire;
 use App\Models\CourrierConsultation;
 use App\Models\CourrierHistorique;
-use App\Models\DossierClassement;
 use App\Models\EmpreinteFichier;
 use App\Models\MotCle;
 use App\Models\OrganizationUnit;
 use App\Models\User;
 use App\Notifications\CourrierNotification;
 use App\Services\ClassificationService;
-use App\Services\DossierClassementService;
 use App\Services\SlaCalculatorService;
 use App\Services\WorkflowService;
 use Flux\Flux;
@@ -46,7 +44,8 @@ class ShowCourrier extends Component
     public string $ongletInitial = 'general';
 
     // Liste des onglets que la vue gère, avec « general » par défaut si la valeur reçue n'en fait pas partie.
-    private const ONGLETS_VALIDES = ['general', 'pieces-jointes', 'circuit', 'historique', 'commentaires'];
+    // Ouvre « Général » pour un ancien lien vers l'onglet « Pièces jointes », retiré de la fiche.
+    private const ONGLETS_VALIDES = ['general', 'circuit', 'historique', 'commentaires'];
 
     // Saisie manuelle d'une étiquette secondaire.
     public string $nouveauMotCle = '';
@@ -84,14 +83,6 @@ class ShowCourrier extends Component
 
     public string $motifDelai = '';
 
-    // Dossier choisi dans la fenêtre « Classer dans un dossier », revérifié avant d'agir.
-    public ?int $dossierAClasserId = null;
-
-    // Utilisateur choisi dans la fenêtre « Émettre une décharge », revérifié avant d'agir.
-    public ?int $dechargeEmprunteurId = null;
-
-    public string $dechargeMotif = '';
-
     public function mount(int $courrierId): void
     {
         $courrier = Courrier::with('service')->findOrFail($courrierId);
@@ -107,7 +98,6 @@ class ShowCourrier extends Component
         // Un lien (e-mail, push, cloche) vers un onglet que la personne ne peut pas voir ouvre « Général », jamais un onglet vide.
         $ongletVisible = match ($this->ongletInitial) {
             'historique' => $this->droits['voirHistorique'],
-            'pieces-jointes' => $this->droits['voirPiecesJointes'],
             'commentaires' => $this->peutCommenter,
             default => in_array($this->ongletInitial, self::ONGLETS_VALIDES, true),
         };
@@ -136,11 +126,9 @@ class ShowCourrier extends Component
             'historiques.auteur',
             'affectationCourante.collaborateur',
             'affectationCourante.affectePar',
-            'piecesJointes',
             // Charge à l'avance cette relation, affichée à plusieurs endroits de la page.
             'dossierClassement',
             // Charge la décharge.
-            'dechargeActive.emprunteur',
             // Charge le transfert au service.
             'dernierTransfert.service',
             'dernierTransfert.transferePar',
@@ -331,13 +319,6 @@ class ShowCourrier extends Component
         return Auth::user()?->can('fixerDelai', $this->courrier) ?? false;
     }
 
-    // Évalue le droit de classer dans un dossier une seule fois par affichage.
-    #[Computed]
-    public function peutClasser(): bool
-    {
-        return ! $this->accesRestreint && (Auth::user()?->can('classer', $this->courrier) ?? false);
-    }
-
     // Évalue les droits fins de la fiche une seule fois par affichage.
     #[Computed]
     public function droits(): array
@@ -346,13 +327,12 @@ class ShowCourrier extends Component
         $courrier = $this->courrier;
 
         // Accès limité (lien d'e-mail) : la lecture reste permise, les autres actions demandent de se connecter.
-        $lecture = ['voirHistorique', 'voirTexteOcr', 'voirPiecesJointes', 'voirConsultations'];
+        $lecture = ['voirHistorique', 'voirTexteOcr', 'voirConsultations'];
 
         return collect([
             'reaffecter', 'soumettreValidation', 'validerDirectement', 'renvoyerCorrection', 'rejeter',
             'mettreEnAttente', 'reprendre', 'relancer', 'validerClassement', 'gererMotsCles',
-            'voirHistorique', 'voirTexteOcr', 'voirPiecesJointes', 'voirTraitementDocument',
-            'repondre', 'creerNote', 'voirConsultations',
+            'voirHistorique', 'voirTexteOcr', 'voirTraitementDocument', 'voirConsultations',
         ])->mapWithKeys(fn (string $abilite) => [$abilite => (! $this->accesRestreint || in_array($abilite, $lecture, true))
             && (bool) $user?->can($abilite, $courrier)])->all();
     }
@@ -379,35 +359,6 @@ class ShowCourrier extends Component
             ->with('utilisateur:id,name')
             ->latest('created_at')->latest('id')
             ->limit(50)->get();
-    }
-
-    // Liste les dossiers accessibles à l'utilisateur, comme sur la page des dossiers.
-    #[Computed]
-    public function dossiersAccessibles()
-    {
-        $user = Auth::user();
-
-        return DossierClassement::query()
-            ->when(! $user->hasPrivilege('dossiers_classement.gerer_tout'), fn ($q) => $q->where(fn ($q) => $q
-                ->where('cree_par_id', $user->id)
-                ->orWhere('responsable_id', $user->id)
-                ->orWhereHas('utilisateursAutorises', fn ($q) => $q->where('users.id', $user->id))))
-            ->orderBy('nom')
-            ->get();
-    }
-
-    // Évalue le droit d'émettre une décharge une seule fois par affichage.
-    #[Computed]
-    public function peutEmettreDecharge(): bool
-    {
-        return ! $this->accesRestreint && Auth::user()->can('emettreDecharge', $this->courrier);
-    }
-
-    // Liste tous les utilisateurs pour le choix de l'emprunteur, car n'importe lequel peut venir chercher un original.
-    #[Computed]
-    public function utilisateursPourDecharge()
-    {
-        return User::query()->orderBy('name')->get(['id', 'name']);
     }
 
     // Trie les collaborateurs du service par charge croissante, le moins chargé étant présélectionné.
@@ -810,14 +761,14 @@ class ShowCourrier extends Component
         }
     }
 
-    // Accepte le transfert : numéro de décharge, contenu visible et agent prévenu qu'il peut remettre l'original.
+    // Accepte le transfert et prévient l'accueil pour la remise physique, signée ensuite par quelqu'un de l'entité.
     public function accepterTransfert(WorkflowService $workflow): void
     {
         $courrier = $this->courrierPour('accepterTransfert');
 
         $reussi = $this->executer(
             fn () => $workflow->accepterTransfert($courrier, Auth::user()),
-            __('Courrier accepté - l\'accueil est prévenu qu\'il peut vous remettre l\'original.'),
+            __('Courrier accepté - l\'accueil est prévenu : la personne de votre entité qui recevra l\'original signera la décharge.'),
         );
 
         if ($reussi) {
@@ -879,126 +830,15 @@ class ShowCourrier extends Component
         }
     }
 
-    // Signe la réception de l'original dans l'application.
+    // Signe la décharge à la réception de l'original : la première signature de l'entité la verrouille.
     public function signerReceptionOriginal(WorkflowService $workflow): void
     {
         $courrier = $this->courrierPour('signerReceptionOriginal');
 
         $this->executer(
             fn () => $workflow->signerReceptionOriginal($courrier, Auth::user()),
-            __('Réception de l\'original signée - votre nom figure sur la décharge.'),
+            __('Décharge signée - votre nom figure sur la décharge et le chef de l\'entité est prévenu.'),
         );
-    }
-
-    // Ouvre la fenêtre de classement, préremplie avec le dossier actuel s'il y en a un.
-    public function ouvrirClassement(): void
-    {
-        $this->authorize('classer', $this->courrier);
-
-        $this->dossierAClasserId = $this->courrier->dossier_classement_id;
-
-        Flux::modal('classement-dossier-modal')->show();
-    }
-
-    public function classerDansDossier(DossierClassementService $service): void
-    {
-        $courrier = Courrier::findOrFail($this->courrierId);
-        $this->authorize('classer', $courrier);
-
-        $dossier = $this->dossiersAccessibles->firstWhere('id', $this->dossierAClasserId);
-
-        if (! $dossier || Auth::user()->cannot('view', $dossier)) {
-            $this->addError('dossierAClasserId', __('Choisissez un dossier.'));
-
-            return;
-        }
-
-        $service->classer($courrier, $dossier, Auth::user());
-
-        $this->reset('dossierAClasserId');
-        unset($this->courrier, $this->dossiersAccessibles);
-
-        Flux::modal('classement-dossier-modal')->close();
-        Flux::toast(variant: 'success', text: __('Courrier classé dans « :nom ».', ['nom' => $dossier->nom]));
-    }
-
-    public function retirerDuDossier(DossierClassementService $service): void
-    {
-        $courrier = Courrier::findOrFail($this->courrierId);
-        $this->authorize('classer', $courrier);
-
-        if ($courrier->dossier_classement_id !== null && Auth::user()->cannot('view', $courrier->dossierClassement)) {
-            return;
-        }
-
-        $service->retirer($courrier, Auth::user());
-
-        $this->reset('dossierAClasserId');
-        unset($this->courrier, $this->dossiersAccessibles);
-
-        Flux::modal('classement-dossier-modal')->close();
-        Flux::toast(variant: 'success', text: __('Courrier retiré du dossier.'));
-    }
-
-    // Décharge.
-    public function ouvrirDecharge(): void
-    {
-        $this->authorize('emettreDecharge', $this->courrier);
-
-        $this->reset('dechargeEmprunteurId', 'dechargeMotif');
-
-        Flux::modal('decharge-modal')->show();
-    }
-
-    public function emettreDecharge(WorkflowService $workflow): void
-    {
-        $courrier = Courrier::findOrFail($this->courrierId);
-        $this->authorize('emettreDecharge', $courrier);
-
-        $data = $this->validate([
-            'dechargeEmprunteurId' => ['required', 'integer'],
-            'dechargeMotif' => ['nullable', 'string', 'max:500'],
-        ], [], ['dechargeEmprunteurId' => __('emprunteur'), 'dechargeMotif' => __('motif')]);
-
-        // Vérifie que l'emprunteur est un vrai utilisateur existant.
-        $emprunteur = $this->utilisateursPourDecharge->firstWhere('id', $data['dechargeEmprunteurId']);
-
-        if (! $emprunteur) {
-            $this->addError('dechargeEmprunteurId', __('Choisissez un emprunteur.'));
-
-            return;
-        }
-
-        try {
-            $decharge = $workflow->emettreDecharge($courrier, $emprunteur, Auth::user(), $data['dechargeMotif'] ?: null);
-        } catch (RuntimeException $e) {
-            Flux::toast(variant: 'danger', text: $e->getMessage());
-
-            return;
-        }
-
-        $this->reset('dechargeEmprunteurId', 'dechargeMotif');
-        unset($this->courrier);
-
-        Flux::modal('decharge-modal')->close();
-        Flux::toast(variant: 'success', text: __('Décharge :ref émise.', ['ref' => $decharge->numero_reference]));
-    }
-
-    public function marquerDechargeRendue(WorkflowService $workflow): void
-    {
-        $courrier = $this->courrierPour('emettreDecharge');
-
-        $decharge = $courrier->dechargeActive;
-
-        if (! $decharge) {
-            return;
-        }
-
-        $workflow->marquerDechargeRendue($decharge, Auth::user());
-
-        unset($this->courrier);
-
-        Flux::toast(variant: 'success', text: __('Original marqué comme rendu.'));
     }
 
     public function reaffecter(WorkflowService $workflow): void
@@ -1265,7 +1105,7 @@ class ShowCourrier extends Component
         }
 
         return $user->profil?->nom === 'Administrateur'
-            || $user->id === $courrier->service?->responsable_id
+            || ($courrier->service?->estDirigePar($user) ?? false)
             || $user->id === $courrier->affectationCourante?->user_id
             || CourrierHistorique::where('courrier_id', $courrier->id)->where('auteur_id', $user->id)->exists()
             || CourrierCommentaire::where('courrier_id', $courrier->id)->where('user_id', $user->id)->exists();

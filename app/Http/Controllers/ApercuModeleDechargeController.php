@@ -45,7 +45,8 @@ class ApercuModeleDechargeController extends Controller
         $transfert->setRelation('transferePar', $agent);
         $transfert->setRelation('decidePar', $responsable);
         $transfert->setRelation('originalRemisPar', null);
-        $transfert->setRelation('receptionSigneePar', null);
+        // Montre le nom de la personne qui signe à la réception, ici le responsable.
+        $transfert->setRelation('receptionSigneePar', $responsable);
 
         return Pdf::loadView('pdf.decharge-remise', [
             'transfert' => $transfert,

@@ -27,7 +27,9 @@ class CourrierNotification extends Notification implements ShouldQueue
         'affectation' => 'Un courrier vous a été affecté : :ref',
         // Prévient l'agent de l'acceptation ou du refus du transfert par le service.
         'transfert' => 'Un courrier a été transféré à votre service - à accepter : :ref',
-        'transfert_accepte' => 'Votre courrier a été accepté par le service - remettez l\'original papier : :ref',
+        'transfert_accepte' => 'Votre courrier a été accepté par le service - remettez l\'original papier contre signature de la décharge : :ref',
+        // Prévient le chef et l'accueil que quelqu'un de l'entité a reçu l'original et signé la décharge.
+        'decharge_signee' => 'La décharge du courrier :ref a été signée à la réception de l\'original',
         'transfert_refuse' => 'Votre courrier a été refusé par le service - à réorienter : :ref',
         'transmission' => 'Un courrier a été transmis à votre service - à affecter : :ref',
         'reaffectation_nouveau' => 'Un courrier vous a été réaffecté : :ref',
@@ -57,6 +59,7 @@ class CourrierNotification extends Notification implements ShouldQueue
         'affectation' => 'Courrier affecté',
         'transfert' => 'Courrier à accepter',
         'transfert_accepte' => 'Transfert accepté',
+        'decharge_signee' => 'Décharge signée',
         'transfert_refuse' => 'Transfert refusé',
         'transmission' => 'Courrier à affecter',
         'reaffectation_nouveau' => 'Courrier réaffecté',
@@ -82,6 +85,7 @@ class CourrierNotification extends Notification implements ShouldQueue
     // (accepter, affecter, valider, signer…) et les messages qui disent quoi faire.
     private const ONGLETS = [
         'transfert_accepte' => 'circuit',   // remettre l'original papier et imprimer la décharge
+        'decharge_signee' => 'circuit',
         'commentaire' => 'commentaires',
         'suivi' => 'historique',
         'mise_en_attente' => 'historique',  // motif de la mise en attente
@@ -96,6 +100,7 @@ class CourrierNotification extends Notification implements ShouldQueue
         'affectation' => 'Traiter le courrier',
         'transfert' => 'Accepter ou refuser le courrier',
         'transfert_accepte' => 'Voir la décharge',
+        'decharge_signee' => 'Voir la décharge',
         'transfert_refuse' => 'Réorienter le courrier',
         'transmission' => 'Affecter le courrier',
         'reaffectation_nouveau' => 'Traiter le courrier',
@@ -114,6 +119,7 @@ class CourrierNotification extends Notification implements ShouldQueue
     // Teinte de l'étiquette de l'e-mail (sans entrée : bleu marine, information).
     private const TONS = [
         'transfert_accepte' => 'succes',
+        'decharge_signee' => 'succes',
         'validation_acceptee' => 'succes',
         'signe_dg_cloture' => 'succes',
         'traite_tresorerie' => 'succes',

@@ -63,7 +63,7 @@ class EmailsNotificationTest extends TestCase
         $auteur = User::factory()->create(['name' => 'Agent Test']);
         $actions = array_keys((new ReflectionClassConstant(CourrierNotification::class, 'LIBELLES'))->getValue());
 
-        $this->assertCount(22, $actions, 'Nouvel événement de courrier : vérifier son e-mail ici.');
+        $this->assertCount(23, $actions, 'Nouvel événement de courrier : vérifier son e-mail ici.');
 
         $boutons = (new ReflectionClassConstant(CourrierNotification::class, 'BOUTONS'))->getValue();
         $onglets = (new ReflectionClassConstant(CourrierNotification::class, 'ONGLETS'))->getValue();
@@ -123,7 +123,7 @@ class EmailsNotificationTest extends TestCase
         $this->assertStringContainsString('Courrier à accepter', $html);                       // étiquette
         $this->assertStringContainsString('class="apercu"', $html);                            // phrase d'aperçu cachée
         $this->assertMatchesRegularExpression('#class="apercu"[^>]*>Un courrier a été transféré#u', $html);
-        $this->assertStringContainsString("font-family: 'Kumbh Sans', 'Segoe UI'", $html);   // police inlinée
+        $this->assertStringContainsString("font-family: 'Arial Nova', Arial", $html);      // police inlinée
         $this->assertStringContainsString('<!--[if mso]>', $html);                             // repli Outlook Windows
         $this->assertStringContainsString('background-color: #15296B', $html);                 // bleu marine NSIA
         $this->assertStringContainsString('L\'équipe GEC', $html);

@@ -5,7 +5,7 @@
         </div>
         <div>
             <flux:heading level="1">{{ __('Mes courriers') }}</flux:heading>
-            <flux:subheading>{{ __('Les courriers entrants que vous avez enregistrés : à transférer, en attente d\'acceptation par le service, puis acceptés (original papier à remettre).') }}</flux:subheading>
+            <flux:subheading>{{ __('Les courriers entrants que vous avez enregistrés : à transférer, en attente d\'acceptation par le service, puis acceptés (original papier remis contre la signature de la décharge).') }}</flux:subheading>
         </div>
     </div>
 
@@ -119,7 +119,8 @@
                     </div>
                 </form>
             </flux:modal>
-        @elseif ($onglet === 'acceptes')
+        {{-- Garde la confirmation groupée pour les anciennes décharges signées sans remise : la signature vaut désormais remise. --}}
+        @elseif ($onglet === 'acceptes' && $this->courriers->contains(fn ($c) => auth()->user()->can('marquerOriginalRemis', $c)))
             <div class="mt-4 flex items-center gap-2">
                 <flux:modal.trigger name="remise-originaux-modal">
                     <flux:button size="sm" variant="primary" icon="document-check" :disabled="empty($selection)">
@@ -164,7 +165,7 @@
                             <th class="py-3 pr-3 @min-[60rem]:pr-5">{{ __('Service') }}</th>
                             @if ($onglet === 'acceptes')
                                 <th class="w-px whitespace-nowrap py-3 pr-3 @min-[60rem]:pr-5">{{ __('Décharge') }}</th>
-                                <th class="w-px py-3 pr-3 @min-[60rem]:pr-5">{{ __('Original') }}</th>
+                                <th class="w-px py-3 pr-3 @min-[60rem]:pr-5">{{ __('Original papier') }}</th>
                             @endif
                             <th class="w-px whitespace-nowrap py-3 pr-4">{{ __('Date de réception') }}</th>
                         </tr>
@@ -213,10 +214,13 @@
                                 @if ($onglet === 'acceptes')
                                     <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">{{ $transfert?->numero_decharge ?? __('-') }}</td>
                                     <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
-                                        @if ($transfert?->original_remis_le)
-                                            <span class="inline-flex items-center rounded-md bg-brand-success-light px-2 py-0.5 text-xs font-semibold text-brand-success-dark">{{ __('Remis') }}</span>
-                                        @else
+                                        {{-- Montre l'état de la décharge : signée à la réception, à remettre (ancienne décharge), ou à décharger. --}}
+                                        @if ($transfert?->reception_signee_le && $transfert->original_remis_le)
+                                            <span class="inline-flex items-center rounded-md bg-brand-success-light px-2 py-0.5 text-xs font-semibold text-brand-success-dark" title="{{ __('Signée le :date', ['date' => $transfert->reception_signee_le->format('d/m/Y H:i')]) }}">{{ __('Remis, décharge signée') }}</span>
+                                        @elseif ($transfert?->reception_signee_le)
                                             <span class="inline-flex items-center rounded-md bg-brand-warning-light px-2 py-0.5 text-xs font-semibold text-brand-warning-dark">{{ __('À remettre') }}</span>
+                                        @else
+                                            <span class="inline-flex items-center rounded-md bg-brand-warning-light px-2 py-0.5 text-xs font-semibold text-brand-warning-dark">{{ __('À décharger') }}</span>
                                         @endif
                                     </td>
                                 @endif

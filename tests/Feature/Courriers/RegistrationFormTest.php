@@ -144,7 +144,6 @@ class RegistrationFormTest extends TestCase
             ->set('form.date_mouvement', now()->format('Y-m-d'))
             ->set('form.objet', 'Déclaration de sinistre')
             ->set('form.type_document', 'Sinistre')
-            ->set('form.sous_type_sinistre', 'materiel')
             ->set('form.mode_reception', 'email')
             ->set('form.priorite', 'normale')
             ->set('form.confidentialite', 1)
@@ -172,7 +171,6 @@ class RegistrationFormTest extends TestCase
             ->set('form.date_mouvement', now()->format('Y-m-d'))
             ->set('form.objet', 'Déclaration de sinistre')
             ->set('form.type_document', 'Sinistre')
-            ->set('form.sous_type_sinistre', 'materiel')
             ->set('form.mode_reception', 'email')
             ->set('form.priorite', 'normale')
             ->set('form.confidentialite', 1)
@@ -242,42 +240,48 @@ class RegistrationFormTest extends TestCase
         $this->assertSame('enregistre', $service->courriers()->firstOrFail()->statut);
     }
 
-    public function test_le_sous_type_sinistre_est_requis_pour_un_type_sinistre(): void
+    // Demande du 2026-12-04 : plus de sous-type ; un sinistre s'enregistre sans lui.
+    public function test_un_sinistre_s_enregistre_sans_sous_type(): void
     {
-        $agent = $this->utilisateurAvecProfil('Agent');
-        $service = Service::factory()->create(['code' => 'DIR']);
-        $this->actingAs($agent);
-
-        // Compare sans tenir compte de la casse ni des accents.
-        Livewire::test(RegistrationForm::class)
-            ->set('form.date_mouvement', now()->format('Y-m-d'))
-            ->set('form.service_id', $service->id)
-            ->set('form.objet', 'Accident de la route')
-            ->set('form.type_document', 'SINISTRE')
-            ->call('enregistrer')
-            ->assertHasErrors(['form.sous_type_sinistre' => 'required']);
-
-        $this->assertDatabaseCount('courriers', 0);
-    }
-
-    public function test_le_sous_type_sinistre_est_enregistre_et_ignore_hors_sinistre(): void
-    {
-        // Teste sur un courrier sortant, qui garde un service requis.
         $agent = $this->utilisateurAvecProfil('Agent');
         $service = Service::factory()->create(['code' => 'DIR']);
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class)
             ->set('form.sens', 'sortant')
-            ->set('form.date_mouvement', now()->format('Y-m-d'))
+            ->set('form.date_mouvement', now()->format('Y-m-d\TH:i'))
             ->set('form.service_id', $service->id)
             ->set('form.objet', 'Accident de la route')
             ->set('form.type_document', 'Sinistre')
-            ->set('form.sous_type_sinistre', 'materiel')
+            ->call('enregistrer')
+            ->assertHasNoErrors()
+            ->assertDontSee('Sous-type');
+
+        $this->assertNull($service->courriers()->firstOrFail()->sous_type_sinistre);
+    }
+
+    // Demande du 2026-12-04 : la date de réception se saisit avec l'heure.
+    public function test_la_date_de_reception_garde_l_heure(): void
+    {
+        $agent = $this->utilisateurAvecProfil('Agent');
+        $service = Service::factory()->create(['code' => 'DIR']);
+        $this->actingAs($agent);
+
+        Livewire::test(RegistrationForm::class)
+            ->assertSee('type="datetime-local"', false)
+            ->set('form.sens', 'sortant')
+            ->set('form.date_mouvement', '2026-12-03T14:35')
+            ->set('form.service_id', $service->id)
+            ->set('form.objet', 'Demande de devis')
+            ->set('form.type_document', 'Lettre')
             ->call('enregistrer')
             ->assertHasNoErrors();
 
-        $this->assertSame('materiel', $service->courriers()->firstOrFail()->sous_type_sinistre);
+        $courrier = $service->courriers()->firstOrFail();
+        $this->assertSame('2026-12-03 14:35', $courrier->date_mouvement->format('Y-m-d H:i'));
+        $this->assertSame('03/12/2026 à 14:35', $courrier->dateReceptionAffichee());
+        // Les délais partent toujours du début de la journée de réception.
+        $this->assertSame('00:00', $courrier->date_limite->format('H:i'));
     }
 
     // Vérifie que la référence externe n'est demandée que pour un sinistre.
@@ -293,7 +297,6 @@ class RegistrationFormTest extends TestCase
             ->set('form.service_id', $service->id)
             ->set('form.objet', 'Accident de la route')
             ->set('form.type_document', 'Sinistre')
-            ->set('form.sous_type_sinistre', 'materiel')
             ->set('referenceExterne', 'NSIA/DCO/DS/DNCF/.......07/26')
             ->call('enregistrer')
             ->assertHasNoErrors();
@@ -610,7 +613,7 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         $composant = Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSet('form.date_mouvement', '2026-07-21') // Pré-rempli depuis le tampon.
+            ->assertSet('form.date_mouvement', fn ($v) => str_starts_with($v, '2026-07-21'.'T')) // Pré-rempli depuis le tampon.
             ->assertSee('scan.pdf')
             ->set('form.sens', 'sortant')
             ->set('form.service_id', $service->id)
@@ -772,7 +775,7 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillonJuin->id])
-            ->assertSet('form.date_mouvement', '2026-06-05');
+            ->assertSet('form.date_mouvement', fn ($v) => str_starts_with($v, '2026-06-05'.'T'));
     }
 
     // Vérifie qu'un tampon invalide retombe sur la date du jour, sans déborder sur le mois suivant.
@@ -787,7 +790,7 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSet('form.date_mouvement', now()->format('Y-m-d')); // Ni décalée, ni vide.
+            ->assertSet('form.date_mouvement', fn ($v) => str_starts_with($v, now()->format('Y-m-d').'T')); // Ni décalée, ni vide.
     }
 
     public function test_le_service_et_le_type_sont_proposes_depuis_le_texte_ocr_du_brouillon(): void
@@ -889,7 +892,7 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSet('form.date_mouvement', now()->format('Y-m-d'));
+            ->assertSet('form.date_mouvement', fn ($v) => str_starts_with($v, now()->format('Y-m-d').'T'));
     }
 
     public function test_le_tampon_reste_prioritaire_sur_la_date_du_jour(): void
@@ -903,7 +906,7 @@ class RegistrationFormTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSet('form.date_mouvement', '2026-07-21');
+            ->assertSet('form.date_mouvement', fn ($v) => str_starts_with($v, '2026-07-21'.'T'));
     }
 
     public function test_les_bandeaux_a_verifier_ne_fuient_pas_vers_le_courrier_suivant_saisi_a_la_main(): void
@@ -1370,7 +1373,7 @@ class RegistrationFormTest extends TestCase
             ->assertDontSee(__('extraction en cours…'))
             // Le numéro du tampon n'est plus affiché (demande du 2026-11-30) ; sa date pré-remplit la date de réception.
             ->assertDontSee("NSIA ASSURANCES 21 JUIL '26 10:26:48-1789553")
-            ->assertSet('form.date_mouvement', '2026-07-21');
+            ->assertSet('form.date_mouvement', fn ($v) => str_starts_with($v, '2026-07-21'.'T'));
     }
 
     // Teste le dossier surveillé sur cette page, avec la logique partagée du service.

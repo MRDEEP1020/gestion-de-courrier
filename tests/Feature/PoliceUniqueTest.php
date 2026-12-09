@@ -56,8 +56,10 @@ class PoliceUniqueTest extends TestCase
         $this->assertFileExists(resource_path('fonts/kumbh-sans/KumbhSans-Regular.ttf'));
         $this->assertFileExists(resource_path('fonts/kumbh-sans/KumbhSans-Bold.ttf'));
 
-        // Références, chronomètre, texte OCR, <pre> et <code> : plus de police à chasse fixe dans l'application.
-        $this->assertMatchesRegularExpression("#--font-mono:\s*'Kumbh Sans'#", file_get_contents(resource_path('css/app.css')));
+        // Application en Arial Nova (2026-12-08), Arial en repli ; références, chronomètre, texte OCR, <pre> et <code> aussi.
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertMatchesRegularExpression("#--font-sans:\s*'Arial Nova', Arial#", $css);
+        $this->assertMatchesRegularExpression("#--font-mono:\s*'Arial Nova', Arial#", $css);
 
         // Aucun modèle PDF ne garde DejaVu Sans en police principale.
         foreach (glob(resource_path('views/pdf/*.blade.php')) as $fichier) {

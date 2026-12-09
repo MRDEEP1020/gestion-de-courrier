@@ -9,11 +9,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans: 'Kumbh Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-    /* Une seule police partout (demande du 2026-11-26) : les références, le chronomètre, le texte OCR, <pre> et <code>
-       prennent aussi Kumbh Sans au lieu d'une police à chasse fixe. Les PDF l'ont via resources/views/pdf/partials/police,
-       les e-mails via resources/views/vendor/mail. Seule exception voulue : l'aperçu manuscrit de la signature (font-serif). */
-    --font-mono: 'Kumbh Sans', ui-sans-serif, system-ui, sans-serif;
+    /* Arial Nova dans l'application (demande du 2026-12-08), installée sur le poste ; Arial sinon, si proche que la mise
+       en page ne bouge pas. Police Microsoft sous licence : jamais copiée ni servie par GEC. Les références, le chronomètre,
+       le texte OCR, <pre> et <code> la prennent aussi, sans police à chasse fixe. Les e-mails suivent (resources/views/vendor/mail) ;
+       les PDF gardent Kumbh Sans, libre et fournie avec GEC (resources/views/pdf/partials/police). Seule exception voulue :
+       l'aperçu manuscrit de la signature (font-serif). */
+    --font-sans: 'Arial Nova', Arial, 'Helvetica Neue', Helvetica, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: 'Arial Nova', Arial, 'Helvetica Neue', Helvetica, ui-sans-serif, system-ui, sans-serif;
 
     /* Relève l'échelle de taille du texte pour toutes les pages, plutôt que fichier par fichier. */
     --text-xs: 0.8125rem;       /* 13px, était 12px */
@@ -452,6 +454,37 @@ html.dark .squelette-page {
     background-color: var(--color-zinc-800);
 }
 
+/* Empreinte d'une page déjà vue : les feuilles sont marquées d'avance (.sq-f) par app.js, pour éviter le sélecteur
+   :has() sur des milliers d'éléments, et une seule animation fait pulser toute l'empreinte (2026-12-03). */
+.empreinte-page {
+    animation: squelette-pulse 1.3s ease-in-out infinite;
+}
+
+.empreinte-page * {
+    color: transparent !important;
+    text-shadow: none !important;
+}
+
+.empreinte-page .sq-f {
+    background-color: transparent !important;
+    background-image: linear-gradient(var(--color-brand-border), var(--color-brand-border)) !important;
+    background-repeat: no-repeat !important;
+    background-position: left center !important;
+    background-size: 72% 0.9em !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+html.dark .empreinte-page .sq-f {
+    background-image: linear-gradient(var(--color-zinc-700), var(--color-zinc-700)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .empreinte-page {
+        animation: none;
+    }
+}
+
 /* Définit les couleurs des séries de la page des statistiques, validées par le guide de visualisation. */
 .statistiques {
     --serie-1: #2a78d6;
@@ -524,6 +557,46 @@ html.dark .squelette-page {
     .badge-notif-pop {
         animation: none;
     }
+}
+
+/* ===== Armoire en relief (vue Armoires) : parois en perspective et plancher des étagères ===== */
+/* Fond de l'armoire : plus sombre sous l'étagère du dessus et dans les coins du fond, comme une vraie armoire
+   éclairée de face (demande du 2026-12-03 : « les coins sombres »). */
+.armoire-fond {
+    background:
+        radial-gradient(130% 110% at 50% 70%, transparent 50%, rgb(0 0 0 / 0.16) 100%),
+        linear-gradient(to bottom, #aab1bb, #d3d7dd 26%, #e6e8ec);
+    box-shadow:
+        inset 0 18px 16px -12px rgb(0 0 0 / 0.38),
+        inset 22px 0 18px -16px rgb(0 0 0 / 0.26),
+        inset -22px 0 18px -16px rgb(0 0 0 / 0.26);
+}
+
+.armoire-plafond {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%);
+    background: linear-gradient(to bottom, #8f97a2, #b9bfc7);
+}
+
+/* Parois : claires sur le devant, sombres dans le coin du fond. */
+.armoire-paroi-gauche {
+    clip-path: polygon(0 0, 100% 14px, 100% calc(100% - 12px), 0 100%);
+    background: linear-gradient(to right, #eef0f2, #c3c8cf 70%, #a9b0ba);
+}
+
+.armoire-paroi-droite {
+    clip-path: polygon(0 14px, 100% 0, 100% 100%, 0 calc(100% - 12px));
+    background: linear-gradient(to left, #eef0f2, #c3c8cf 70%, #a9b0ba);
+}
+
+/* Dessus de l'étagère, vu légèrement d'en haut : sombre contre le fond, clair vers le devant. */
+.armoire-plancher {
+    clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 100%, 0 100%);
+    background: linear-gradient(to bottom, #a9b0ba, #dfe2e6 45%, #f7f8f9);
+}
+
+/* Chant avant de l'étagère, blanc. */
+.armoire-chant {
+    background: linear-gradient(to bottom, #ffffff, #eef0f2 55%, #bfc5cd);
 }
 
 /* ===== Mode sombre de l'application ===== */

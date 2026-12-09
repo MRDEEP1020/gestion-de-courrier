@@ -275,6 +275,8 @@ class ParametreSystemeTest extends TestCase
         $transfert->setRelation('transferePar', new User(['name' => 'Awa Agent']));
         $transfert->setRelation('decidePar', new User(['name' => 'Paul Responsable']));
         $transfert->setRelation('originalRemisPar', null);
+        // Met le signataire de la décharge, que reprend {recu_par}.
+        $transfert->setRelation('receptionSigneePar', new User(['name' => 'Paul Responsable']));
 
         return view('pdf.decharge-remise', ['transfert' => $transfert, 'courrier' => $courrier, 'titreChef' => 'Responsable'])->render();
     }

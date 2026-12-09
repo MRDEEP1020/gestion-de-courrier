@@ -51,7 +51,7 @@
         <form wire:submit="enregistrer" class="mt-6 max-w-2xl space-y-6">
             <flux:input wire:model="form.destinataire" :label="__('Nom visible sur l\'enveloppe (destinataire)')" label:class="champ-obligatoire" placeholder="{{ __('ex. Monsieur le Directeur Général') }}" required />
 
-            <flux:input type="date" wire:model="form.date_mouvement" :label="__('Date de réception')" label:class="champ-obligatoire" required />
+            <flux:input type="datetime-local" wire:model="form.date_mouvement" :label="__('Date de réception')" label:class="champ-obligatoire" required />
 
             {{-- Propose seulement les niveaux 2 à 5, un courrier confidentiel n'étant jamais de niveau 1. --}}
             <flux:radio.group wire:model="form.confidentialite" :label="__('Niveau de confidentialité')" label:class="champ-obligatoire">
@@ -105,7 +105,7 @@
     @else
     <div
         x-data="{
-            etape: {{ $derniereReference ? 5 : 1 }},
+            etape: {{ $derniereReference ? 4 : 1 }},
             aller(n) { this.etape = n; },
             async suivant() {
                 const formulaire = this.$root.querySelector('form');
@@ -127,7 +127,8 @@
                     return;
                 }
 
-                this.etape = Math.min(this.etape + 1, 4);
+                // L'étape 3 (pièces jointes) a été retirée : l'étape 2 mène directement à la validation.
+                this.etape = this.etape === 2 ? 3 : Math.min(this.etape + 1, 3);
                 this.$wire.$refresh();
             },
             precedent() { this.etape = Math.max(this.etape - 1, 1); },
@@ -136,13 +137,13 @@
                 const fautif = blocs.find((b) => b.querySelector('[data-flux-error]'));
                 if (! fautif) { return; }
                 const n = parseInt(fautif.getAttribute('x-show').replace(/\D/g, ''), 10);
-                if (n && n < this.etape && this.etape === 4) { this.etape = n; }
+                if (n && n < this.etape && this.etape === 3) { this.etape = n; }
             },
         }"
         x-init="window.Livewire.hook('commit', ({ succeed }) => succeed(() => this.$nextTick(() => this.versErreur())))"
-        x-on:courrier-enregistre.window="etape = 5"
+        x-on:courrier-enregistre.window="etape = 4"
     >
-    {{-- Regroupe sur une page les cinq étapes : scan, informations, OCR pré-rempli, pièce jointe et confirmation. --}}
+    {{-- Regroupe sur une page les quatre étapes : document, informations, validation et confirmation. --}}
 
     {{-- Affiche l'indicateur d'étapes, cliquable pour revenir en arrière mais jamais pour avancer. --}}
     <div class="mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
@@ -150,9 +151,9 @@
             @foreach ([
                 1 => ['Document', 'Scan / Import'],
                 2 => ['Informations', 'Vérification & correction'],
-                3 => ['Pièces jointes', 'Ajout de fichiers'],
-                4 => ['Validation', 'Enregistrement'],
-                5 => ['Confirmation', 'Référence générée'],
+                {{-- 3 => ['Pièces jointes', 'Ajout de fichiers'], --}}
+                3 => ['Validation', 'Enregistrement'],
+                4 => ['Confirmation', 'Référence générée'],
             ] as $n => [$titre, $sous])
                 <button
                     type="button"
@@ -172,7 +173,7 @@
                         <span class="block text-xs text-brand-text-muted">{{ __($sous) }}</span>
                     </span>
                 </button>
-                @if ($n < 5)
+                @if ($n < 4)
                     <div class="mx-3 h-px w-8 shrink-0 bg-brand-border sm:w-12"></div>
                 @endif
             @endforeach
@@ -393,7 +394,7 @@
 
                 <div class="grid gap-6 sm:grid-cols-2">
                     <flux:field>
-                        <flux:input type="date" wire:model="form.date_mouvement" :label="__('Date de réception')" label:class="champ-obligatoire" class:input="invalid:border-brand-danger valid:border-brand-success" required />
+                        <flux:input type="datetime-local" wire:model="form.date_mouvement" :label="__('Date de réception')" label:class="champ-obligatoire" class:input="invalid:border-brand-danger valid:border-brand-success" required />
                     </flux:field>
 
                     {{-- Laisse choisir le service seulement pour un courrier sortant, un entrant étant transféré après. --}}
@@ -483,12 +484,6 @@
                         <flux:text class="text-sm text-brand-danger">{{ $message }}</flux:text>
                     @enderror --}}
 
-                    <flux:select wire:model="form.sous_type_sinistre" :label="__('Sous-type (si sinistre)')" placeholder="{{ __('Sans objet') }}">
-                        <flux:select.option value="">{{ __('Sans objet') }}</flux:select.option>
-                        <flux:select.option value="materiel">{{ __('Matériel') }}</flux:select.option>
-                        <flux:select.option value="corporel">{{ __('Corporel') }}</flux:select.option>
-                    </flux:select>
-
                     @if ($form->estUnSinistre())
                         <flux:input wire:model="referenceExterne" :label="__('Référence externe')" placeholder="{{ __('ex. V/Réf ou V/DOS indiqué par le cabinet/garage/expert') }}" />
                     @endif
@@ -514,7 +509,7 @@
 
                 <div class="grid gap-6 sm:grid-cols-2">
                     <flux:field>
-                        <flux:input wire:model="form.expediteur_nom" :label="__('Nom')" label:class="champ-obligatoire" class="invalid:border-brand-danger valid:border-brand-success" required/>
+                        <flux:input wire:model="form.expediteur_nom" :label="__('Nom')" />
                         @if ($champsProposesAutomatiquement && $form->expediteur_nom)
                             {{-- <flux:description class="text-brand-warning">{{ __('Proposé automatiquement - à vérifier') }}</flux:description> --}}
                         @endif
@@ -528,13 +523,13 @@
                 </div>
                 <div class="grid gap-6 sm:grid-cols-2">
                     <flux:field>
-                        <flux:input wire:model="form.expediteur_telephone" :label="__('Téléphone')" label:class="champ-obligatoire" class="invalid:border-brand-danger valid:border-brand-success" required/>
+                        <flux:input wire:model="form.expediteur_telephone" :label="__('Téléphone')" />
                         @if ($champsProposesAutomatiquement && $form->expediteur_telephone)
                             {{-- <flux:description class="text-brand-warning">{{ __('Proposé automatiquement - à vérifier') }}</flux:description> --}}
                         @endif
                     </flux:field>
                     <flux:field>
-                        <flux:input type="email" wire:model="form.expediteur_email" :label="__('Email')" label:class="champ-obligatoire" class="invalid:border-brand-danger valid:border-brand-success" required/>
+                        <flux:input type="email" wire:model="form.expediteur_email" :label="__('Email')" />
                         @if ($champsProposesAutomatiquement && $form->expediteur_email)
                             {{-- <flux:description class="text-brand-warning">{{ __('Proposé automatiquement - à vérifier') }}</flux:description> --}}
                         @endif
@@ -549,13 +544,13 @@
 
                 <div class="grid gap-6 sm:grid-cols-2">
                     <flux:field>
-                        <flux:input wire:model="form.expediteur_rc" :label="__('RC (Registre du Commerce)')" label:class="champ-obligatoire" class="invalid:border-brand-danger valid:border-brand-success" required/>
+                        <flux:input wire:model="form.expediteur_rc" :label="__('RC (Registre du Commerce)')" />
                         @if ($champsProposesAutomatiquement && $form->expediteur_rc)
                             {{-- <flux:description class="text-brand-warning">{{ __('Proposé automatiquement - à vérifier') }}</flux:description> --}}
                         @endif
                     </flux:field>
                     <flux:field>
-                        <flux:input wire:model="form.expediteur_niu" :label="__('NIU (Numéro d\'Identifiant Unique)')" label:class="champ-obligatoire" class="invalid:border-brand-danger valid:border-brand-success" required/>
+                        <flux:input wire:model="form.expediteur_niu" :label="__('NIU (Numéro d\'Identifiant Unique)')" />
                         @if ($champsProposesAutomatiquement && $form->expediteur_niu)
                             {{-- <flux:description class="text-brand-warning">{{ __('Proposé automatiquement - à vérifier') }}</flux:description> --}}
                         @endif
@@ -575,42 +570,8 @@
                 </div>
             </div>
 
-            {{-- ===== Étape 3 : pièces jointes ===== --}}
+            {{-- ===== Étape 3 : validation ===== --}}
             <div x-show="etape === 3" x-cloak class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <div class="flex items-center gap-2">
-                    <flux:icon.paper-clip class="size-4 text-brand-text-secondary" />
-                    <flux:heading level="3">{{ __('Informations complémentaires') }}</flux:heading>
-                </div>
-
-                <flux:field>
-                    <flux:label>
-                        {{ $this->brouillon ? __('Fichiers supplémentaires (optionnel)') : __('Fichiers (optionnel - copies déjà numériques, ex. pièces jointes d\'un email)') }}
-                    </flux:label>
-                    <flux:description>
-                        @if ($this->brouillon)
-                            {{ __('Le document scanné ci-dessus sera automatiquement rattaché comme document principal - inutile de le re-téléverser ici. Ajoutez ici les autres documents reçus EN PLUS (ex. une facture jointe à la lettre, une pièce d\'identité).') }}
-                        @else
-                            {{ __('Vous pouvez joindre plusieurs fichiers (ex. une facture et une lettre du même expéditeur), en une ou plusieurs fois. PDF, JPG ou PNG, 10 Mo chacun, 10 fichiers maximum.') }}
-                            {{ __('Un courrier physique sans copie numérique sera numérisé au Module 2.') }}
-                        @endif
-                    </flux:description>
-                    @include('partials.pieces-jointes-ajout')
-                </flux:field>
-
-                <flux:field>
-                    <flux:textarea wire:model.live.debounce.300ms="commentaire" :label="__('Commentaires (optionnel)')" rows="3" placeholder="{{ __('Ajouter un commentaire…') }}" maxlength="500" />
-                    <flux:error name="commentaire" />
-                    <flux:description class="text-end">{{ strlen($commentaire) }}/500</flux:description>
-                </flux:field>
-
-                <div class="flex justify-between">
-                    <flux:button type="button" variant="outline" x-on:click="precedent()">← {{ __('Précédent') }}</flux:button>
-                    <flux:button type="button" variant="primary" x-on:click="suivant()">{{ __('Suivant') }} →</flux:button>
-                </div>
-            </div>
-
-            {{-- ===== Étape 4 : validation ===== --}}
-            <div x-show="etape === 4" x-cloak class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div class="flex items-center gap-2">
                     <flux:icon.check-badge class="size-4 text-brand-text-secondary" />
                     <flux:heading level="3">{{ __('Validation') }}</flux:heading>
@@ -621,7 +582,7 @@
                 <dl class="grid gap-3 rounded-xl border border-brand-border p-4 text-sm sm:grid-cols-2 dark:border-zinc-700">
                     <div><dt class="text-brand-text-secondary">{{ __('Sens') }}</dt><dd class="font-medium">{{ $form->sens === 'entrant' ? __('Entrant') : __('Sortant') }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Type de document') }}</dt><dd class="font-medium">{{ $form->type_document ?: '-' }}</dd></div>
-                    <div><dt class="text-brand-text-secondary">{{ __('Date de réception') }}</dt><dd class="font-medium">{{ $form->date_mouvement ?: '-' }}</dd></div>
+                    <div><dt class="text-brand-text-secondary">{{ __('Date de réception') }}</dt><dd class="font-medium">{{ $form->date_mouvement ? \Illuminate\Support\Carbon::parse($form->date_mouvement)->format('d/m/Y H:i') : '-' }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Priorité') }}</dt><dd class="font-medium capitalize">{{ $form->priorite }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Confidentialité') }}</dt><dd class="font-medium">{{ __('Niveau :n', ['n' => $form->confidentialite]) }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Objet') }}</dt><dd class="font-medium">{{ $form->objet ?: '-' }}</dd></div>
@@ -640,8 +601,8 @@
                 </div>
             </div>
 
-            {{-- ===== Étape 5 : confirmation ===== --}}
-            <div x-show="etape === 5" x-cloak class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            {{-- ===== Étape 4 : confirmation ===== --}}
+            <div x-show="etape === 4" x-cloak class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 @if ($derniereReference)
                     <div class="flex flex-col items-center gap-3 py-6 text-center">
                         <div class="flex size-14 items-center justify-center rounded-full bg-brand-success-light">
@@ -660,7 +621,7 @@
             </div>
 
             {{-- Ajoute un bouton vers « Mes courriers » en bas du formulaire. --}}
-            <div class="flex flex-wrap items-center gap-2">
+            {{-- <div class="flex flex-wrap items-center gap-2">
                 <flux:button type="button" variant="ghost" :href="route('dashboard')" wire:navigate>
                     {{ __('Enregistrer et continuer plus tard') }}
                 </flux:button>
@@ -669,7 +630,7 @@
                         {{ __('Mes courriers') }}
                     </flux:button>
                 @endcan
-            </div>
+            </div> --}}
         </div>
 
         {{-- Affiche l'aperçu du document, le rappel des règles et la procédure confidentielle dans la colonne latérale. --}}

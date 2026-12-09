@@ -64,6 +64,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Affiche le tableau de bord.
     Route::livewire('dashboard', Dashboard::class)->name('dashboard');
 
+    // Copie sur l'ordinateur de la personne : seulement les fichiers qu'elle a elle-même ajoutés.
+    Route::get('copie-poste', [\App\Http\Controllers\CopiePosteController::class, 'manifeste'])->name('copie-poste.manifeste');
+    Route::get('copie-poste/{type}/{id}', [\App\Http\Controllers\CopiePosteController::class, 'fichier'])
+        ->whereIn('type', ['courrier', 'piece'])->whereNumber('id')->name('copie-poste.fichier');
+
     // Affiche la page complète des notifications, derrière la cloche de l'en-tête.
     Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
 
@@ -97,16 +102,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('rapports/{famille}/pdf/fichier', [\App\Http\Controllers\RapportPdfController::class, 'fichier'])->name('rapports.pdf.fichier');
     // Affiche les courriers enregistrés visibles par l'utilisateur, avant la route générique.
     Route::livewire('courriers/enregistres', CourriersEnregistres::class)->name('courriers.enregistres');
+    // Affiche les décharges de remise des originaux papier.
+    Route::livewire('decharges', \App\Livewire\Backend\Decharges::class)->name('decharges.index');
     Route::livewire('courriers/{courrierId}/modifier', EditForm::class)->name('courriers.modifier');
     Route::livewire('courriers/{courrierId}/numeriser', ScanForm::class)->name('courriers.numeriser');
     Route::get('courriers/{courrier}/bordereau', CourrierBordereauController::class)->name('courriers.bordereau');
     Route::get('courriers/{courrier}/accuse-reception', CourrierAccuseReceptionController::class)->name('courriers.accuse-reception');
     // Imprime la décharge de la remise de l'original au service.
     Route::get('transferts/{transfert}/decharge', TransfertDechargeController::class)->name('transferts.decharge');
+    Route::get('transferts/{transfert}/decharge/voir', [TransfertDechargeController::class, 'page'])->name('transferts.decharge.page');
     Route::livewire('courriers/{courrierId}', ShowCourrier::class)->name('courriers.show');
 
     // Affiche les dossiers et archives, après vérification du droit d'accès.
     Route::livewire('dossiers-classement', DossierClassementList::class)->name('dossiers-classement.index');
+    // Vue des armoires du bureau, avec les mêmes droits que les dossiers.
+    Route::livewire('armoires', \App\Livewire\Backend\Armoires::class)->name('armoires.index');
 
     // Gère les règles de classement, réservées à l'administrateur.
     Route::livewire('admin/regles-classement', RegleList::class)->name('admin.regles');

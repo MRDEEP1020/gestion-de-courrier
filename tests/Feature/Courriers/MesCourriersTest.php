@@ -122,7 +122,7 @@ class MesCourriersTest extends TestCase
 
         $component->call('changerOnglet', 'acceptes')
             ->assertSee($accepte->numero_reference)
-            ->assertSee(__('À remettre'))
+            ->assertSee(__('À décharger'))
             ->assertDontSee($enAttente->numero_reference);
     }
 
@@ -285,6 +285,8 @@ class MesCourriersTest extends TestCase
         $this->assertSame('en_attente_de_transfert', $courrier->refresh()->statut);
     }
 
+    // Anciennes décharges (signées à l'acceptation, avant la décharge de groupe du 2026-12-08) : l'accueil confirme
+    // encore la remise en groupe ; une décharge encore à signer ne se coche pas.
     public function test_lagent_marque_plusieurs_originaux_comme_remis(): void
     {
         $agent = $this->utilisateur('Agent');
@@ -295,16 +297,19 @@ class MesCourriersTest extends TestCase
 
         foreach ([$premier, $second] as $courrier) {
             $workflow->transfererAuService($courrier, $service, $agent);
-            $workflow->accepterTransfert($courrier->fresh(), $service->responsable);
+            $transfert = $workflow->accepterTransfert($courrier->fresh(), $service->responsable);
+            $transfert->update(['reception_signee_le' => now(), 'reception_signee_par_id' => $service->responsable_id]);
         }
 
         $this->actingAs($agent);
 
         Livewire::test(MesCourriers::class)
             ->call('changerOnglet', 'acceptes')
+            ->assertSee(__('Marquer les originaux comme remis'))
             ->set('selection', [$premier->id, $second->id])
             ->call('marquerOriginauxRemis')
-            ->assertSee(__('Remis'));
+            ->assertSee(__('Remis, décharge signée'))
+            ->assertDontSee(__('Marquer les originaux comme remis'));
 
         $this->assertSame(2, TransfertService::whereIn('courrier_id', [$premier->id, $second->id])->whereNotNull('original_remis_le')->count());
     }

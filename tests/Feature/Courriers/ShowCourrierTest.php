@@ -307,7 +307,9 @@ class ShowCourrierTest extends TestCase
         $this->assertSame('statut inconnu', Courrier::libelleStatut('statut_inconnu'));
     }
 
-    public function test_les_pieces_jointes_sont_affichees(): void
+    // Demande du 2026-12-08 (« remove piece jointe from courrier detail ») : la fiche n'affiche plus les pièces jointes ;
+    // elles restent dans la modification du courrier et l'aperçu de la liste.
+    public function test_les_pieces_jointes_ne_sont_plus_affichees_sur_la_fiche(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
         $courrier = $this->courrierEnregistrePar($agent);
@@ -324,7 +326,8 @@ class ShowCourrierTest extends TestCase
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->assertOk()
-            ->assertSee('copie-recue.pdf');
+            ->assertDontSee('copie-recue.pdf')
+            ->assertDontSee(__('Pièces jointes'));
     }
 
     public function test_les_nouveaux_champs_de_la_maquette_detail_sont_affiches(): void
@@ -353,13 +356,9 @@ class ShowCourrierTest extends TestCase
             ->assertSee('À traiter en priorité.');
     }
 
-    // Module 3/9 — "Classer dans un dossier" ("les trois" points
-    // d'entrée demandés par l'utilisateur). Le bloc "Dossier de classement"
-    // est gated par peutClasser (= view()), pas par le nombre de dossiers
-    // accessibles — un courrier non classé affiche "Non classé" même sans
-    // aucun dossier disponible (le formulaire indique alors qu'il faut en
-    // créer un depuis "Dossiers & Archives").
-    public function test_le_bloc_dossier_de_classement_nest_visible_que_pour_qui_peut_voir_le_courrier(): void
+    // Le classement se fait depuis « Tous les courriers » et « Dossiers & Archives » (carte « Actions rapides »
+    // retirée de la fiche le 2026-12-08) : la fiche n'affiche plus que le dossier du courrier.
+    public function test_la_fiche_affiche_non_classe_seulement_a_qui_peut_la_voir(): void
     {
         $createur = $this->utilisateurAvecProfil('Agent');
         $courrier = $this->courrierEnregistrePar($createur);
@@ -371,8 +370,9 @@ class ShowCourrierTest extends TestCase
 
         $this->actingAs($createur);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee(__('Dossier de classement'))
-            ->assertSee(__('Non classé'));
+            ->assertSee(__('Non classé'))
+            ->assertDontSee(__('Actions rapides'))
+            ->assertDontSee(__('Classer dans un dossier'));
     }
 
     // Signalé explicitement par l'utilisateur ("the dossier lie not
@@ -425,7 +425,7 @@ class ShowCourrierTest extends TestCase
 
         $html = Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->html();
 
-        $this->assertSame(5, substr_count($html, 'Sinistres 2026 Unique'), 'Le nom du dossier doit apparaître 5 fois : en-tête, Informations générales, Détails complémentaires, Actions rapides, option de la modale "Classer".');
+        $this->assertSame(2, substr_count($html, 'Sinistres 2026 Unique'), 'Le nom du dossier doit apparaître 2 fois : en-tête et « Dossier lié ».');
     }
 
     // Non classé : le champ "Dossier" du panneau "Informations générales"
@@ -440,56 +440,8 @@ class ShowCourrierTest extends TestCase
         $this->actingAs($agent);
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSeeInOrder([__('Référence externe'), __('Dossier'), __('Non classé')])
+            ->assertSeeInOrder([__('Dossier lié'), __('Non classé')])
             ->assertDontSee(__('Dossier').' :', false);
-    }
-
-    public function test_classer_dans_un_dossier_assigne_le_courrier(): void
-    {
-        $agent = $this->utilisateurAvecProfil('Agent');
-        $courrier = $this->courrierEnregistrePar($agent);
-        $dossier = DossierClassement::create(['nom' => 'Mon dossier', 'cree_par_id' => $agent->id]);
-        $this->actingAs($agent);
-
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('ouvrirClassement')
-            ->set('dossierAClasserId', $dossier->id)
-            ->call('classerDansDossier')
-            ->assertHasNoErrors();
-
-        $this->assertSame($dossier->id, $courrier->fresh()->dossier_classement_id);
-    }
-
-    // Un dossier hors de dossiersAccessibles (ici créé par quelqu'un d'autre,
-    // jamais partagé) ne doit jamais être accepté, même si son ID est posté
-    // directement.
-    public function test_classer_refuse_un_dossier_non_accessible(): void
-    {
-        $agent = $this->utilisateurAvecProfil('Agent');
-        $courrier = $this->courrierEnregistrePar($agent);
-        $autreUtilisateur = $this->utilisateurAvecProfil('Responsable de service');
-        $dossierEtranger = DossierClassement::create(['nom' => 'Dossier étranger', 'cree_par_id' => $autreUtilisateur->id]);
-        $this->actingAs($agent);
-
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->set('dossierAClasserId', $dossierEtranger->id)
-            ->call('classerDansDossier')
-            ->assertHasErrors('dossierAClasserId');
-
-        $this->assertNull($courrier->fresh()->dossier_classement_id);
-    }
-
-    public function test_retirer_du_dossier_vide_le_champ(): void
-    {
-        $agent = $this->utilisateurAvecProfil('Agent');
-        $dossier = DossierClassement::create(['nom' => 'Mon dossier', 'cree_par_id' => $agent->id]);
-        $courrier = $this->courrierEnregistrePar($agent, ['dossier_classement_id' => $dossier->id]);
-        $this->actingAs($agent);
-
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('retirerDuDossier');
-
-        $this->assertNull($courrier->fresh()->dossier_classement_id);
     }
 
     public function test_le_parcours_du_courrier_a_6_etapes_relibellees(): void

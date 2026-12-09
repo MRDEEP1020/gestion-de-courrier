@@ -15,6 +15,7 @@ use App\Services\TentativesConnexion;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -29,6 +30,8 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnixVisibility\PortableVisibilityConverter;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -78,6 +81,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->garantirLesFichiersTemporaires();
         $this->journaliserLesLenteurs();
 
         // Déclare l'emplacement des composants Livewire de GEC.
@@ -150,9 +154,21 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
-    // Déclare le pilote « s3-chiffre » des disques de stockage, chiffré par l'enveloppe de stockage.
+    // Déclare les pilotes « s3-chiffre » et « local-chiffre » des disques de stockage, chiffrés par l'enveloppe de stockage.
     private function declarerLeDisqueChiffre(): void
     {
+        // Disque du serveur : lisible par le groupe (copie nocturne vers le poste du bureau), jamais par les autres.
+        Storage::extend('local-chiffre', function ($app, array $config) {
+            $droits = PortableVisibilityConverter::fromArray([
+                'file' => ['public' => 0640, 'private' => 0640],
+                'dir' => ['public' => 0750, 'private' => 0750],
+            ], 'private');
+            $local = new LocalFilesystemAdapter(rtrim($config['racine'], '/\\').'/'.$config['bucket'], $droits);
+            $chiffre = new StockageChiffre($local, $app->make(ChiffrementFichiers::class));
+
+            return new FilesystemAdapter(new Filesystem($chiffre, ['directory_visibility' => 'private']), $chiffre, $config);
+        });
+
         Storage::extend('s3-chiffre', function ($app, array $config) {
             $s3 = $app['filesystem']->createS3Driver($config);
             $chiffre = new StockageChiffre($s3->getAdapter(), $app->make(ChiffrementFichiers::class));
@@ -178,6 +194,17 @@ class AppServiceProvider extends ServiceProvider
         if ($hotVide || request()->getHost() !== parse_url((string) config('app.url'), PHP_URL_HOST)) {
             Vite::useHotFile(storage_path('framework/vite-hot-ignore'));
         }
+    }
+
+    /**
+     * `php artisan serve` ne transmet pas TEMP ni TMP à PHP : sous Windows le dossier temporaire devient C:\Windows,
+     * non inscriptible, et dompdf perd alors sans message les images des PDF (logo NSIA).
+     */
+    private function garantirLesFichiersTemporaires(): void
+    {
+        config(['dompdf.options.temp_dir' => storage_path('framework/cache')]);
+
+        ServeCommand::$passthroughVariables = array_values(array_unique([...ServeCommand::$passthroughVariables, 'TEMP', 'TMP']));
     }
 
     /** Configure les comportements par défaut pour la production. */

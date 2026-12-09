@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Models\User;
 use App\Notifications\DossierPartageNotification;
 use App\Services\DossierClassementService;
+use App\Services\WorkflowService;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -18,8 +19,10 @@ use Illuminate\Support\Facades\Notification;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithPagination;
+use RuntimeException;
 
 // Page « Dossiers & Archives » : arborescence des dossiers de classement, avec partage, déplacement et ajout de courriers.
 #[Title('Dossiers & Archives')]
@@ -35,9 +38,6 @@ class DossierClassementList extends Component
     #[Url]
     public string $noeud = '';
 
-    // Ouvre directement la fenêtre de création à la racine depuis le raccourci du menu.
-    #[Url]
-    public bool $creer = false;
 
     // ===== Fenêtre « Créer un dossier » =====
     public ?int $dossierParentPourCreationId = null;
@@ -81,6 +81,13 @@ class DossierClassementList extends Component
 
     public array $courriersAAjouter = [];
 
+    // ===== Fenêtre « Emprunter l'original » (courrier archivé), revérifiée avant d'agir =====
+    public ?int $courrierAEmprunterId = null;
+
+    public ?int $emprunteurId = null;
+
+    public string $motifEmprunt = '';
+
     public function mount(): void
     {
         $this->authorize('viewAny', DossierClassement::class);
@@ -88,10 +95,6 @@ class DossierClassementList extends Component
         // Ignore le lien vers les archives si l'utilisateur n'a pas le privilège.
         if (! $this->peutVoirNoeud($this->noeud)) {
             $this->noeud = '';
-        }
-
-        if ($this->creer && Auth::user()->can('create', DossierClassement::class)) {
-            $this->ouvrirCreation(null);
         }
     }
 
@@ -109,14 +112,14 @@ class DossierClassementList extends Component
     {
         $user = Auth::user();
 
-        return DossierClassement::query()
+        // Ordre naturel : dates du calendrier, « 2 » avant « 10 » (demande du 2026-12-03).
+        return DossierClassement::trierParNom(DossierClassement::query()
             ->when(! $user->hasPrivilege('dossiers_classement.gerer_tout'), fn ($q) => $q->where(fn ($q) => $q
                 ->where('cree_par_id', $user->id)
                 ->orWhere('responsable_id', $user->id)
                 ->orWhereHas('utilisateursAutorises', fn ($q) => $q->where('users.id', $user->id))))
             ->withCount('courriers')
-            ->orderBy('nom')
-            ->get();
+            ->get());
     }
 
     // Compte les documents en une seule requête plutôt qu'une par dossier affiché.
@@ -198,7 +201,7 @@ class DossierClassementList extends Component
             // Le contenu du dossier ouvert pour un dossier précis.
             ->when($this->noeud === '' && $this->dossierId !== null, fn ($q) => $q->where('dossier_classement_id', $this->dossierId))
             // Tous les courriers du périmètre quand rien n'est sélectionné.
-            ->with('service')
+            ->with(['service', 'dechargeActive.emprunteur:id,name'])
             ->latest('date_mouvement')
             ->paginate(10);
     }
@@ -515,8 +518,8 @@ class DossierClassementList extends Component
             return $this->portee()->whereRaw('1 = 0')->paginate(10, ['*'], 'courriersAAjouterPage');
         }
 
-        $query = $this->portee()
-            ->where(fn ($q) => $q->whereNull('dossier_classement_id')->orWhere('dossier_classement_id', '!=', $this->dossierId));
+        // Seulement les courriers rangés nulle part : en déplacer un d'un dossier à l'autre passe par sa fiche.
+        $query = $this->portee()->whereNull('dossier_classement_id');
 
         // Applique les filtres seulement si l'utilisateur a saisi quelque chose.
         if (trim($this->rechercheCourriersAAjouter) !== '') {
@@ -566,7 +569,8 @@ class DossierClassementList extends Component
         $utilisateur = Auth::user();
         $ajoutes = 0;
 
-        foreach (Courrier::query()->whereIn('id', $this->courriersAAjouter)->get() as $courrier) {
+        // Écarte, même sur une demande forgée, un courrier déjà rangé dans un dossier.
+        foreach (Courrier::query()->whereIn('id', $this->courriersAAjouter)->whereNull('dossier_classement_id')->get() as $courrier) {
             if (! $utilisateur->can('classer', $courrier)) {
                 continue;
             }
@@ -604,6 +608,87 @@ class DossierClassementList extends Component
         unset($this->courriersDuNoeud, $this->tousLesDossiersAccessibles, $this->dossierSelectionne);
 
         Flux::toast(variant: 'success', text: __('Courrier retiré du dossier.'));
+    }
+
+    // ===== Emprunt de l'original d'un courrier archivé (déplacé ici depuis la fiche, 2026-12-08) =====
+
+    #[Computed]
+    public function courrierAEmprunter(): ?Courrier
+    {
+        return $this->courrierAEmprunterId ? Courrier::with('dossierClassement')->find($this->courrierAEmprunterId) : null;
+    }
+
+    // Propose toute personne active, car n'importe qui peut venir chercher un original.
+    #[Computed]
+    public function emprunteursPossibles(): Collection
+    {
+        return User::query()->where('actif', true)->orderBy('name')->get(['id', 'name']);
+    }
+
+    public function ouvrirEmprunt(int $courrierId): void
+    {
+        $courrier = Courrier::findOrFail($courrierId);
+        $this->authorize('emettreDecharge', $courrier);
+
+        $this->courrierAEmprunterId = $courrier->id;
+        $this->reset('emprunteurId', 'motifEmprunt');
+        $this->resetValidation();
+        unset($this->courrierAEmprunter);
+
+        Flux::modal('emprunt-original')->show();
+    }
+
+    // Prête l'original : décharge d'emprunt numérotée au nom de l'emprunteur, tracée dans l'historique du courrier.
+    public function emprunterOriginal(WorkflowService $workflow): void
+    {
+        $courrier = Courrier::findOrFail((int) $this->courrierAEmprunterId);
+        $this->authorize('emettreDecharge', $courrier);
+
+        $data = $this->validate([
+            'emprunteurId' => ['required', 'integer', Rule::exists('users', 'id')->where('actif', true)],
+            'motifEmprunt' => ['nullable', 'string', 'max:500'],
+        ], [], ['emprunteurId' => __('emprunteur'), 'motifEmprunt' => __('motif')]);
+
+        $emprunteur = User::findOrFail($data['emprunteurId']);
+
+        try {
+            $decharge = $workflow->emettreDecharge($courrier, $emprunteur, Auth::user(), trim($data['motifEmprunt']) ?: null);
+        } catch (RuntimeException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        $this->reset('courrierAEmprunterId', 'emprunteurId', 'motifEmprunt');
+        unset($this->courriersDuNoeud, $this->courrierAEmprunter);
+
+        Flux::modal('emprunt-original')->close();
+        Flux::toast(variant: 'success', text: __('Original prêté à :nom - décharge :ref.', ['nom' => $emprunteur->name, 'ref' => $decharge->numero_reference]));
+    }
+
+    public function marquerOriginalRendu(int $courrierId, WorkflowService $workflow): void
+    {
+        $courrier = Courrier::findOrFail($courrierId);
+        $this->authorize('emettreDecharge', $courrier);
+
+        $decharge = $courrier->dechargeActive;
+
+        if ($decharge === null) {
+            Flux::toast(variant: 'warning', text: __('Cet original n\'est pas emprunté.'));
+
+            return;
+        }
+
+        try {
+            $workflow->marquerDechargeRendue($decharge, Auth::user());
+        } catch (RuntimeException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        unset($this->courriersDuNoeud);
+        Flux::toast(variant: 'success', text: __('Original marqué comme rendu.'));
     }
 
     // ===== Supprimer (refusé si le dossier n'est pas vide) =====

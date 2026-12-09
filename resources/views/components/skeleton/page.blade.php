@@ -1,33 +1,22 @@
-{{-- Affiche le squelette d'une page entière (titre, cartes de chiffres, tableau) pendant un changement de page. --}}
-{{-- Caché au départ ; app.js retire la classe hidden de #squelette-page quand la page suivante tarde à arriver. --}}
+{{-- Squelette affiché pendant un changement de page (le menu reste visible), à la forme de la page demandée. --}}
+{{-- 1. Une page déjà ouverte dans cet onglet : app.js montre son « empreinte » (sa vraie disposition, sans aucun texte). --}}
+{{-- 2. Sinon : le squelette dessiné pour cette page (skeleton/dessines.blade.php), copié depuis le <template> ci-dessous. --}}
+@php
+    // Les squelettes dessinés ne changent qu'avec leurs fichiers : rendus une fois et gardés en cache, au lieu d'être
+    // reconstruits et envoyés en éléments cachés avec chaque page (2026-12-03 : navigation 20 à 65 ms plus lente).
+    $version = collect(glob(resource_path('views/components/skeleton/*.blade.php')))->map(fn ($f) => filemtime($f))->max();
+    $dessines = \Illuminate\Support\Facades\Cache::store('file')->rememberForever(
+        'squelettes-dessines:'.$version.':'.app()->getLocale(),
+        fn () => view('components.skeleton.dessines')->render(),
+    );
+@endphp
+
 <div id="squelette-page" class="squelette-page hidden" role="status" aria-live="polite" aria-hidden="true">
-    <div class="space-y-6">
-        <div class="flex items-stretch gap-3">
-            <div class="skeleton w-1 rounded-full"></div>
-            <div class="space-y-2">
-                <div class="skeleton h-7 w-64 rounded"></div>
-                <div class="skeleton h-4 w-96 max-w-full rounded"></div>
-            </div>
-        </div>
-
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            @for ($i = 0; $i < 4; $i++)
-                <x-skeleton.card />
-            @endfor
-        </div>
-
-        <div class="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-            <div class="flex flex-wrap gap-3 border-b border-brand-border p-4 dark:border-zinc-700">
-                <div class="skeleton h-9 w-56 rounded-lg"></div>
-                <div class="skeleton h-9 w-40 rounded-lg"></div>
-                <div class="skeleton h-9 w-40 rounded-lg"></div>
-            </div>
-            <table class="w-full text-sm">
-                <tbody>
-                    <x-skeleton.table-rows :cols="6" :rows="7" />
-                </tbody>
-            </table>
-        </div>
-    </div>
+    {{-- Empreinte de la page déjà visitée, remplie par app.js. --}}
+    <div class="empreinte-page hidden" data-empreinte></div>
+    {{-- Squelette dessiné choisi, copié par app.js. --}}
+    <div data-squelette-choisi></div>
     <span class="sr-only">{{ __('Chargement…') }}</span>
 </div>
+{{-- Modèles inertes : ni affichés ni mis en page tant qu'app.js n'en copie pas un. --}}
+<template id="squelettes-dessines">{!! $dessines !!}</template>

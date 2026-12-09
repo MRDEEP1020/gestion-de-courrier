@@ -365,6 +365,8 @@ class DossierClassementListTest extends TestCase
 
         $dejaClasse = $this->courrier($service, ['numero_reference' => 'GEC-2026-TST-000001', 'dossier_classement_id' => $dossier->id]);
         $nonClasse = $this->courrier($service, ['numero_reference' => 'GEC-2026-TST-000002']);
+        $autre = DossierClassement::create(['nom' => 'Autre dossier', 'cree_par_id' => $utilisateur->id]);
+        $classeAilleurs = $this->courrier($service, ['numero_reference' => 'GEC-2026-TST-000003', 'dossier_classement_id' => $autre->id]);
 
         $this->actingAs($utilisateur);
 
@@ -375,6 +377,14 @@ class DossierClassementListTest extends TestCase
 
         $this->assertFalse($resultats->pluck('id')->contains($dejaClasse->id));
         $this->assertTrue($resultats->pluck('id')->contains($nonClasse->id));
+        $this->assertFalse($resultats->pluck('id')->contains($classeAilleurs->id));
+
+        // Même demandé directement, un courrier déjà rangé ne change pas de dossier par cet ajout.
+        Livewire::test(DossierClassementList::class)
+            ->call('selectionnerDossier', $dossier->id)
+            ->set('courriersAAjouter', [$classeAilleurs->id])
+            ->call('ajouterCourriersSelection');
+        $this->assertSame($autre->id, $classeAilleurs->refresh()->dossier_classement_id);
     }
 
     // Signalé explicitement par l'utilisateur ("PAGINATIONS") :

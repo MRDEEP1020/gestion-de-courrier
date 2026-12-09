@@ -66,7 +66,7 @@ class EditForm extends Component
         $this->numeroReference = $courrier->numero_reference;
 
         $this->form->sens = $courrier->sens;
-        $this->form->date_mouvement = $courrier->date_mouvement->format('Y-m-d');
+        $this->form->date_mouvement = $courrier->date_mouvement->format('Y-m-d\TH:i');
         $this->form->expediteur_nom = $courrier->expediteur_nom;
         $this->form->expediteur_organisation = $courrier->expediteur_organisation;
         $this->form->expediteur_telephone = $courrier->expediteur_telephone;
@@ -77,7 +77,6 @@ class EditForm extends Component
         $this->form->destinataire = $courrier->destinataire;
         $this->form->objet = $courrier->objet;
         $this->form->type_document = $courrier->type_document;
-        $this->form->sous_type_sinistre = $courrier->sous_type_sinistre;
         $this->form->mode_reception = $courrier->mode_reception;
         $this->form->service_id = $courrier->service_id;
         $this->form->priorite = $courrier->priorite;
@@ -134,9 +133,6 @@ class EditForm extends Component
         $courrier = Courrier::findOrFail($this->courrierId);
 
         $this->authorize('update', $courrier);
-
-        // Convertit le choix vide du sélecteur en valeur nulle avant la validation.
-        $this->form->sous_type_sinistre = $this->form->sous_type_sinistre ?: null;
 
         $data = $this->form->validate();
         $donneesSupplementaires = $this->validate([
@@ -221,8 +217,9 @@ class EditForm extends Component
         foreach ($avant as $champ => $valeurAvant) {
             $valeurApres = $courrier->{$champ};
 
+            // À la minute près : le sélecteur de date et heure n'a pas de secondes (2026-12-04).
             $inchange = $valeurAvant instanceof CarbonInterface && $valeurApres instanceof CarbonInterface
-                ? $valeurAvant->equalTo($valeurApres)
+                ? $valeurAvant->format('Y-m-d H:i') === $valeurApres->format('Y-m-d H:i')
                 : $valeurAvant === $valeurApres;
 
             if (! $inchange) {

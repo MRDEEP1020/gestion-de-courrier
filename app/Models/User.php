@@ -215,6 +215,64 @@ class User extends Authenticatable implements PasskeyUser
         });
     }
 
+    // Donne les services dont l'utilisateur remplace le chef en ce moment, désigné par l'administrateur.
+    public function idsServicesRepresentes(): array
+    {
+        return once(fn () => Representation::actives()
+            ->where('representant_id', $this->id)
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all());
+    }
+
+    // Donne les services que l'utilisateur dirige : ceux dont il est le chef et ceux où il remplace le chef absent.
+    public function idsServicesDiriges(): array
+    {
+        return once(fn () => array_values(array_unique(array_merge(
+            Service::where('responsable_id', $this->id)->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            $this->idsServicesRepresentes(),
+        ))));
+    }
+
+    // Donne au représentant la même consultation que le chef remplacé : son entité et les unités qui en dépendent.
+    public function idsServicesSupervisesEnRepresentation(): array
+    {
+        return once(function () {
+            if (empty($represente = $this->idsServicesRepresentes())) {
+                return [];
+            }
+
+            $avecConsultation = Service::with('responsable')->whereIn('id', $represente)->get()
+                ->filter(fn (Service $service) => $this->hasPrivilege('courriers.voir_service')
+                    || ($service->responsable?->hasPrivilege('courriers.voir_service') ?? false))
+                ->pluck('id')
+                ->all();
+
+            if ($avecConsultation === []) {
+                return [];
+            }
+
+            $entites = OrganizationUnit::whereIn('service_id', $avecConsultation)->get();
+
+            return array_values(array_unique(array_merge($avecConsultation, OrganizationUnit::idsServicesReelsSousArbre($entites))));
+        });
+    }
+
+    // Donne les services dont l'utilisateur voit et signe les décharges : SEULEMENT les siens (son entité, celles où il est rattaché,
+    // celles qu'il dirige ou dont il remplace le chef), jamais les entités au-dessus ni celles des autres.
+    public function idsServicesDechargeables(): array
+    {
+        return once(function () {
+            $ids = $this->service_id !== null ? [(int) $this->service_id] : [];
+
+            $rattaches = $this->organizationUnits()->whereNotNull('organization_units.service_id')->pluck('organization_units.service_id')->map(fn ($id) => (int) $id)->all();
+
+            return array_values(array_unique(array_merge($ids, $rattaches, $this->idsServicesDiriges())));
+        });
+    }
+
     // Donne l'entité affichée dans le menu du compte, selon l'ordre de la colonne « Département ».
     public function entitePrincipale(): ?OrganizationUnit
     {

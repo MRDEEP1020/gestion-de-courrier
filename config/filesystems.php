@@ -28,7 +28,15 @@ return [
         ],
 
         // Déclare un pilote chiffré en AES-256 avec la clé des fichiers, aussi pour la copie de secours.
-        's3' => [
+        // Documents : stockage S3, ou disque du serveur lui-même avec STOCKAGE_PILOTE=local (même chiffrement). Le nom
+        // « s3 » reste celui du disque principal dans le code ; « bucket » est alors le sous-dossier de STOCKAGE_RACINE.
+        's3' => env('STOCKAGE_PILOTE', 's3') === 'local' ? [
+            'driver' => 'local-chiffre',
+            'racine' => env('STOCKAGE_RACINE') ?: storage_path('app/documents'),
+            'bucket' => env('STOCKAGE_BUCKET', 'principal'),
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 's3-chiffre',
             'key' => env('AWS_ACCESS_KEY_ID'),
             'secret' => env('AWS_SECRET_ACCESS_KEY'),

@@ -24,7 +24,7 @@ class CourrierAccuseReceptionController extends Controller
         $auteur = $courrier->historiques()->where('action', 'creation')->first()?->auteur;
 
         $pdf = Pdf::loadView('pdf.accuse-reception', ['courrier' => $courrier, 'auteur' => $auteur])
-            ->setPaper('a5');
+            ->setPaper('a4');
 
         // Inscrit la consultation dans le journal.
         CourrierConsultation::enregistrer($courrier->id, 'impression');

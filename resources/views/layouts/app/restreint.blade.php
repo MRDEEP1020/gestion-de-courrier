@@ -34,7 +34,7 @@
     <main class="mx-auto max-w-7xl px-4 py-6 lg:px-8">
         <flux:callout icon="lock-closed" class="mb-6">
             <flux:callout.heading>{{ __('Vous consultez ce courrier depuis le lien reçu par e-mail') }}</flux:callout.heading>
-            <flux:callout.text>{{ __('Vous pouvez le lire, l\'accepter ou le refuser, confirmer la remise de l\'original, signer la décharge et l\'affecter. Pour le reste de GEC, connectez-vous.') }}</flux:callout.text>
+            <flux:callout.text>{{ __('Vous pouvez le lire, l\'accepter ou le refuser, signer la décharge et l\'affecter. Pour le reste de GEC, connectez-vous.') }}</flux:callout.text>
         </flux:callout>
 
         {{-- Rappelle pourquoi une autre page a ramené ici. --}}

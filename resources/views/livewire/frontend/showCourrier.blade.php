@@ -36,7 +36,7 @@
                 <flux:subheading>
                     {{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('-') }}
                     · {{ $courrier->service?->nom ?? __('pas encore transféré') }}
-                    · {{ $courrier->date_mouvement->format('d/m/Y') }}
+                    · {{ $courrier->dateReceptionAffichee() }}
                 </flux:subheading>
             </div>
         </div>
@@ -94,27 +94,24 @@
                 {{ __(':agent a transféré ce courrier à votre service le :date. Acceptez-le pour afficher son contenu et recevoir l\'original papier, ou refusez-le s\'il ne concerne pas votre service.', ['agent' => $transfertEnTete?->transferePar?->name ?? __('L\'accueil'), 'date' => $transfertEnTete?->created_at?->format('d/m/Y H:i')]) }}
             </flux:callout.text>
         </flux:callout>
-    {{-- Annonce à chacun l'étape suivante de la décharge : remise, signature, puis affectation. --}}
+    {{-- Indique l'étape restante après l'acceptation : la décharge, signée par quelqu'un de l'entité à la réception de l'original. --}}
     @elseif ($courrier->statut === 'enregistre' && $transfertEnTete?->estAccepte() && ! $courrier->dechargeTerminee())
-        @if ($this->peutMarquerOriginalRemis)
-            <flux:callout icon="document-check" class="mt-4">
+        <flux:callout icon="document-check" class="mt-4">
+            @if ($this->peutMarquerOriginalRemis)
+                {{-- Ancienne décharge signée dès l'acceptation : l'accueil confirme encore la remise. --}}
                 <flux:callout.heading>{{ __('Accepté par le service :service', ['service' => $transfertEnTete->service?->nom]) }}</flux:callout.heading>
-                <flux:callout.text>{{ __('Remettez-lui l\'original papier, puis confirmez la remise : le service pourra ensuite signer sa réception et affecter le courrier.') }}</flux:callout.text>
-            </flux:callout>
-        @elseif ($this->peutAffecter || $this->peutSignerReception)
-            <flux:callout icon="document-check" class="mt-4">
-                @if (! $transfertEnTete->original_remis_le)
-                    <flux:callout.heading>{{ __('En attente de l\'original papier') }}</flux:callout.heading>
-                    <flux:callout.text>{{ __('L\'accueil doit d\'abord vous remettre l\'original et confirmer la remise. Vous pourrez ensuite signer sa réception, puis affecter le courrier.') }}</flux:callout.text>
-                @elseif ($this->peutSignerReception)
-                    <flux:callout.heading>{{ __('Original papier remis') }}</flux:callout.heading>
-                    <flux:callout.text>{{ __('Signez la réception de l\'original pour pouvoir affecter le courrier.') }}</flux:callout.text>
-                @else
-                    <flux:callout.heading>{{ __('Original papier remis') }}</flux:callout.heading>
-                    <flux:callout.text>{{ __('En attente de la signature de la réception par :nom avant l\'affectation.', ['nom' => ($transfertEnTete->decidePar ?? $transfertEnTete->service?->responsable)?->name ?? __('le service')]) }}</flux:callout.text>
-                @endif
-            </flux:callout>
-        @endif
+                <flux:callout.text>{{ __('Remettez l\'original papier au service, puis confirmez la remise dans GEC. La décharge est déjà signée.') }}</flux:callout.text>
+            @elseif ($this->peutSignerReception)
+                <flux:callout.heading>{{ __('Décharge à signer') }}</flux:callout.heading>
+                <flux:callout.text>{{ __('Dès que vous recevez l\'original papier, signez la décharge. N\'importe qui de l\'entité peut la signer : la première signature la verrouille.') }}</flux:callout.text>
+            @elseif (! $transfertEnTete->reception_signee_le)
+                <flux:callout.heading>{{ __('En attente de la décharge') }}</flux:callout.heading>
+                <flux:callout.text>{{ __('Accepté par le service :service. L\'original papier est remis à une personne de l\'entité, qui signe la décharge dans GEC (menu « Décharges ») ; le courrier peut ensuite être affecté.', ['service' => $transfertEnTete->service?->nom]) }}</flux:callout.text>
+            @else
+                <flux:callout.heading>{{ __('En attente de l\'original papier') }}</flux:callout.heading>
+                <flux:callout.text>{{ __('La décharge est signée. L\'accueil doit confirmer la remise de l\'original dans GEC avant l\'affectation.') }}</flux:callout.text>
+            @endif
+        </flux:callout>
     @endif
 
     @include('partials.circuit-modales')
@@ -129,13 +126,7 @@
                         <flux:icon.document-text class="size-4" />
                         {{ __('Général') }}
                     </button>
-                    {{-- Affiche les onglets « Pièces jointes » et « Historique » selon leur privilège de lecture. --}}
-                    @if ($this->droits['voirPiecesJointes'])
-                        <button type="button" x-on:click="onglet = 'pieces-jointes'" :class="onglet === 'pieces-jointes' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
-                            <flux:icon.paper-clip class="size-4" />
-                            {{ __('Pièces jointes') }} ({{ $courrier->piecesJointes->count() }})
-                        </button>
-                    @endif
+                    {{-- Retire l'onglet « Pièces jointes » de la fiche (demande du 2026-12-08) ; « Historique » suit son privilège de lecture. --}}
                     {{-- Renomme l'onglet du circuit, qui n'affiche plus que la décharge, en gardant sa clé pour les liens existants. --}}
                     <button type="button" x-on:click="onglet = 'circuit'" :class="onglet === 'circuit' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
                         <flux:icon.document-check class="size-4" />
@@ -147,13 +138,6 @@
                             {{ __('Historique') }}
                         </button>
                     @endif
-                    {{-- Désactive les onglets « Réponses » et « Commentaires » de la maquette quand rien ne les alimente. --}}
-                    <flux:tooltip content="{{ __('Bientôt disponible') }}">
-                        <button type="button" disabled class="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-brand-text-secondary opacity-50">
-                            <flux:icon.chat-bubble-left-right class="size-4" />
-                            {{ __('Réponses') }}
-                        </button>
-                    </flux:tooltip>
                     {{-- Affiche l'onglet réel des commentaires. --}}
                     @if ($this->peutCommenter)
                         <button type="button" x-on:click="onglet = 'commentaires'" :class="onglet === 'commentaires' ? 'border-brand-accent text-brand-accent' : 'border-transparent text-brand-text-secondary hover:border-zinc-300 hover:text-brand-text-primary'" class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors">
@@ -169,8 +153,8 @@
 
             {{-- ===== Onglet général ===== --}}
             <div x-show="onglet === 'general'" x-cloak class="mt-4 space-y-6">
-                <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                    <div class="mb-4 flex flex-wrap items-center gap-2">
+                <div class="rounded-2xl border border-brand-border bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="mb-6 flex flex-wrap items-center gap-2">
                         <flux:icon.information-circle class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Informations générales') }}</flux:heading>
                         {{-- Place ici l'impression du bordereau, qui n'est plus dans l'en-tête. --}}
@@ -182,8 +166,8 @@
                     </div>
 
                     {{-- Résume en trois colonnes les informations générales du courrier. --}}
-                    <div class="grid gap-6 sm:grid-cols-3" x-data="{ copie: false }">
-                        <div class="space-y-4">
+                    <div class="grid gap-x-12 gap-y-8 sm:grid-cols-3" x-data="{ copie: false }">
+                        <div class="space-y-6">
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('N° Courrier') }}</flux:text>
                                 <div class="flex items-center gap-1.5">
@@ -225,7 +209,7 @@
                             </div>
                         </div>
 
-                        <div class="space-y-4">
+                        <div class="space-y-6">
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Statut') }}</flux:text>
                                 <div class="mt-0.5"><x-statut-avec-echeance :courrier="$courrier" /></div>
@@ -240,21 +224,13 @@
                                 </flux:text>
                             </div>
                             <div>
-                                <flux:text class="text-xs uppercase text-zinc-500">{{ __('Service émetteur') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('-') }}</flux:text>
-                            </div>
-                            <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Service destinataire') }}</flux:text>
                                 {{-- Tolère l'absence de service, qu'un courrier entrant n'a pas avant son transfert. --}}
                                 <flux:text class="font-bold">{{ $courrier->service?->nom ?? __('pas encore transféré') }}</flux:text>
                             </div>
-                            <div>
-                                <flux:text class="text-xs uppercase text-zinc-500">{{ __('Date de réception') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->date_mouvement->format('d/m/Y') }}</flux:text>
-                            </div>
                         </div>
 
-                        <div class="space-y-4">
+                        <div class="space-y-6">
                             <div>
                                 <flux:text class="text-xs uppercase text-zinc-500">{{ __('Expéditeur') }}</flux:text>
                                 <flux:text class="font-bold">{{ $courrier->expediteur_organisation ?: $courrier->expediteur_nom ?: __('-') }}</flux:text>
@@ -267,26 +243,17 @@
                                 <flux:text class="font-bold">{{ $courrier->destinataire ?: '-' }}</flux:text>
                             </div>
                             <div>
-                                <flux:text class="text-xs uppercase text-zinc-500">{{ __('Mode de réception') }}</flux:text>
-                                <flux:text class="font-bold capitalize">{{ str_replace('_', ' ', $courrier->mode_reception) }}</flux:text>
-                            </div>
-                            <div>
-                                <flux:text class="text-xs uppercase text-zinc-500">{{ __('Référence externe') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->reference_externe ?: '-' }}</flux:text>
-                            </div>
-                            {{-- Montre le dossier de classement dans le résumé, qui existait déjà plus bas sur la page. --}}
-                            <div>
-                                <flux:text class="text-xs uppercase text-zinc-500">{{ __('Dossier') }}</flux:text>
-                                <flux:text class="font-bold">{{ $courrier->dossierClassement?->nom ?? __('Non classé') }}</flux:text>
+                                <flux:text class="text-xs uppercase text-zinc-500">{{ __('Date de réception') }}</flux:text>
+                                <flux:text class="font-bold">{{ $courrier->dateReceptionAffichee() }}</flux:text>
                             </div>
                         </div>
                     </div>
 
                     {{-- Replie les coordonnées détaillées de l'expéditeur au lieu de les masquer. --}}
                     @if ($courrier->expediteur_telephone || $courrier->expediteur_email || $courrier->expediteur_rc || $courrier->expediteur_niu)
-                        <details class="mt-4">
+                        <details class="mt-6">
                             <summary class="cursor-pointer text-sm text-zinc-500">{{ __('Coordonnées détaillées de l\'expéditeur') }}</summary>
-                            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                            <div class="mt-4 grid gap-6 sm:grid-cols-2">
                                 @if ($courrier->expediteur_telephone)
                                     <div>
                                         <flux:text class="text-xs uppercase text-zinc-500">{{ __('Téléphone') }}</flux:text>
@@ -361,7 +328,6 @@
                         <flux:icon.squares-2x2 class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Détails complémentaires') }}</flux:heading>
                     </div>
-
                     {{-- Affiche les champs de la fiche de détail, modifiables dans le formulaire d'édition. --}}
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="flex items-start gap-2">
@@ -548,29 +514,6 @@
                 </div>
             </div>
 
-            {{-- ===== Onglet des pièces jointes ===== --}}
-            @if ($this->droits['voirPiecesJointes'])
-            <div x-show="onglet === 'pieces-jointes'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                @if ($courrier->piecesJointes->isEmpty())
-                    <flux:text class="text-zinc-500">{{ __('Aucune pièce jointe pour ce courrier.') }}</flux:text>
-                @else
-                    {{-- Consulte en aperçu sécurisé, avec le nom seul tant que le contenu est masqué. --}}
-                    <ul class="space-y-2">
-                        @foreach ($courrier->piecesJointes as $pieceJointe)
-                            <li class="flex items-center gap-2">
-                                <flux:icon name="paper-clip" class="size-4 shrink-0 text-zinc-400" />
-                                @if ($this->peutVoirContenu)
-                                    <x-apercu.piece-jointe :piece-jointe="$pieceJointe" suffixe="onglet" :reference="$courrier->numero_reference" />
-                                @else
-                                    <span>{{ $pieceJointe->nom_original }}</span>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
-            @endif
-
             {{-- ===== Onglet de la décharge ===== --}}
             <div x-show="onglet === 'circuit'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 @php $affectationCourante = $courrier->affectationCourante; @endphp
@@ -604,60 +547,79 @@
 
                 {{-- Présente la décharge du transfert accepté comme un document, avec la remise de l'original. --}}
                 @if ($transfert?->estAccepte())
+                    {{-- Sans le droit de voir la décharge, montre seulement qui a signé et les actions à faire. --}}
+                    @php($voirDecharge = auth()->user()->can('voirDecharge', $courrier))
                     <div class="mt-3 overflow-hidden rounded-xl border border-brand-border bg-white text-sm shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-brand-surface-soft px-4 py-3 dark:border-zinc-500">
                             <div class="flex items-center gap-2">
                                 <flux:icon.document-check class="size-5 text-brand-navy dark:text-zinc-300" />
                                 <div>
                                     <div class="text-xs font-semibold uppercase tracking-widest text-brand-navy dark:text-zinc-300">{{ __('Décharge') }}</div>
-                                    <div class="font-semibold">{{ __('N° :numero', ['numero' => $transfert->numero_decharge]) }}</div>
+                                    @if ($voirDecharge)
+                                        <div class="font-semibold">{{ __('N° :numero', ['numero' => $transfert->numero_decharge]) }}</div>
+                                    @endif
                                 </div>
                             </div>
                             @if ($transfert->original_remis_le && $transfert->reception_signee_le)
                                 <span class="inline-flex items-center gap-1 rounded-md bg-brand-success-light px-2 py-0.5 text-xs font-semibold text-brand-success-dark">
-                                    {{-- Réserve la signature au destinataire. --}}
-                                    <flux:icon.pencil-square class="size-3.5" /> {{ __('Signée par le destinataire') }}
+                                    <flux:icon.pencil-square class="size-3.5" /> {{ __('Signée à la réception') }}
                                 </span>
-                            @elseif ($transfert->original_remis_le)
-                                <span class="inline-flex items-center gap-1 rounded-md bg-brand-success-light px-2 py-0.5 text-xs font-semibold text-brand-success-dark">
-                                    <flux:icon.check class="size-3.5" /> {{ __('Original remis') }}
+                            @elseif ($transfert->reception_signee_le)
+                                <span class="inline-flex items-center gap-1 rounded-md bg-brand-warning-light px-2 py-0.5 text-xs font-semibold text-brand-warning-dark">
+                                    <flux:icon.pencil-square class="size-3.5" /> {{ __('Signée - original à remettre') }}
                                 </span>
                             @else
-                                <span class="inline-flex items-center rounded-md bg-brand-warning-light px-2 py-0.5 text-xs font-semibold text-brand-warning-dark">{{ __('Original à remettre') }}</span>
+                                <span class="inline-flex items-center rounded-md bg-brand-warning-light px-2 py-0.5 text-xs font-semibold text-brand-warning-dark">{{ __('À décharger') }}</span>
                             @endif
                         </div>
 
+                        @unless ($voirDecharge)
+                            <p class="px-4 py-3">
+                                @if ($transfert->reception_signee_le)
+                                    {{ __('Décharge signée par :nom le :date', ['nom' => $transfert->receptionSigneePar?->name ?? '-', 'date' => $transfert->reception_signee_le->format('d/m/Y à H:i')]) }}
+                                @else
+                                    {{ __('En attente : n\'importe qui de l\'entité signe à la réception de l\'original.') }}
+                                @endif
+                            </p>
+                        @else
                         <dl class="grid gap-3 px-4 py-3 sm:grid-cols-2">
                             <div>
                                 <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Remis par - Service Courrier') }}</dt>
                                 <dd class="mt-0.5 font-medium">{{ ($transfert->originalRemisPar ?? $transfert->transferePar)?->name ?? __('-') }}</dd>
-                                {{-- Laisse l'accueil confirmer la remise sans signer. --}}
                                 @if ($transfert->original_remis_le)
                                     <dd class="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-success-dark">
                                         <flux:icon.check-circle class="size-3.5 shrink-0" />
-                                        {{ __('Remise confirmée le :date', ['date' => $transfert->original_remis_le->format('d/m/Y à H:i')]) }}
+                                        {{ __('Original remis le :date', ['date' => $transfert->original_remis_le->format('d/m/Y à H:i')]) }}
                                     </dd>
                                 @else
-                                    <dd class="mt-1 text-xs text-zinc-500">{{ __('Remise à confirmer') }}</dd>
+                                    <dd class="mt-1 text-xs text-zinc-500">{{ __('Remis contre signature de la décharge') }}</dd>
                                 @endif
                             </div>
                             <div>
                                 <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Reçu par - :service', ['service' => $transfert->service?->nom]) }}</dt>
-                                <dd class="mt-0.5 font-medium">{{ ($transfert->receptionSigneePar ?? $transfert->decidePar)?->name ?? __('-') }}</dd>
-                                <dd class="text-xs text-zinc-500">{{ __('transfert accepté le :date', ['date' => $transfert->decide_le?->format('d/m/Y à H:i')]) }}</dd>
+                                {{-- Décharge de groupe : n'importe qui de l'entité signe à la réception, pas forcément le chef qui a accepté. --}}
+                                <dd class="mt-0.5 font-medium">{{ $transfert->receptionSigneePar?->name ?? __('-') }}</dd>
+                                <dd class="text-xs text-zinc-500">{{ __('Accepté par :nom le :date', ['nom' => $transfert->decidePar?->name ?? __('le service'), 'date' => $transfert->decide_le?->format('d/m/Y à H:i')]) }}</dd>
                                 @if ($transfert->reception_signee_le)
                                     <dd class="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-success-dark">
                                         <flux:icon.pencil-square class="size-3.5 shrink-0" />
                                         {{ __('Signé électroniquement le :date', ['date' => $transfert->reception_signee_le->format('d/m/Y à H:i')]) }}
                                     </dd>
                                 @else
-                                    <dd class="mt-1 text-xs text-zinc-500">{{ __('Signature en attente') }}</dd>
+                                    <dd class="mt-1 text-xs text-zinc-500">{{ __('En attente : n\'importe qui de l\'entité signe à la réception de l\'original.') }}</dd>
                                 @endif
                             </div>
                         </dl>
+                        @endunless
 
                         <div class="flex flex-wrap items-center gap-2 border-t border-brand-border bg-brand-surface-soft px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800/50">
-                            <flux:button size="sm" variant="outline" icon="printer" :href="route('transferts.decharge', $transfert)" target="_blank">{{ __('Imprimer la décharge') }}</flux:button>
+                            {{-- Montre la décharge dans GEC une fois signée. --}}
+                            @if ($voirDecharge && $transfert->reception_signee_le)
+                                <x-decharge.voir :transfert="$transfert" variante="primary" />
+                            @endif
+                            @if ($voirDecharge)
+                                <flux:button size="sm" variant="outline" icon="printer" :href="route('transferts.decharge', $transfert)" target="_blank">{{ __('Imprimer la décharge') }}</flux:button>
+                            @endif
                             @if ($this->peutMarquerOriginalRemis)
                                 <flux:modal.trigger name="remise-original-modal">
                                     <flux:button size="sm" variant="primary" icon="document-check">{{ __('Marquer l\'original comme remis') }}</flux:button>
@@ -665,7 +627,7 @@
                             @endif
                             @if ($this->peutSignerReception)
                                 <flux:modal.trigger name="signer-reception-modal">
-                                    <flux:button size="sm" variant="primary" icon="pencil-square">{{ __('Signer la réception') }}</flux:button>
+                                    <flux:button size="sm" variant="primary" icon="pencil-square">{{ __('Signer la décharge') }}</flux:button>
                                 </flux:modal.trigger>
                             @endif
                         </div>
@@ -790,7 +752,6 @@
                     <flux:icon.eye class="size-4 text-brand-accent" />
                     <flux:heading level="3">{{ __('Aperçu du courrier') }}</flux:heading>
                 </div>
-
                 {{-- Affiche un squelette de chargement quand le panneau se recharge en direct. --}}
                 <div x-show="visible" x-cloak>
                     <x-skeleton.panel :lignes="3" />
@@ -986,205 +947,6 @@
                 </div>
             </div>
 
-            {{-- Résume les fichiers joints, avec un lien « Voir tous » qui ouvre l'onglet. --}}
-            @if ($courrier->piecesJointes->isNotEmpty() && $this->droits['voirPiecesJointes'])
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <flux:icon.paper-clip class="size-4 text-brand-accent" />
-                            <flux:heading level="3">{{ __('Fichiers joints') }} ({{ $courrier->piecesJointes->count() }})</flux:heading>
-                        </div>
-                        <button type="button" x-on:click="onglet = 'pieces-jointes'" class="text-sm text-brand-accent hover:underline">
-                            {{ __('Voir tous') }} →
-                        </button>
-                    </div>
-                    <ul class="space-y-2 text-sm">
-                        @foreach ($courrier->piecesJointes->take(3) as $pieceJointe)
-                            <li class="flex items-center justify-between gap-2">
-                                @if ($this->peutVoirContenu)
-                                    <x-apercu.piece-jointe :piece-jointe="$pieceJointe" suffixe="carte" :reference="$courrier->numero_reference" />
-                                @else
-                                    <span class="truncate">{{ $pieceJointe->nom_original }}</span>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            {{-- Propose les actions rapides, qui pointent vers de vraies actions de la page (pas en accès limité). --}}
-            @unless ($this->accesRestreint)
-            <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <div class="mb-3 flex items-center gap-2">
-                    <flux:icon.bolt class="size-4 text-brand-accent" />
-                    <flux:heading level="3">{{ __('Actions rapides') }}</flux:heading>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    @if ($this->droits['repondre'])
-                        <flux:tooltip content="{{ __('Bientôt disponible') }}">
-                            <flux:button size="sm" variant="outline" icon="arrow-uturn-left" disabled class="w-full">{{ __('Répondre') }}</flux:button>
-                        </flux:tooltip>
-                    @endif
-                    @if ($courrier->statut === 'en_attente_de_transfert' && $this->peutTransferer)
-                        <flux:button size="sm" variant="outline" icon="arrow-right-circle" class="w-full" x-on:click="$dispatch('modal-show', { name: 'transferer-modal' })">
-                            {{ __('Transférer') }}
-                        </flux:button>
-                    @else
-                        <flux:tooltip content="{{ __('Non applicable au statut actuel') }}">
-                            <flux:button size="sm" variant="outline" icon="arrow-right-circle" disabled class="w-full">{{ __('Transférer') }}</flux:button>
-                        </flux:tooltip>
-                    @endif
-                    @if ($this->droits['creerNote'])
-                        <flux:tooltip content="{{ __('Bientôt disponible') }}">
-                            <flux:button size="sm" variant="outline" icon="document-plus" disabled class="w-full">{{ __('Créer une note') }}</flux:button>
-                        </flux:tooltip>
-                    @endif
-                    @can('imprimerBordereau', $courrier)
-                        <flux:button size="sm" variant="outline" icon="printer" :href="route('courriers.bordereau', $courrier->id)" target="_blank" class="w-full">
-                            {{ __('Imprimer') }}
-                        </flux:button>
-                    @else
-                        <flux:button size="sm" variant="outline" icon="printer" disabled class="w-full">{{ __('Imprimer') }}</flux:button>
-                    @endcan
-                </div>
-
-                {{-- Permet de classer dans un dossier sans dépendre du statut, même pour un courrier archivé. --}}
-                @if ($this->peutClasser)
-                    <div class="mt-3 border-t border-brand-border pt-3 dark:border-zinc-700">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <flux:text class="text-xs text-zinc-500">{{ __('Dossier de classement') }}</flux:text>
-                                <div class="truncate text-sm font-medium">
-                                    {{ $courrier->dossierClassement?->nom ?? __('Non classé') }}
-                                </div>
-                            </div>
-                            <flux:button size="sm" variant="outline" icon="folder" wire:click="ouvrirClassement">
-                                {{ $courrier->dossier_classement_id ? __('Changer') : __('Classer') }}
-                            </flux:button>
-                        </div>
-                    </div>
-                @endif
-
-                {{-- Permet d'émettre une décharge seulement sur un courrier archivé, une à la fois. --}}
-                @if ($this->peutEmettreDecharge)
-                    <div class="mt-3 border-t border-brand-border pt-3 dark:border-zinc-700">
-                        @if ($courrier->dechargeActive)
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="min-w-0">
-                                    <flux:text class="text-xs text-zinc-500">{{ __('Original emprunté') }}</flux:text>
-                                    <div class="truncate text-sm font-medium">
-                                        {{ $courrier->dechargeActive->numero_reference }} - {{ $courrier->dechargeActive->emprunteur->name }}
-                                    </div>
-                                    <flux:text class="text-xs text-zinc-400">{{ $courrier->dechargeActive->emprunte_le->format('d/m/Y H:i') }}</flux:text>
-                                </div>
-                                <flux:button size="sm" variant="outline" icon="arrow-uturn-left" wire:click="marquerDechargeRendue">
-                                    {{ __('Marquer rendu') }}
-                                </flux:button>
-                            </div>
-                        @else
-                            <div class="flex items-center justify-between gap-2">
-                                <flux:text class="text-xs text-zinc-500">{{ __('Original physique') }}</flux:text>
-                                <flux:button size="sm" variant="outline" icon="arrow-up-tray" wire:click="ouvrirDecharge">
-                                    {{ __('Emprunter l\'original') }}
-                                </flux:button>
-                            </div>
-                        @endif
-                    </div>
-                @endif
-            </div>
-            @endunless
-
-            {{-- Place ici la fenêtre de classement, près de son déclencheur, réservée à qui a le droit de classer. --}}
-            @if ($this->peutClasser)
-                <flux:modal name="classement-dossier-modal" class="w-full max-w-sm">
-                    <div class="space-y-4">
-                        <flux:heading size="lg">{{ __('Classer dans un dossier') }}</flux:heading>
-
-                        @if ($this->dossiersAccessibles->isEmpty())
-                            <flux:text class="text-zinc-500">{{ __('Aucun dossier de classement accessible. Créez-en un depuis "Dossiers & Archives".') }}</flux:text>
-                        @else
-                            {{-- Corrige le sélecteur de dossier, qui affichait deux fois « Choisissez un dossier ». --}}
-                            <flux:select wire:model="dossierAClasserId" :label="__('Dossier')">
-                                <flux:select.option value="">{{ __('Choisir un dossier') }}</flux:select.option>
-                                @foreach ($this->dossiersAccessibles as $dossier)
-                                    <flux:select.option value="{{ $dossier->id }}">{{ $dossier->nom }}</flux:select.option>
-                                @endforeach
-                            </flux:select>
-                        @endif
-
-                        <div class="flex items-center justify-between gap-2 border-t border-brand-border pt-4 dark:border-zinc-700">
-                            @if ($courrier->dossier_classement_id)
-                                <flux:button variant="ghost" icon="folder-minus" wire:click="retirerDuDossier">{{ __('Retirer du dossier') }}</flux:button>
-                            @else
-                                <span></span>
-                            @endif
-                            <div class="flex gap-2">
-                                <flux:modal.close><flux:button variant="ghost">{{ __('Annuler') }}</flux:button></flux:modal.close>
-                                <flux:button variant="primary" icon="check" wire:click="classerDansDossier" :disabled="$this->dossiersAccessibles->isEmpty()">{{ __('Classer') }}</flux:button>
-                            </div>
-                        </div>
-                    </div>
-                </flux:modal>
-            @endif
-
-            {{-- Place ici la fenêtre d'émission d'une décharge, réservée à qui en a le droit et vérifiée côté serveur. --}}
-            @if ($this->peutEmettreDecharge)
-                <flux:modal name="decharge-modal" class="w-full max-w-sm">
-                    <div class="space-y-4">
-                        <flux:heading size="lg">{{ __('Emprunter l\'original') }}</flux:heading>
-                        <flux:text class="text-zinc-500">
-                            {{ __('Une décharge sera générée avec un numéro de reçu unique, tracée dans l\'historique du courrier.') }}
-                        </flux:text>
-
-                        {{-- Applique les mêmes correctifs que la fenêtre de classement. --}}
-                        <flux:select wire:model="dechargeEmprunteurId" :label="__('Emprunteur')" label:class="champ-obligatoire">
-                            <flux:select.option value="">{{ __('Choisir un utilisateur') }}</flux:select.option>
-                            @foreach ($this->utilisateursPourDecharge as $utilisateur)
-                                <flux:select.option value="{{ $utilisateur->id }}">{{ $utilisateur->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-
-                        <flux:textarea wire:model="dechargeMotif" :label="__('Motif (optionnel)')" rows="2" />
-
-                        @if ($courrier->dossierClassement?->reference_localisation_physique)
-                            <flux:text class="text-xs text-zinc-400">
-                                {{ __('Rangement : :lieu', ['lieu' => $courrier->dossierClassement->reference_localisation_physique]) }}
-                            </flux:text>
-                        @endif
-
-                        <div class="flex justify-end gap-2 border-t border-brand-border pt-4 dark:border-zinc-700">
-                            <flux:modal.close><flux:button variant="ghost">{{ __('Annuler') }}</flux:button></flux:modal.close>
-                            <flux:button variant="primary" icon="check" wire:click="emettreDecharge">{{ __('Émettre la décharge') }}</flux:button>
-                        </div>
-                    </div>
-                </flux:modal>
-            @endif
-
-            @if ($courrier->expediteur_nom || $courrier->expediteur_organisation || $courrier->expediteur_telephone || $courrier->expediteur_email)
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                    <div class="mb-3 flex items-center gap-2">
-                        <flux:icon.user class="size-4 text-brand-accent" />
-                        <flux:heading level="3">{{ __('Informations sur l\'expéditeur') }}</flux:heading>
-                    </div>
-                    <dl class="space-y-2 text-sm">
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Nom') }}</dt><dd class="font-medium">{{ $courrier->expediteur_nom ?: '-' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Organisation') }}</dt><dd class="font-medium">{{ $courrier->expediteur_organisation ?: '-' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Email') }}</dt><dd class="font-medium">{{ $courrier->expediteur_email ?: '-' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Téléphone') }}</dt><dd class="font-medium">{{ $courrier->expediteur_telephone ?: '-' }}</dd></div>
-                        <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Adresse') }}</dt><dd class="text-end font-medium">{{ $courrier->expediteur_adresse ?: '-' }}</dd></div>
-                    </dl>
-                </div>
-            @endif
-
-            @if ($courrier->destinataire)
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                    <div class="mb-3 flex items-center gap-2">
-                        <flux:icon.users class="size-4 text-brand-accent" />
-                        <flux:heading level="3">{{ __('Informations sur le destinataire') }}</flux:heading>
-                    </div>
-                    <flux:text>{{ $courrier->destinataire }}</flux:text>
-                </div>
-            @endif
         </div>
     </div>
 </section>

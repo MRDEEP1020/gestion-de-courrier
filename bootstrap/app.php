@@ -127,6 +127,15 @@ return Application::configure(basePath: dirname(__DIR__))
             ->name('sauvegarde-locale')
             ->withoutOverlapping();
 
+        // Recharge le code dans la mémoire du serveur web après un redémarrage ou un changement de vues ; presque
+        // instantané quand tout y est déjà. Seulement là où PRECHAUFFAGE_FASTCGI est renseigné.
+        $schedule->command('gec:prechauffer --sans-vues')
+            ->everyTenMinutes()
+            ->when(fn () => filled(config('services.prechauffage.fastcgi')))
+            ->name('prechauffage-opcache')
+            ->withoutOverlapping()
+            ->runInBackground();
+
         // Fait battre le planificateur, pour signaler son arrêt dans la page de sécurité et le bandeau administrateur.
         $schedule->call(fn () => Cache::forever(EtatSysteme::CLE_BATTEMENT, now()->toIso8601String()))
             ->everyMinute()

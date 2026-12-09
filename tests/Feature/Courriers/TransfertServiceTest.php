@@ -148,7 +148,7 @@ class TransfertServiceTest extends TestCase
     }
 
     // Demande du 2026-11-25 : depuis le lien d'un e-mail, sans être connecté (accès limité à ce seul courrier),
-    // on accepte le courrier, on confirme la remise de l'original, on signe la décharge et on affecte.
+    // on accepte le courrier, on signe la décharge à la réception de l'original et on affecte.
     public function test_le_circuit_jusqu_a_l_affectation_marche_en_acces_limite_depuis_le_lien_d_e_mail(): void
     {
         Notification::fake();
@@ -164,12 +164,6 @@ class TransfertServiceTest extends TestCase
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call('accepterTransfert')->assertOk()->assertHasNoErrors();
         $this->assertSame('enregistre', $courrier->refresh()->statut);
 
-        $this->actingAs($agent);
-        $limiter();
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call('marquerOriginalRemis')->assertOk()->assertHasNoErrors();
-
-        $this->actingAs($responsable);
-        $limiter();
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call('signerReceptionOriginal')->assertOk()->assertHasNoErrors();
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->set('collaborateurSelectionne', $collaborateur->id)
@@ -305,6 +299,8 @@ class TransfertServiceTest extends TestCase
         $this->actingAs($responsable->fresh())->get(route('apercus.manifeste', ['courrier', $courrier->id]))->assertOk();
     }
 
+    // Ancienne décharge (signée à l'acceptation, avant la décharge de groupe du 2026-12-08) : l'accueil confirme
+    // encore la remise ; une décharge non signée n'a plus de remise séparée, la signature valant remise.
     public function test_lagent_marque_loriginal_comme_remis_apres_acceptation(): void
     {
         $agent = $this->utilisateur('Agent');
@@ -315,7 +311,9 @@ class TransfertServiceTest extends TestCase
 
         $this->assertFalse($agent->can('marquerOriginalRemis', $courrier->fresh()));
 
-        app(WorkflowService::class)->accepterTransfert($courrier->fresh(), $responsable);
+        $transfert = app(WorkflowService::class)->accepterTransfert($courrier->fresh(), $responsable);
+        $this->assertFalse($agent->fresh()->can('marquerOriginalRemis', $courrier->fresh()), 'pas de remise séparée d\'une décharge à signer');
+        $transfert->update(['reception_signee_le' => now(), 'reception_signee_par_id' => $responsable->id]);
 
         $this->assertFalse($autreAgent->can('marquerOriginalRemis', $courrier->fresh()));
         $this->actingAs($agent);
@@ -377,5 +375,49 @@ class TransfertServiceTest extends TestCase
         }
 
         $this->assertSame(2, TransfertService::where('service_id', $service->id)->count());
+    }
+
+    // Demande du 2026-12-03 : le responsable coche plusieurs courriers reçus et les accepte, puis signe leur réception, en une fois.
+    public function test_le_responsable_accepte_et_signe_plusieurs_courriers_en_une_fois(): void
+    {
+        Notification::fake();
+        Queue::fake();
+        $workflow = app(WorkflowService::class);
+        $agent = $this->utilisateur('Agent');
+        [$service, $responsable] = $this->serviceAvecResponsable();
+        [$autreService] = $this->serviceAvecResponsable('AUT');
+
+        $premier = $this->courrierEnregistrePar($agent);
+        $second = $this->courrierEnregistrePar($agent);
+        $chezLesAutres = $this->courrierEnregistrePar($agent);
+        $this->actingAs($agent);
+        $workflow->transfererAuService($premier, $service, $agent);
+        $workflow->transfererAuService($second, $service, $agent);
+        $workflow->transfererAuService($chezLesAutres, $autreService, $agent);
+
+        // Deux courriers attendent le responsable ; celui de l'autre service n'est ni compté ni acceptable par lui.
+        $this->actingAs($responsable);
+        $liste = Livewire::test(\App\Livewire\Backend\CourrierList::class)
+            ->assertSee('À accepter')
+            ->call('voirADecider', 'accepter')
+            ->assertSet('statut', 'en_cours_de_transfert');
+        $this->assertSame(2, $liste->instance()->aDecider['accepter']);
+
+        $liste->set('selectionnes', [$premier->id, $second->id, $chezLesAutres->id])->call('accepterSelection');
+        $this->assertSame(['enregistre', 'enregistre', 'en_cours_de_transfert'], [$premier->fresh()->statut, $second->fresh()->statut, $chezLesAutres->fresh()->statut]);
+        $this->assertNotNull($premier->fresh()->dernierTransfert->numero_decharge);
+
+        // Décharge de groupe : les deux décharges se signent dès l'acceptation, sans remise préalable par l'accueil.
+        $liste = Livewire::test(\App\Livewire\Backend\CourrierList::class)->call('voirADecider', 'signer');
+        $this->assertSame(2, $liste->instance()->aDecider['signer']);
+        $liste->assertSee($premier->numero_reference)->assertSee($second->numero_reference);
+
+        $liste->set('selectionnes', [$premier->id, $second->id, $chezLesAutres->id])->call('signerSelection');
+        foreach ([$premier, $second] as $courrier) {
+            $this->assertSame($responsable->id, $courrier->fresh()->dernierTransfert->reception_signee_par_id);
+            $this->assertNotNull($courrier->fresh()->dernierTransfert->original_remis_le);
+        }
+        $this->assertNull($chezLesAutres->fresh()->dernierTransfert->reception_signee_le);
+        $this->assertSame(2, CourrierHistorique::where('action', 'reception_original_signee')->count());
     }
 }

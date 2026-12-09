@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Service extends Model
 {
@@ -47,5 +48,40 @@ class Service extends Model
     public function utilisateurs(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    // Représentants désignés pendant les absences du chef, du plus récent au plus ancien.
+    public function representations(): HasMany
+    {
+        return $this->hasMany(Representation::class)->latest('debut_le')->latest('id');
+    }
+
+    // Donne le représentant en cours du chef absent, s'il y en a un.
+    public function representantActif(): ?User
+    {
+        return once(fn () => Representation::actives()
+            ->where('service_id', $this->id)
+            ->latest('id')
+            ->first()?->representant);
+    }
+
+    // Indique si l'utilisateur dirige l'entité : son chef, ou le représentant désigné pendant son absence.
+    public function estDirigePar(?User $user): bool
+    {
+        return $user !== null
+            && ($user->id === $this->responsable_id || in_array($this->id, $user->idsServicesRepresentes(), true));
+    }
+
+    // Donne les personnes qui reçoivent ce qui est adressé au chef : le chef et son représentant en cours.
+    public function chefsEffectifs(): Collection
+    {
+        return collect([$this->responsable, $this->representantActif()])->filter()->unique('id')->values();
+    }
+
+    // Prête au représentant en cours le privilège du chef qu'il remplace, pour cette entité seulement.
+    public function privilegeDuChefPour(User $user, string $cle): bool
+    {
+        return in_array($this->id, $user->idsServicesRepresentes(), true)
+            && ($this->responsable?->hasPrivilege($cle) ?? false);
     }
 }

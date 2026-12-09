@@ -17,8 +17,12 @@
 @php
     $expediteurAffiche = $expediteurOrganisation ?: $expediteurNom;
 
-    // Affiche la date au format jour, mois, année, sans heure, car la date de mouvement n'en a pas.
-    $dateAffichee = $date instanceof \Carbon\CarbonInterface ? $date->format('d/m/Y') : $date;
+    // Date de réception, avec l'heure quand elle a été saisie (2026-12-04) ; une valeur du formulaire (« 2026-12-04T10:30 ») est mise en forme.
+    $dateAffichee = match (true) {
+        $date instanceof \Carbon\CarbonInterface => $date->format('H:i') === '00:00' ? $date->format('d/m/Y') : $date->format('d/m/Y H:i'),
+        is_string($date) && $date !== '' => rescue(fn () => \Illuminate\Support\Carbon::parse($date)->format(str_contains($date, 'T') ? 'd/m/Y H:i' : 'd/m/Y'), $date, false),
+        default => $date,
+    };
 
     $tailleAffichee = null;
     if (is_numeric($tailleFichier) && $tailleFichier > 0) {

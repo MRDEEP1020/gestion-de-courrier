@@ -5,7 +5,6 @@ namespace App\Livewire\Backend;
 use App\Jobs\RefreshDashboardStatsJob;
 use App\Models\Courrier;
 use App\Models\Parametre;
-use App\Models\Service;
 use App\Services\WorkflowService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -191,8 +190,9 @@ class Dashboard extends Component
 
         if ($user->hasPrivilege('courriers.voir_tout')) {
             $serviceIds = null;
-        } elseif ($user->hasPrivilege('courriers.voir_service')) {
-            $serviceIds = Service::where('responsable_id', $user->id)->pluck('id')->all();
+        } elseif ($user->hasPrivilege('courriers.voir_service') || ! empty($user->idsServicesRepresentes())) {
+            // Inclut l'entité dont il remplace le chef absent.
+            $serviceIds = $user->idsServicesDiriges();
         } else {
             return null;
         }

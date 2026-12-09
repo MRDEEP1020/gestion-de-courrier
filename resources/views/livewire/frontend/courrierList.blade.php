@@ -94,6 +94,31 @@
     </div>
     @endif
 
+    {{-- Responsable : raccourcis vers les courriers qui l'attendent (à accepter, originaux à signer). --}}
+    @if ($this->peutDeciderDesTransferts && ($this->aDecider['accepter'] > 0 || $this->aDecider['signer'] > 0 || in_array($statut, ['en_cours_de_transfert', \App\Livewire\Backend\CourrierList::STATUT_ORIGINAUX_A_SIGNER], true)))
+        @php
+            $filtreAccepter = $statut === 'en_cours_de_transfert';
+            $filtreSigner = $statut === \App\Livewire\Backend\CourrierList::STATUT_ORIGINAUX_A_SIGNER;
+        @endphp
+        <div class="flex flex-wrap items-center gap-2">
+            <flux:text class="text-sm font-medium">{{ __('Vous attendent :') }}</flux:text>
+            @if ($this->peutAccepterDesTransferts)
+                <flux:button size="sm" :variant="$filtreAccepter ? 'primary' : 'outline'" icon="inbox-arrow-down" wire:click="voirADecider('accepter')">
+                    {{ __('À accepter') }} ({{ $this->aDecider['accepter'] }})
+                </flux:button>
+            @endif
+            @if ($this->peutSignerDesDecharges)
+                <flux:button size="sm" :variant="$filtreSigner ? 'primary' : 'outline'" icon="pencil-square" wire:click="voirADecider('signer')">
+                    {{ __('Originaux à signer') }} ({{ $this->aDecider['signer'] }})
+                </flux:button>
+            @endif
+            @if ($filtreAccepter || $filtreSigner)
+                <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="voirADecider('tous')">{{ __('Tous les courriers') }}</flux:button>
+                <flux:text class="w-full text-xs">{{ __('Cochez les courriers voulus (ou tous, en haut de la liste), puis acceptez-les ou signez leur réception en une fois.') }}</flux:text>
+            @endif
+        </div>
+    @endif
+
     {{-- Affiche le résultat d'une recherche lancée depuis la barre de navigation. --}}
     @if ($q !== '')
         <flux:callout icon="magnifying-glass">
@@ -127,6 +152,9 @@
             <flux:select wire:model.live="statut" :label="__('Statut')">
                 <flux:select.option value="">{{ __('Tous les statuts') }}</flux:select.option>
                 <flux:select.option value="{{ \App\Livewire\Backend\CourrierList::STATUT_ACTIFS }}">{{ __('En cours (tous)') }}</flux:select.option>
+                @if ($this->peutSignerDesDecharges)
+                    <flux:select.option value="{{ \App\Livewire\Backend\CourrierList::STATUT_ORIGINAUX_A_SIGNER }}">{{ __('Originaux à signer (décharge)') }}</flux:select.option>
+                @endif
                 @foreach (array_keys(\App\Models\Courrier::LIBELLES_STATUT) as $valeurStatut)
                     <flux:select.option value="{{ $valeurStatut }}">{{ \App\Models\Courrier::libelleStatut($valeurStatut) }}</flux:select.option>
                 @endforeach
@@ -197,9 +225,23 @@
 
     {{-- Affiche le bouton de transfert groupé à tout profil qui a un privilège de transfert. --}}
     {{-- Affiche la barre d'actions seulement quand des courriers sont cochés. --}}
-    @if (! empty($selectionnes) && ($this->peutTransfererAuMoinsUnCourrier || $this->peutClasserAuMoinsUnCourrier))
+    @if (! empty($selectionnes) && ($this->peutTransfererAuMoinsUnCourrier || $this->peutClasserAuMoinsUnCourrier || $this->peutDeciderDesTransferts))
         <div class="flex flex-wrap items-center gap-2 rounded-xl border border-brand-border bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800">
             <flux:text class="mr-auto text-sm font-medium text-brand-accent">{{ __(':n courrier(s) sélectionné(s)', ['n' => count($selectionnes)]) }}</flux:text>
+            {{-- Responsable : accepter ou signer la réception de plusieurs courriers à la fois. --}}
+            {{-- Sur un raccourci, seul le bouton utile est proposé ; ailleurs, les deux. --}}
+            @if ($this->peutDeciderDesTransferts)
+                @if ($this->peutAccepterDesTransferts && $statut !== \App\Livewire\Backend\CourrierList::STATUT_ORIGINAUX_A_SIGNER)
+                    <flux:modal.trigger name="accepter-selection-modal">
+                        <flux:button size="sm" variant="primary" icon="check">{{ __('Accepter la sélection') }}</flux:button>
+                    </flux:modal.trigger>
+                @endif
+                @if ($this->peutSignerDesDecharges && $statut !== 'en_cours_de_transfert')
+                    <flux:modal.trigger name="signer-selection-modal">
+                        <flux:button size="sm" variant="primary" icon="pencil-square">{{ __('Signer la réception') }}</flux:button>
+                    </flux:modal.trigger>
+                @endif
+            @endif
             @if ($this->peutTransfererAuMoinsUnCourrier)
                 <flux:modal.trigger name="transferer-selection-liste-modal">
                     <flux:button size="sm" variant="primary" icon="arrow-up-tray">{{ __('Transférer la sélection') }}</flux:button>
@@ -212,6 +254,40 @@
             @endif
             <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="$set('selectionnes', [])">{{ __('Désélectionner') }}</flux:button>
         </div>
+    @endif
+
+    @if ($this->peutDeciderDesTransferts)
+        {{-- Accepte en une fois : seuls les courriers transférés à votre service et encore en attente le sont. --}}
+        <flux:modal name="accepter-selection-modal" class="w-full max-w-md">
+            <form wire:submit="accepterSelection" class="space-y-4">
+                <div>
+                    <flux:heading size="lg">{{ __('Accepter les courriers sélectionnés') }}</flux:heading>
+                    <flux:text class="mt-1 text-zinc-500">{{ __(':n courrier(s) sélectionné(s). Seuls ceux transférés à votre service et encore en attente seront acceptés ; l\'accueil sera prévenu qu\'il peut vous remettre les originaux.', ['n' => count($selectionnes)]) }}</flux:text>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close>
+                        <flux:button variant="ghost">{{ __('Annuler') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button type="submit" variant="primary" icon="check">{{ __('Accepter') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+
+        {{-- Signe en une fois la réception des originaux reçus : une décharge signée par courrier. --}}
+        <flux:modal name="signer-selection-modal" class="w-full max-w-md">
+            <form wire:submit="signerSelection" class="space-y-4">
+                <div>
+                    <flux:heading size="lg">{{ __('Signer la réception des originaux') }}</flux:heading>
+                    <flux:text class="mt-1 text-zinc-500">{{ __(':n courrier(s) sélectionné(s). En signant, vous confirmez avoir reçu leurs originaux papier : votre nom figurera sur chaque décharge. Seules les décharges de votre entité encore sans signature seront signées.', ['n' => count($selectionnes)]) }}</flux:text>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close>
+                        <flux:button variant="ghost">{{ __('Annuler') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button type="submit" variant="primary" icon="pencil-square">{{ __('Signer la réception') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
     @endif
 
     @if ($this->peutTransfererAuMoinsUnCourrier)
@@ -631,7 +707,7 @@
                             <flux:icon.calendar class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                             <div>
                                 <dt class="text-zinc-500">{{ __('Date de réception') }}</dt>
-                                <dd class="font-medium">{{ $courrier->date_mouvement->format('d/m/Y') }}</dd>
+                                <dd class="font-medium">{{ $courrier->dateReceptionAffichee() }}</dd>
                             </div>
                         </div>
                         <div>

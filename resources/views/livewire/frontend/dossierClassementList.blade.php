@@ -17,10 +17,8 @@
             </div>
         </div>
 
+        {{-- Plus de bouton « Nouveau dossier » ici (demande du 2026-12-03) : un dossier se crée en le rangeant dans une armoire, ou comme sous-dossier. --}}
         <div class="flex flex-wrap items-center gap-2">
-            @can('create', App\Models\DossierClassement::class)
-                <flux:button variant="primary" icon="plus" wire:click="ouvrirCreation">{{ __('Nouveau dossier') }}</flux:button>
-            @endcan
             {{-- Désactive « Importer » avec une infobulle, car il n'a pas encore de fonction. --}}
             <flux:tooltip content="{{ __('Bientôt disponible') }}">
                 <flux:button variant="outline" icon="arrow-down-tray" disabled>{{ __('Importer') }}</flux:button>
@@ -111,6 +109,13 @@
                                 <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 pl-4 font-medium"><span class="block max-w-36 truncate" title="{{ $courrier->numero_reference }}">{{ $courrier->numero_reference }}</span></td>
                                 <td class="w-[60%] min-w-28 py-4 pr-3 @min-[60rem]:pr-5">
                                     <div class="w-0 min-w-full truncate" title="{{ $courrier->objet }}">{{ $courrier->objet }}</div>
+                                    {{-- Signale l'original papier sorti des archives, jusqu'à son retour. --}}
+                                    @if ($courrier->dechargeActive)
+                                        <span class="mt-1 inline-flex items-center gap-1 rounded-md bg-brand-warning-light px-1.5 py-0.5 text-xs font-semibold text-brand-warning-dark" title="{{ __('Décharge :ref', ['ref' => $courrier->dechargeActive->numero_reference]) }}">
+                                            <flux:icon.arrow-up-tray class="size-3.5" />
+                                            {{ __('Original emprunté par :nom depuis le :date', ['nom' => $courrier->dechargeActive->emprunteur?->name ?? '-', 'date' => $courrier->dechargeActive->emprunte_le?->format('d/m/Y')]) }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="w-[40%] min-w-20 py-4 pr-3 @min-[60rem]:pr-5 text-zinc-600 dark:text-zinc-400">
                                     <div class="w-0 min-w-full truncate" title="{{ $expediteurLigne }}">{{ $expediteurLigne }}</div>
@@ -128,6 +133,14 @@
                                         <flux:button variant="ghost" size="xs" icon="ellipsis-horizontal" square :aria-label="__('Actions')" />
                                         <flux:menu>
                                             <flux:menu.item icon="eye" :href="route('courriers.show', $courrier->id)" wire:navigate>{{ __('Voir') }}</flux:menu.item>
+                                            {{-- Prête l'original papier d'un courrier archivé, puis enregistre son retour. --}}
+                                            @if ($courrier->statut === 'archive' && auth()->user()->can('emettreDecharge', $courrier))
+                                                @if ($courrier->dechargeActive)
+                                                    <flux:menu.item icon="arrow-uturn-left" wire:click="marquerOriginalRendu({{ $courrier->id }})">{{ __('Marquer l\'original rendu') }}</flux:menu.item>
+                                                @else
+                                                    <flux:menu.item icon="arrow-up-tray" wire:click="ouvrirEmprunt({{ $courrier->id }})">{{ __('Emprunter l\'original') }}</flux:menu.item>
+                                                @endif
+                                            @endif
                                             {{-- Propose « Retirer du dossier » seulement sur un vrai dossier. --}}
                                             @if ($dossierId !== null && auth()->user()->hasPrivilege('courriers.classer'))
                                                 <flux:menu.item icon="folder-minus" variant="danger" wire:click="retirerCourrierDuDossier({{ $courrier->id }})">{{ __('Retirer du dossier') }}</flux:menu.item>
@@ -200,12 +213,12 @@
                                 <dd>{{ $dossier->updated_at->format('d/m/Y H:i') }}</dd>
                             </div>
                         </div>
-                        @if ($dossier->reference_localisation_physique)
+                        @if ($dossier->emplacement())
                             <div class="flex items-start gap-2">
                                 <flux:icon.map-pin class="mt-0.5 size-4 shrink-0 text-zinc-400" />
                                 <div class="min-w-0">
                                     <dt class="text-xs text-zinc-500">{{ __('Localisation physique') }}</dt>
-                                    <dd>{{ $dossier->reference_localisation_physique }}</dd>
+                                    <dd>{{ $dossier->emplacement() }}</dd>
                                 </div>
                             </div>
                         @endif
@@ -396,6 +409,7 @@
     <flux:modal name="dossier-ajout-courriers" class="w-full max-w-lg">
         <div class="space-y-4">
             <flux:heading level="2">{{ __('Ajouter des courriers au dossier') }}</flux:heading>
+            <flux:text class="text-sm">{{ __('Seuls les courriers qui ne sont dans aucun dossier sont proposés. Pour en déplacer un d\'un dossier à un autre, ouvrez sa fiche.') }}</flux:text>
             <flux:input wire:model.live.debounce.300ms="rechercheCourriersAAjouter" icon="magnifying-glass" :placeholder="__('Rechercher par N°, objet ou expéditeur…')" />
 
             <flux:checkbox.group wire:model.live="courriersAAjouter" class="max-h-64 space-y-1 overflow-y-auto">
@@ -424,4 +438,23 @@
             </div>
         </div>
     </flux:modal>
+
+    {{-- Prête l'original papier d'un courrier archivé, avec la même fenêtre que les actions du circuit. --}}
+    @if ($courrierEmprunte = $this->courrierAEmprunter)
+        <x-circuit.modale nom="emprunt-original" icone="arrow-up-tray" :titre="__('Emprunter l\'original')" :courrier="$courrierEmprunte" action="emprunterOriginal" :libelle="__('Émettre la décharge')" :etapes="[
+            __('Une décharge d\'emprunt numérotée est créée au nom de l\'emprunteur et tracée dans l\'historique du courrier.'),
+            __('Le courrier affiche « Original emprunté » jusqu\'à son retour ; « Marquer l\'original rendu » clôt l\'emprunt.'),
+        ]">
+            <flux:select wire:model="emprunteurId" :label="__('Emprunteur')" label:class="champ-obligatoire">
+                <flux:select.option value="">{{ __('Choisir un utilisateur') }}</flux:select.option>
+                @foreach ($this->emprunteursPossibles as $utilisateur)
+                    <flux:select.option value="{{ $utilisateur->id }}">{{ $utilisateur->name }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <flux:textarea wire:model="motifEmprunt" :label="__('Motif (optionnel)')" rows="2" />
+            @if ($courrierEmprunte->dossierClassement?->emplacement())
+                <flux:text class="text-xs text-zinc-500">{{ __('Rangement : :lieu', ['lieu' => $courrierEmprunte->dossierClassement->emplacement()]) }}</flux:text>
+            @endif
+        </x-circuit.modale>
+    @endif
 </section>

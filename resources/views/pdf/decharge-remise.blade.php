@@ -2,9 +2,12 @@
 @php
     $modele ??= \App\Models\Parametre::actuel()->modeleDecharge();
     $remisPar = $transfert->originalRemisPar ?? $transfert->transferePar;
-    // Donne le signataire de la réception, sinon la personne qui a accepté.
-    $recuPar = $transfert->receptionSigneePar ?? $transfert->decidePar;
-    $titreChef ??= $transfert->service?->titreChef() ?? 'Responsable';
+    // Donne la personne de l'entité qui a signé à la réception (décharge de groupe) ; en pointillés tant que personne n'a signé.
+    $recuPar = $transfert->receptionSigneePar;
+    // Donne le titre du chef quand c'est lui qui signe ; quelqu'un d'autre de l'entité signe « pour le compte de » l'entité.
+    $titreChef ??= $recuPar !== null && $recuPar->id === $transfert->service?->responsable_id
+        ? ($transfert->service?->titreChef() ?? 'Responsable')
+        : 'pour le compte de';
     $dateDocument = ($transfert->original_remis_le ?? $transfert->decide_le ?? now())->locale('fr');
     $expediteur = $courrier->expediteur_organisation ?: $courrier->expediteur_nom;
     $reperes = [
@@ -32,46 +35,46 @@
     <title>Décharge {{ $transfert->numero_decharge }}</title>
     <style>
 @include('pdf.partials.police')
-        @page { margin: 28px 40px 36px; }
-        body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 11px; color: #1a1a1a; line-height: 1.45; }
+        @page { margin: 24px 40px 44px; }
+        body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 13.5px; color: #1a1a1a; line-height: 1.4; }
         table { width: 100%; border-collapse: collapse; }
         .entete td { vertical-align: top; }
-        .entete .logo img { height: 34px; }
-        .entete .societe { font-size: 9px; color: #555; margin-top: 4px; }
-        .entete .meta { text-align: right; font-size: 10px; color: #333; }
-        .entete .numero { display: inline-block; border: 1.5px solid #15296B; color: #15296B; font-weight: bold; padding: 4px 10px; font-size: 11px; margin-bottom: 6px; }
-        .filet { border-top: 3px solid #15296B; margin: 10px 0 0; }
-        .filet-fin { border-top: 1px solid #c9a227; margin: 2px 0 22px; }
-        h1 { text-align: center; font-size: 20px; letter-spacing: 6px; color: #15296B; margin: 0; }
-        .sous-titre { text-align: center; font-size: 11px; color: #555; margin: 4px 0 22px; letter-spacing: 1px; }
-        .corps { font-size: 12px; text-align: justify; margin-bottom: 14px; }
+        .entete .logo img { height: 50px; }
+        .entete .societe { font-size: 11.5px; color: #555; margin-top: 4px; }
+        .entete .meta { text-align: right; font-size: 12.5px; color: #333; }
+        .entete .numero { display: inline-block; border: 1.5px solid #15296B; color: #15296B; font-weight: bold; padding: 5px 12px; font-size: 14px; margin-bottom: 8px; }
+        .filet { border-top: 3px solid #15296B; margin: 6px 0 0; }
+        .filet-fin { border-top: 1px solid #c9a227; margin: 2px 0 12px; }
+        h1 { text-align: center; font-size: 25px; letter-spacing: 6px; color: #15296B; margin: 0; }
+        .sous-titre { text-align: center; font-size: 13.5px; color: #555; margin: 4px 0 14px; letter-spacing: 1px; }
+        .corps { font-size: 14.5px; text-align: justify; margin-bottom: 10px; }
         .corps strong { color: #000; }
-        .section { font-size: 9px; font-weight: bold; color: #15296B; text-transform: uppercase; letter-spacing: 1px; margin: 16px 0 6px; }
-        .designation td { border: 1px solid #b8c0d6; padding: 6px 8px; vertical-align: top; }
-        .designation td.libelle { width: 30%; background: #eef1f8; color: #333; font-size: 10px; text-transform: uppercase; }
-        .trace td { padding: 2px 0; font-size: 10px; color: #333; }
+        .section { font-size: 12px; font-weight: bold; color: #15296B; text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 5px; }
+        .designation td { border: 1px solid #b8c0d6; padding: 4px 8px; vertical-align: top; }
+        .designation td.libelle { width: 30%; background: #eef1f8; color: #333; font-size: 11.5px; text-transform: uppercase; }
+        .trace td { padding: 1px 0; font-size: 12.5px; color: #333; }
         .trace td.libelle { width: 30%; color: #666; }
-        .signatures { margin-top: 18px; }
+        .signatures { margin-top: 14px; }
         .signatures td { width: 50%; vertical-align: top; padding: 0 8px; }
         .signatures td:first-child { padding-left: 0; }
         .signatures td:last-child { padding-right: 0; }
         .cadre { border: 1px solid #15296B; }
-        .cadre .titre { background: #15296B; color: #fff; font-weight: bold; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; padding: 5px 8px; }
-        .cadre .ligne { padding: 5px 8px; font-size: 10.5px; border-bottom: 1px dotted #b8c0d6; }
+        .cadre .titre { background: #15296B; color: #fff; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 5px 8px; }
+        .cadre .ligne { padding: 4px 8px; font-size: 12.5px; border-bottom: 1px dotted #b8c0d6; }
         .cadre .ligne span { color: #666; }
-        .cadre .zone-signature { height: 78px; padding: 5px 8px; font-size: 9px; color: #888; }
+        .cadre .zone-signature { height: 66px; padding: 5px 8px; font-size: 11px; color: #888; }
         .cadre .signature { margin-top: 14px; text-align: center; font-family: DejaVu Serif, serif; font-style: italic; font-size: 20px; color: #15296B; }
-        .cadre .signature-mention { margin-top: 4px; text-align: center; font-size: 8.5px; color: #555; }
-        .observations { height: 22px; border-bottom: 1px dotted #8a93ad; }
-        .mention { margin-top: 20px; font-size: 11px; font-style: italic; text-align: center; }
-        .pied { position: fixed; bottom: -14px; left: 0; right: 0; border-top: 1px solid #ddd; padding-top: 5px; font-size: 8.5px; color: #888; text-align: center; }
+        .cadre .signature-mention { margin-top: 4px; text-align: center; font-size: 10.5px; color: #555; }
+        .observations { height: 20px; border-bottom: 1px dotted #8a93ad; }
+        .mention { margin: 10px 0 0; font-size: 13px; font-style: italic; text-align: center; }
+        .pied { position: fixed; bottom: -30px; left: 0; right: 0; border-top: 1px solid #ddd; padding-top: 5px; font-size: 10.5px; color: #777; text-align: center; }
     </style>
 </head>
 <body>
     <table class="entete">
         <tr>
             <td class="logo">
-                <img src="{{ public_path('images/apercu/nsia-logo.png') }}" alt="NSIA Assurances">
+                <img src="{{ public_path('images/nsia-logo-clair.png') }}" alt="NSIA Assurances">
                 @if (filled($modele['societe']))
                     <div class="societe">{{ $remplir($modele['societe']) }}</div>
                 @endif
@@ -100,7 +103,7 @@
         </tr>
         <tr>
             <td class="libelle">Date de réception</td>
-            <td>{{ $courrier->date_mouvement?->format('d/m/Y') }}</td>
+            <td>{{ $courrier->dateReceptionAffichee() }}</td>
         </tr>
         <tr>
             <td class="libelle">Expéditeur</td>
@@ -139,8 +142,10 @@
         <tr>
             <td class="libelle">Remise de l'original</td>
             <td>
-                @if ($transfert->original_remis_le)
-                    Confirmée par {{ $transfert->originalRemisPar?->name }} le {{ $transfert->original_remis_le->format('d/m/Y à H:i') }}
+                @if ($transfert->original_remis_le && $transfert->originalRemisPar)
+                    Confirmée par {{ $transfert->originalRemisPar->name }} le {{ $transfert->original_remis_le->format('d/m/Y à H:i') }}
+                @elseif ($transfert->original_remis_le)
+                    Remis contre signature de la décharge le {{ $transfert->original_remis_le->format('d/m/Y à H:i') }}
                 @else
                     Pas encore confirmée dans GEC
                 @endif
@@ -166,7 +171,7 @@
                     <div class="titre">{{ $remplir($modele['cadre_remis']) }}</div>
                     <div class="ligne"><span>Nom :</span> {{ $remisPar?->name }}</div>
                     <div class="ligne"><span>Date :</span> {{ $transfert->original_remis_le?->format('d/m/Y') ?? '……… / ……… / …………' }} &nbsp; <span>Heure :</span> {{ $transfert->original_remis_le?->format('H:i') ?? '……… h ………' }}</div>
-                    <div class="ligne"><span>Remise confirmée dans GEC - sans signature</span></div>
+                    <div class="ligne"><span>{{ $transfert->originalRemisPar ? 'Remise confirmée dans GEC - sans signature' : 'Remis contre la signature ci-contre' }}</span></div>
                 </div>
             </td>
             <td>

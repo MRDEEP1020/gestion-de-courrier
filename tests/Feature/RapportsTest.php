@@ -100,7 +100,10 @@ class RapportsTest extends TestCase
         // La page autour du PDF porte le titre du rapport et le logo NSIA (le PDF seul garde l'icône du navigateur).
         $this->get(route('rapports.pdf', ['famille' => 'courriers', 'rapport' => 'liste']))
             ->assertOk()->assertSee('Liste des courriers - GEC')->assertSee('favicon.ico?v=', false)
-            ->assertSee(route('rapports.pdf.fichier', ['famille' => 'courriers', 'rapport' => 'liste']), false);
+            ->assertSee(route('rapports.pdf.fichier', ['famille' => 'courriers', 'rapport' => 'liste']), false)
+            // Bouton « Fermer » : ferme l'onglet, sinon revient à la page « Rapports ».
+            ->assertSee('id="fermer"', false)->assertSee(__('Fermer'))
+            ->assertSee('data-retour="'.route('rapports.index', ['famille' => 'courriers']).'"', false);
 
         $reponse = $this->get(route('rapports.pdf.fichier', ['famille' => 'courriers', 'rapport' => 'liste']));
 

@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -14,12 +13,7 @@ export default defineConfig({
                 'resources/js/document-preview.js',
             ],
             refresh: true,
-            // Passe les options en deuxième argument, sinon seule la graisse 400 était chargée et le gras était imité par le navigateur.
-            fonts: [
-                bunny('Kumbh Sans', {
-                    weights: [400, 500, 600, 700],
-                }),
-            ],
+            // Ne télécharge plus de police : Arial Nova (ou Arial) vient du poste de l'utilisateur.
         }),
         tailwindcss(),
     ]),

@@ -34,18 +34,17 @@
                 'courriers_calendrier' => $u->can('calendrier', App\Models\Courrier::class),
                 'courriers_nouveau' => $u->can('create', App\Models\Courrier::class),
                 'courriers_numeriser' => $u->can('numeriser', App\Models\Courrier::class),
+                'courriers_decharges' => $u->hasPrivilege('courriers.marquer_original_remis') || $u->hasPrivilege('courriers.signer_decharge'),
                 'courriers_affectations' =>
                     $u->hasPrivilege('courriers.affecter_tout') || $u->hasPrivilege('courriers.affecter_service'),
                 'courriers_traitement' =>
                     $u->hasPrivilege('courriers.traiter_tout') || $u->hasPrivilege('courriers.traiter_affecte'),
                 'dossiers_tous' => $u->can('viewAny', App\Models\DossierClassement::class),
-                'dossiers_creer' => $u->can('create', App\Models\DossierClassement::class),
                 'admin_utilisateurs' => $u->can('gererUtilisateurs', App\Models\Privilege::class),
                 'admin_profils' => $u->can('gerer', App\Models\Privilege::class),
                 'admin_organisation' => $u->can('viewAny', App\Models\OrganizationUnit::class),
                 'admin_regles' => $u->can('viewAny', App\Models\RegleClassement::class),
                 'admin_automatisation' => $u->hasPrivilege('administration.automatisation'),
-                'admin_workflows' => $u->hasPrivilege('administration.workflows'),
                 'admin_sla' => $u->hasPrivilege('administration.sla'),
                 'admin_dossier_surveille' => $u->hasPrivilege('administration.dossier_surveille'),
                 'admin_audit' => $u->hasPrivilege('administration.audit'),
@@ -55,8 +54,6 @@
                 'notifications' => $u->hasPrivilege('general.notifications'),
                 'aide' => $u->hasPrivilege('general.aide'),
             ];
-            // Exige aussi l'accès à la page des dossiers pour « Archives ».
-            $menu['dossiers_archives'] = $menu['dossiers_tous'] && $u->hasPrivilege('dossiers_classement.archives');
             $groupe = fn(string $prefixe) => collect($menu)
                 ->filter(fn($visible, $cle) => str_starts_with($cle, $prefixe) && $visible)
                 ->isNotEmpty();
@@ -78,7 +75,7 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
             <ui-disclosure-group exclusive>
                 @if ($groupe('courriers_'))
                     <flux:sidebar.group :heading="__('Courriers')" expandable
-                        :expanded="request()->routeIs(['courriers.mes-courriers', 'courriers.rechercher', 'courriers.nouveau', 'courriers.confidentiel', 'courriers.numeriser-nouveau', 'courriers.calendrier']) && request()->query('sens') === null"
+                        :expanded="request()->routeIs(['courriers.mes-courriers', 'courriers.rechercher', 'courriers.nouveau', 'courriers.confidentiel', 'courriers.numeriser-nouveau', 'courriers.calendrier', 'decharges.index']) && request()->query('sens') === null"
                         icon="envelope" class="grid">
                         @if ($menu['courriers_mes'])
                             <flux:sidebar.item icon="inbox-stack" :href="route('courriers.mes-courriers')"
@@ -112,6 +109,12 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                                 {{ __('Numérisation & OCR') }}
                             </flux:sidebar.item>
                         @endif
+                        @if ($menu['courriers_decharges'])
+                            <flux:sidebar.item icon="document-check" :href="route('decharges.index')"
+                                :current="request()->routeIs('decharges.index')" wire:navigate>
+                                {{ __('Décharges') }}
+                            </flux:sidebar.item>
+                        @endif
                         {{-- Retire « Transferts », doublon de « Tous les courriers ». --}}
                         {{-- Laisse l'affectation et le traitement à la fiche du courrier, sans page dédiée. --}}
                         @if ($menu['courriers_affectations'])
@@ -124,31 +127,19 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                     </flux:sidebar.group>
                 @endif
 
-                {{-- Donne un seul lien vers la page des dossiers, dont l'arborescence et les nœuds virtuels se choisissent dessus. --}}
-                {{-- Exige aussi l'accès à la page pour « Créer un dossier » et « Archives ». --}}
+                {{-- Deux entrées seulement : « Créer un dossier » et « Archives » se trouvent sur la page des dossiers. --}}
                 @if ($menu['dossiers_tous'])
                     <flux:sidebar.group :heading="__('Dossiers & Archives')" expandable
-                        :expanded="request()->routeIs('dossiers-classement.index')" icon="folder" class="grid">
+                        :expanded="request()->routeIs('dossiers-classement.index', 'armoires.index')" icon="folder" class="grid">
                         <flux:sidebar.item icon="folder-open" :href="route('dossiers-classement.index')"
-                            :current="request()->routeIs('dossiers-classement.index') && request()->query('noeud') === null && request()->query('creer') === null"
+                            :current="request()->routeIs('dossiers-classement.index')"
                             wire:navigate>
-                            {{ __('Tous les dossiers') }}
+                            {{ __('Dossiers') }}
                         </flux:sidebar.item>
-                        @if ($menu['dossiers_creer'])
-                            <flux:sidebar.item icon="folder-plus"
-                                :href="route('dossiers-classement.index', ['creer' => 1])" :current="false"
-                                wire:navigate>
-                                {{ __('Créer un dossier') }}
-                            </flux:sidebar.item>
-                        @endif
-                        @if ($menu['dossiers_archives'])
-                            <flux:sidebar.item icon="archive-box"
-                                :href="route('dossiers-classement.index', ['noeud' => 'archives'])"
-                                :current="request()->routeIs('dossiers-classement.index') && request()->query('noeud') === 'archives'"
-                                wire:navigate>
-                                {{ __('Archives') }}
-                            </flux:sidebar.item>
-                        @endif
+                        <flux:sidebar.item icon="archive-box" :href="route('armoires.index')"
+                            :current="request()->routeIs('armoires.index')" wire:navigate>
+                            {{ __('Armoires') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
 
@@ -188,10 +179,6 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                         @endif
                         @if ($menu['admin_automatisation'])
                             <x-sidebar-item-a-venir icon="bolt">{{ __('Automatisation') }}</x-sidebar-item-a-venir>
-                        @endif
-                        @if ($menu['admin_workflows'])
-                            <x-sidebar-item-a-venir
-                                icon="arrow-path-rounded-square">{{ __('Workflows') }}</x-sidebar-item-a-venir>
                         @endif
                         {{-- Remplace « SLA et alertes » par « Paramètres système », une vraie page. --}}
                         @if ($menu['admin_sla'])

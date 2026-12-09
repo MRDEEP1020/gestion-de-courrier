@@ -19,8 +19,12 @@
 @endauth
 
 
-@fonts
-
+@auth
+    @if (config('services.copie_poste.active'))
+        {{-- Dit au script de copie à qui appartient la session et où lire la liste de ses fichiers. --}}
+        <meta name="gec-copie-poste" content="{{ route('copie-poste.manifeste', absolute: false) }}" data-utilisateur="{{ auth()->id() }}">
+    @endif
+@endauth
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 {{-- Applique le thème clair par défaut. --}}
 @php

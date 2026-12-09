@@ -5,18 +5,18 @@
     <title>Bordereau {{ $courrier->numero_reference }}</title>
     <style>
 @include('pdf.partials.police')
-        body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 12px; color: #1a1a1a; }
-        h1 { font-size: 18px; margin: 0 0 4px; }
-        .reference { font-size: 14px; color: #444; margin: 0 0 24px; }
+        body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 15px; color: #1a1a1a; }
+        h1 { font-size: 24px; margin: 0 0 4px; }
+        .reference { font-size: 18px; color: #444; margin: 0 0 24px; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-        td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid #e0e0e0; }
-        td.label { width: 35%; color: #666; text-transform: uppercase; font-size: 10px; }
-        .footer { margin-top: 40px; font-size: 10px; color: #888; }
-        .logo { height: 38px; margin-bottom: 12px; }
+        td { padding: 8px 4px; vertical-align: top; border-bottom: 1px solid #e0e0e0; }
+        td.label { width: 35%; color: #666; text-transform: uppercase; font-size: 12.5px; }
+        .footer { margin-top: 40px; font-size: 12.5px; color: #888; }
+        .logo { height: 54px; margin-bottom: 18px; }
     </style>
 </head>
 <body>
-    <img class="logo" src="{{ public_path('images/nsia-logo-hd.png') }}" alt="NSIA Assurances">
+    <img class="logo" src="{{ public_path('images/nsia-logo-clair.png') }}" alt="NSIA Assurances">
     {{-- Titre et pied modifiables dans Paramètres › Modèles de documents. --}}
     <h1>{{ \App\Models\Parametre::texteDocument('bordereau', 'titre') }}</h1>
     <p class="reference">Référence : <strong>{{ $courrier->numero_reference }}</strong></p>
@@ -28,7 +28,7 @@
         </tr>
         <tr>
             <td class="label">Date de réception</td>
-            <td>{{ $courrier->date_mouvement->format('d/m/Y') }}</td>
+            <td>{{ $courrier->dateReceptionAffichee() }}</td>
         </tr>
         <tr>
             <td class="label">Objet</td>

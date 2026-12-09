@@ -128,38 +128,34 @@ class CircuitModalesTest extends TestCase
     }
 
     // (« it should appear only when a condition is met not all of
-    // it like that », ordre choisi : remise → signature → affectation) — une
-    // étape à la fois, chacune dans sa modale, refusée côté serveur avant son
-    // tour.
-    public function test_remise_puis_signature_puis_affectation_une_etape_a_la_fois(): void
+    // it like that ») — décharge de groupe (2026-12-08) : signature puis
+    // affectation, une étape à la fois, chacune dans sa modale, refusée côté
+    // serveur avant son tour ; l'accueil n'a plus de remise à confirmer.
+    public function test_signature_puis_affectation_une_etape_a_la_fois(): void
     {
         [$agent, $responsable, , $courrier] = $this->courrierAccepte();
 
-        // 1) Seul l'accueil a une action : la remise de l'original.
+        // 1) L'accueil attend la décharge, sans action.
+        $this->actingAs($agent);
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->assertSee(__('En attente de la décharge'))
+            ->assertDontSeeHtml('data-modal="signer-reception-modal"')
+            ->assertDontSeeHtml('data-modal="remise-original-modal"');
+
+        // 2) L'entité signe la décharge - toujours pas d'affectation.
         $this->actingAs($responsable);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee(__('En attente de l\'original papier'))
-            ->assertDontSeeHtml('data-modal="signer-reception-modal"')
+            ->assertSee(__('Décharge à signer'))
+            ->assertSeeHtml('data-modal="signer-reception-modal"')
             ->assertDontSeeHtml('data-modal="affecter-modal"')
             ->assertDontSee(__('Autres actions'))
             ->call('affecter')
             ->assertForbidden();
 
-        $this->actingAs($agent);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSeeHtml('data-modal="remise-original-modal"')
-            ->call('marquerOriginalRemis')
-            ->assertDispatched('modal-close');
-        $this->assertNotNull($courrier->refresh()->dernierTransfert->original_remis_le);
-
-        // 2) Le service signe la réception — toujours pas d'affectation.
-        $this->actingAs($responsable);
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee(__('Signez la réception de l\'original pour pouvoir affecter le courrier.'))
-            ->assertSeeHtml('data-modal="signer-reception-modal"')
-            ->assertDontSeeHtml('data-modal="affecter-modal"')
             ->call('signerReceptionOriginal')
             ->assertDispatched('modal-close');
+        $this->assertNotNull($courrier->refresh()->dernierTransfert->original_remis_le, 'la signature vaut remise');
 
         // 3) Puis seulement « Affecter » (un seul bouton).
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
@@ -172,12 +168,12 @@ class CircuitModalesTest extends TestCase
         $this->assertSame('affecte', $courrier->refresh()->statut);
     }
 
-    // La signature de la réception attend la remise par l'accueil.
-    public function test_la_signature_de_la_reception_attend_la_remise(): void
+    // L'affectation attend la signature de la décharge, que l'entité peut faire dès l'acceptation.
+    public function test_laffectation_attend_la_signature_de_la_decharge(): void
     {
         [, $responsable, , $courrier] = $this->courrierAccepte();
 
-        $this->assertFalse($responsable->can('signerReceptionOriginal', $courrier));
+        $this->assertTrue($responsable->can('signerReceptionOriginal', $courrier));
         $this->assertFalse($responsable->can('affecterPremiere', $courrier));
         $this->assertFalse($responsable->can('traiterMoiMeme', $courrier));
     }

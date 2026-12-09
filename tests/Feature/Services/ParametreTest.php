@@ -43,7 +43,7 @@ class ParametreTest extends TestCase
     }
 
     // Piège réel trouvé en testant contre la vraie base (CACHE_STORE=database,
-    // pas 'array' comme en test — voir notes internes) : un objet Eloquent complet
+    // pas 'array' comme en test — voir memory) : un objet Eloquent complet
     // mis en cache directement revient parfois en `__PHP_Incomplete_Class`
     // après désérialisation. actuel() ne doit mettre en cache QUE des
     // scalaires (tableau d'attributs bruts, jamais le modèle lui-même) —

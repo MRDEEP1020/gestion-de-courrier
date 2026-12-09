@@ -56,4 +56,11 @@ class OrganizationUnitPolicy
     {
         return $user->hasPrivilege('organisation.manage_users') || $user->hasPrivilege('organisation.manage_structure');
     }
+
+    // Désigne le représentant du chef absent, seulement pour une entité qui reçoit des courriers (reliée à un service réel).
+    public function gererRepresentants(User $user, OrganizationUnit $unite): bool
+    {
+        return $unite->service_id !== null
+            && ($user->hasPrivilege('organisation.representants') || $user->hasPrivilege('organisation.manage_structure'));
+    }
 }

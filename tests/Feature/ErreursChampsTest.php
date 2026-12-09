@@ -29,7 +29,10 @@ class ErreursChampsTest extends TestCase
             ->call('validerEtapeInformations')
             ->assertReturned(false)
             ->assertHasErrors(['form.objet', 'form.type_document', ...array_map(fn ($c) => 'form.'.$c, RegistrationForm::OBLIGATOIRES_ETAPE_INFORMATIONS)])
-            ->assertSee('Le champ e-mail de l\'expéditeur est obligatoire.');
+            ->assertSee('Le champ organisation est obligatoire.')
+            // Demande du 2026-12-04 : nom, e-mail, téléphone, RC et NIU de l'expéditeur facultatifs.
+            ->assertHasNoErrors(['form.expediteur_nom', 'form.expediteur_email', 'form.expediteur_telephone', 'form.expediteur_rc', 'form.expediteur_niu'])
+            ->assertDontSee('Le champ e-mail de l\'expéditeur est obligatoire.');
     }
 
     public function test_etape_informations_passe_quand_tout_est_rempli(): void

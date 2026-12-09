@@ -16,8 +16,9 @@ class EntetesSecurite
 
         $response = $next($request);
 
-        // Seul le fichier PDF d'un rapport peut s'afficher dans un cadre, et seulement depuis GEC lui-même (page « visionneuse »).
-        $cadreAutorise = $request->routeIs('rapports.pdf.fichier');
+        // Seuls le PDF d'un rapport (page « visionneuse ») et celui d'une décharge (page « Voir la décharge ») s'affichent dans un cadre,
+        // et seulement depuis GEC lui-même.
+        $cadreAutorise = $request->routeIs('rapports.pdf.fichier', 'transferts.decharge');
 
         $response->headers->set('X-Frame-Options', $cadreAutorise ? 'SAMEORIGIN' : 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
@@ -41,7 +42,7 @@ class EntetesSecurite
 
         // N'applique que l'interdiction de cadre aux PDF, images et réponses Livewire.
         if ($type !== null && ! str_contains($type, 'text/html')) {
-            return $request->routeIs('rapports.pdf.fichier') ? "frame-ancestors 'self'" : "frame-ancestors 'none'";
+            return $request->routeIs('rapports.pdf.fichier', 'transferts.decharge') ? "frame-ancestors 'self'" : "frame-ancestors 'none'";
         }
 
         [$vite, $viteWs] = $this->serveurVite();

@@ -16,6 +16,11 @@ class PieceJointe extends Model
     // Scelle l'empreinte du fichier en arrière-plan dès l'ajout.
     protected static function booted(): void
     {
+        // Retient qui a ajouté la pièce : seule cette personne en reçoit une copie sur son ordinateur.
+        static::creating(function (PieceJointe $pieceJointe) {
+            $pieceJointe->ajoute_par_id ??= \Illuminate\Support\Facades\Auth::id();
+        });
+
         // Rescelle l'empreinte au nouveau chemin après un déplacement.
         $sceller = fn (PieceJointe $pieceJointe) => ScellerFichierJob::dispatch(EmpreinteFichier::TYPE_PIECE_JOINTE, $pieceJointe->id)->afterCommit();
 

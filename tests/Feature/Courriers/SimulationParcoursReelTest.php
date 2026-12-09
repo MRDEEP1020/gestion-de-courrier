@@ -12,6 +12,7 @@ use App\Livewire\Backend\OrganisationIndex;
 use App\Livewire\Backend\RegistrationForm;
 use App\Livewire\Backend\RegleList;
 use App\Livewire\Backend\ScanPremier;
+use App\Livewire\Backend\Decharges;
 use App\Livewire\Backend\ShowCourrier;
 use App\Livewire\Backend\UserList;
 use App\Models\Courrier;
@@ -256,22 +257,26 @@ class SimulationParcoursReelTest extends TestCase
             "Le PDF est resté sous le dossier provisoire ({$courrierA->fichier_path})."
         );
 
-        $this->actingAs($agent);
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrierA->id])
-            ->call('marquerOriginalRemis')
-            ->assertHasNoErrors();
-        $this->assertNotNull($courrierA->dernierTransfert()->first()->original_remis_le);
-        $this->ok('Agent : original papier remis au service DI, marqué dans la fiche.');
-
         $collaborateurDi = $this->comptes['collaborateur_di'];
         $this->actingAs($responsableDi);
         $this->listeEnCours()->assertSee($courrierA->numero_reference);
-        // ordre remise → signature → affectation.
+        // Ordre signature de la décharge → affectation.
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrierA->id])
-            ->assertSet('peutAffecterPremiere', false)
-            ->call('signerReceptionOriginal')
+            ->assertSet('peutAffecterPremiere', false);
+
+        // Décharge de groupe : un membre du service reçoit l'original et signe depuis « Décharges ».
+        $transfertA = $courrierA->dernierTransfert()->first();
+        $this->actingAs($collaborateurDi);
+        Livewire::test(Decharges::class)
+            ->assertSee($courrierA->numero_reference)
+            ->call('preparerSignature', $transfertA->id)
+            ->call('signer')
             ->assertHasNoErrors();
-        $this->ok('Responsable DI : réception de l\'original signée dans GEC (décharge complète).');
+        $this->assertSame($collaborateurDi->id, $transfertA->fresh()->reception_signee_par_id);
+        $this->assertNotNull($transfertA->fresh()->original_remis_le);
+        $this->ok('Collaborateur DI : original papier reçu, décharge signée depuis « Décharges » (décharge complète).');
+
+        $this->actingAs($responsableDi);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrierA->id])
             ->assertSet('collaborateurSelectionne', $collaborateurDi->id)
             ->call('affecter')
@@ -313,10 +318,11 @@ class SimulationParcoursReelTest extends TestCase
             ->call('creerDossier')
             ->assertHasNoErrors();
         $dossier = DossierClassement::where('nom', 'Contrats fournisseurs 2026')->firstOrFail();
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrierA->id])
-            ->call('ouvrirClassement')
-            ->set('dossierAClasserId', $dossier->id)
-            ->call('classerDansDossier')
+        Livewire::test(DossierClassementList::class)
+            ->call('selectionnerDossier', $dossier->id)
+            ->call('ouvrirAjoutCourriers')
+            ->set('courriersAAjouter', [$courrierA->id])
+            ->call('ajouterCourriersSelection')
             ->assertHasNoErrors();
         $this->assertSame($dossier->id, $courrierA->fresh()->dossier_classement_id);
         $this->ok('Collaborateur DI : dossier « Contrats fournisseurs 2026 » créé, courrier classé dedans.');
@@ -337,7 +343,6 @@ class SimulationParcoursReelTest extends TestCase
             ->set('form.date_mouvement', now()->format('Y-m-d'))
             ->set('form.objet', 'Déclaration de sinistre automobile — véhicule AB-123-CI')
             ->set('form.type_document', 'Sinistre')
-            ->set('form.sous_type_sinistre', 'materiel')
             ->set('form.expediteur_nom', 'Koffi Yao')
             ->set('form.mode_reception', 'email')
             ->set('form.priorite', 'haute')
@@ -359,10 +364,7 @@ class SimulationParcoursReelTest extends TestCase
         $responsableDsin = $this->comptes['responsable_dsin'];
         $collaborateurDsin = $this->comptes['collaborateur_dsin'];
         // sinistre accepté d'office, plus d'acceptation par le service.
-        // ordre remise → signature → affectation.
-        $this->actingAs($agent);
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrierB->id])
-            ->call('marquerOriginalRemis')->assertHasNoErrors();
+        // Ordre signature de la décharge → affectation, le chef signant lui-même.
         $this->actingAs($responsableDsin);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrierB->id])
             ->call('signerReceptionOriginal')->assertHasNoErrors();

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Courriers;
 
+use App\Livewire\Backend\DossierClassementList;
 use App\Livewire\Backend\ShowCourrier;
 use App\Models\Courrier;
 use App\Models\Decharge;
@@ -177,23 +178,27 @@ class DechargeTest extends TestCase
         $this->assertFalse($agent->can('emettreDecharge', $courrier));
     }
 
-    // ===== Intégration Livewire (ShowCourrier) =====
+    // ===== Intégration Livewire (Dossiers & Archives) =====
+    // L'emprunt de l'original a quitté la fiche du courrier (carte « Actions rapides » retirée le 2026-12-08) :
+    // il se fait depuis la ligne du courrier archivé dans « Dossiers & Archives ».
 
-    public function test_emettre_une_decharge_depuis_la_fiche_courrier(): void
+    public function test_emprunter_loriginal_depuis_dossiers_et_archives(): void
     {
         $responsable = $this->responsableDuService();
         $emprunteur = User::factory()->create();
         $courrier = $this->courrierArchive(['service_id' => $responsable->service_id]);
         $this->actingAs($responsable);
 
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('ouvrirDecharge')
-            ->set('dechargeEmprunteurId', $emprunteur->id)
-            ->set('dechargeMotif', 'Consultation')
-            ->call('emettreDecharge')
-            ->assertHasNoErrors();
+        Livewire::test(DossierClassementList::class)
+            ->assertSee('Emprunter l\'original')
+            ->call('ouvrirEmprunt', $courrier->id)
+            ->set('emprunteurId', $emprunteur->id)
+            ->set('motifEmprunt', 'Consultation')
+            ->call('emprunterOriginal')
+            ->assertHasNoErrors()
+            ->assertSee('Original emprunté par '.$emprunteur->name);
 
-        $this->assertDatabaseHas('decharges', ['courrier_id' => $courrier->id, 'emprunteur_id' => $emprunteur->id]);
+        $this->assertDatabaseHas('decharges', ['courrier_id' => $courrier->id, 'emprunteur_id' => $emprunteur->id, 'motif' => 'Consultation']);
     }
 
     public function test_le_formulaire_refuse_un_emprunteur_sans_choix(): void
@@ -202,40 +207,77 @@ class DechargeTest extends TestCase
         $courrier = $this->courrierArchive(['service_id' => $responsable->service_id]);
         $this->actingAs($responsable);
 
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('emettreDecharge')
-            ->assertHasErrors('dechargeEmprunteurId');
+        Livewire::test(DossierClassementList::class)
+            ->call('ouvrirEmprunt', $courrier->id)
+            ->call('emprunterOriginal')
+            ->assertHasErrors('emprunteurId');
 
         $this->assertDatabaseCount('decharges', 0);
     }
 
-    public function test_marquer_rendue_depuis_la_fiche_courrier(): void
+    public function test_marquer_loriginal_rendu_depuis_dossiers_et_archives(): void
     {
         $responsable = $this->responsableDuService();
         $courrier = $this->courrierArchive(['service_id' => $responsable->service_id]);
         app(WorkflowService::class)->emettreDecharge($courrier, $responsable, $responsable);
         $this->actingAs($responsable);
 
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('marquerDechargeRendue');
+        Livewire::test(DossierClassementList::class)
+            ->assertSee('Marquer l\'original rendu')
+            ->call('marquerOriginalRendu', $courrier->id);
 
         $this->assertNotNull($courrier->fresh()->decharges()->first()->rendu_le);
     }
 
+    // Seul un courrier archivé se prête : rien n'est proposé pour un courrier encore en circuit.
+    public function test_aucun_emprunt_propose_pour_un_courrier_non_archive(): void
+    {
+        $responsable = $this->responsableDuService();
+        $courrier = $this->courrierArchive(['service_id' => $responsable->service_id, 'statut' => 'traite']);
+        $this->actingAs($responsable);
+
+        Livewire::test(DossierClassementList::class)
+            ->assertSee($courrier->numero_reference)
+            ->assertDontSee('Emprunter l\'original')
+            ->call('ouvrirEmprunt', $courrier->id)
+            ->assertForbidden();
+    }
+
     // L'action est bloquée côté serveur pour qui n'a pas le privilège, même en
     // appelant directement la méthode Livewire.
-    public function test_impossible_demettre_une_decharge_sans_le_privilege_meme_via_livewire(): void
+    public function test_impossible_demprunter_sans_le_privilege_meme_via_livewire(): void
     {
-        // voir_tout pour passer le garde-fou view() de mount() sans lui
-        // donner emettre_decharge — isole précisément le check attendu
-        // (CourrierPolicy::emettreDecharge(), pas celui de view()).
+        // voir_tout et dossiers_classement.voir pour ouvrir la page sans donner emettre_decharge :
+        // isole précisément CourrierPolicy::emettreDecharge().
         $agent = User::factory()->create(['profil_id' => Profil::firstOrCreate(['nom' => 'Agent'])->id]);
-        $agent->privilegesDirectes()->attach(Privilege::where('cle', 'courriers.voir_tout')->firstOrFail()->id);
+        $agent->privilegesDirectes()->attach(Privilege::whereIn('cle', ['courriers.voir_tout', 'dossiers_classement.voir'])->pluck('id'));
         $courrier = $this->courrierArchive(['service_id' => Service::factory()->create()->id]);
         $this->actingAs($agent);
 
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('ouvrirDecharge')
+        Livewire::test(DossierClassementList::class)
+            ->assertSee($courrier->numero_reference)
+            ->assertDontSee('Emprunter l\'original')
+            ->call('ouvrirEmprunt', $courrier->id)
             ->assertForbidden();
+
+        Livewire::test(DossierClassementList::class)
+            ->set('courrierAEmprunterId', $courrier->id)
+            ->set('emprunteurId', $agent->id)
+            ->call('emprunterOriginal')
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('decharges', 0);
+    }
+
+    public function test_la_fiche_du_courrier_ne_propose_plus_lemprunt(): void
+    {
+        $responsable = $this->responsableDuService();
+        $courrier = $this->courrierArchive(['service_id' => $responsable->service_id]);
+        $this->actingAs($responsable);
+
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->assertOk()
+            ->assertDontSee('Émettre une décharge')
+            ->assertDontSee('Emprunter l\'original');
     }
 }

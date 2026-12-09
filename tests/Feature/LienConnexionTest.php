@@ -89,7 +89,7 @@ class LienConnexionTest extends TestCase
         $fiche = Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id]);
 
         $fiche->call('$refresh')->assertOk();
-        foreach (['commenter', 'ouvrirClassement', 'emettreDecharge', 'soumettrePourValidation', 'rejeter'] as $methode) {
+        foreach (['commenter', 'ajouterMotCle', 'soumettrePourValidation', 'rejeter'] as $methode) {
             Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])->call($methode)->assertForbidden();
         }
 

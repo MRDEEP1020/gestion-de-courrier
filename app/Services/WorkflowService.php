@@ -127,12 +127,14 @@ class WorkflowService
         }
 
         $this->diffuserChangementStatut($courrier->id, 'en_cours_de_transfert');
-        $this->notifier($service->responsable, $courrier, 'transfert', $auteur);
+        // Prévient le chef et, pendant son absence, son représentant.
+        $this->notifier($service->chefsEffectifs(), $courrier, 'transfert', $auteur);
 
         return $transfert;
     }
 
-    // Accepte le transfert au nom du service : numéro de décharge, fichiers déplacés, agent prévenu, sans pouvoir être décidé deux fois.
+    // Accepte le transfert au nom du service ; la décharge est signée ensuite, à la réception de l'original papier,
+    // par n'importe qui de l'entité (décharge de groupe).
     public function accepterTransfert(Courrier $courrier, User $auteur, bool $automatique = false): TransfertService
     {
         $this->verifierTransition($courrier, 'enregistre');
@@ -155,7 +157,7 @@ class WorkflowService
                 'action' => 'transfert_accepte',
                 'commentaire' => $automatique
                     ? "Sinistre transmis directement au service {$courrier->service?->nom} (sans acceptation) - décharge {$transfert->numero_decharge}"
-                    : "Accepté par {$auteur->name} - décharge {$transfert->numero_decharge}",
+                    : 'Accepté par '.$this->nomAvecRepresentation($auteur, $courrier->service)." - décharge {$transfert->numero_decharge}",
             ]);
 
             return $transfert;
@@ -167,9 +169,9 @@ class WorkflowService
         $courrierFrais = $courrier->fresh(['service', 'piecesJointes']);
         $this->deplacerFichiersVersService($courrierFrais);
 
-        // Prévient le responsable du service quand un sinistre arrive directement.
+        // Prévient le responsable du service, ou son représentant, quand un sinistre arrive directement.
         if ($automatique) {
-            $this->notifier($courrierFrais->service?->responsable, $courrierFrais, 'transmission', $auteur);
+            $this->notifier($courrierFrais->service?->chefsEffectifs(), $courrierFrais, 'transmission', $auteur);
         } else {
             $this->notifier($transfert->transferePar, $courrierFrais, 'transfert_accepte', $auteur);
         }
@@ -201,7 +203,7 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'transfert_refuse',
-                'commentaire' => "Refusé par {$auteur->name} (service {$transfert->service?->nom}) - motif : {$motif}",
+                'commentaire' => 'Refusé par '.$this->nomAvecRepresentation($auteur, $transfert->service)." (service {$transfert->service?->nom}) - motif : {$motif}",
             ]);
 
             return $transfert;
@@ -248,7 +250,8 @@ class WorkflowService
         return $transfert;
     }
 
-    // Enregistre la signature électronique du service pour la réception de l'original.
+    // Enregistre la signature de la décharge par la personne de l'entité qui reçoit l'original papier : la première
+    // signature verrouille la décharge (ligne bloquée pendant l'écriture), et vaut remise de l'original.
     public function signerReceptionOriginal(Courrier $courrier, User $auteur): TransfertService
     {
         $transfert = DB::transaction(function () use ($courrier, $auteur) {
@@ -260,19 +263,24 @@ class WorkflowService
                 ->first();
 
             if ($transfert === null) {
-                throw new RuntimeException('Aucune décharge en attente de la signature de réception.');
+                throw new RuntimeException('La décharge de ce courrier est déjà signée.');
             }
 
-            $transfert->update([
-                'reception_signee_le' => now(),
+            $signeLe = now();
+
+            $transfert->update(array_filter([
+                'reception_signee_le' => $signeLe,
                 'reception_signee_par_id' => $auteur->id,
-            ]);
+                // L'original passe de main en main au moment de la signature : plus de confirmation séparée par l'accueil.
+                'original_remis_le' => $transfert->original_remis_le === null ? $signeLe : null,
+            ]));
 
             CourrierHistorique::create([
                 'courrier_id' => $courrier->id,
                 'auteur_id' => $auteur->id,
                 'action' => 'reception_original_signee',
-                'commentaire' => "Réception de l'original signée électroniquement (décharge {$transfert->numero_decharge})",
+                'commentaire' => 'Décharge signée par '.$this->nomAvecRepresentation($auteur, $transfert->service)
+                    ." à la réception de l'original papier (décharge {$transfert->numero_decharge})",
             ]);
 
             return $transfert;
@@ -281,7 +289,28 @@ class WorkflowService
         // Rafraîchit les fiches ouvertes ailleurs.
         $this->diffuserChangementStatut($courrier->id, $courrier->statut);
 
+        // Prévient le chef (ou son représentant), qui peut maintenant affecter, et l'accueil qui a transféré le courrier.
+        $courrierFrais = $courrier->fresh(['service']);
+        $this->notifier(
+            collect($transfert->service?->chefsEffectifs() ?? [])->push($transfert->transferePar),
+            $courrierFrais,
+            'decharge_signee',
+            $auteur,
+        );
+
         return $transfert;
+    }
+
+    // Donne le nom de l'auteur, précisé « représentant de … » quand il agit à la place du chef absent de l'entité.
+    private function nomAvecRepresentation(User $auteur, ?Service $service): string
+    {
+        if ($service === null || $service->responsable_id === $auteur->id || ! in_array($service->id, $auteur->idsServicesRepresentes(), true)) {
+            return $auteur->name;
+        }
+
+        return $service->responsable
+            ? "{$auteur->name}, représentant de {$service->responsable->name}"
+            : "{$auteur->name}, représentant du chef";
     }
 
     // Transmet un courrier accepté à une unité placée sous l'entité, qui le reçoit à affecter, et déplace ses fichiers.
@@ -314,7 +343,7 @@ class WorkflowService
 
         $courrierFrais = $courrier->fresh(['service', 'piecesJointes']);
         $this->deplacerFichiersVersService($courrierFrais);
-        $this->notifier($cible->responsable, $courrierFrais, 'transmission', $auteur);
+        $this->notifier($cible->chefsEffectifs(), $courrierFrais, 'transmission', $auteur);
     }
 
     private function transfertEnAttenteVerrouille(Courrier $courrier): TransfertService
@@ -439,7 +468,7 @@ class WorkflowService
     // Soumet la réponse du collaborateur à la validation d'un supérieur.
     public function soumettrePourValidation(Courrier $courrier, User $auteur, ?string $commentaire = null): void
     {
-        $this->transitionnerSimple($courrier, 'en_validation', $auteur, 'soumis_validation', $commentaire, $courrier->service?->responsable);
+        $this->transitionnerSimple($courrier, 'en_validation', $auteur, 'soumis_validation', $commentaire, $courrier->service?->chefsEffectifs());
     }
 
     // Valide et clôture le courrier.
@@ -542,7 +571,7 @@ class WorkflowService
     // Donne l'autre personne du binôme responsable et collaborateur, sans jamais notifier l'auteur de l'action.
     private function autrePartie(Courrier $courrier, User $auteur): Collection
     {
-        return collect([$courrier->service?->responsable, $courrier->affectationCourante?->collaborateur])
+        return collect([$courrier->service?->responsable, $courrier->service?->representantActif(), $courrier->affectationCourante?->collaborateur])
             ->filter()
             ->reject(fn (User $u) => $u->id === $auteur->id)
             ->unique('id')
@@ -670,7 +699,7 @@ class WorkflowService
 
         $courrierFrais = $courrier->fresh(['service', 'piecesJointes']);
         $this->deplacerFichiersVersService($courrierFrais);
-        $this->notifier($cible->responsable, $courrierFrais, 'transmission', $auteur);
+        $this->notifier($cible->chefsEffectifs(), $courrierFrais, 'transmission', $auteur);
     }
 
     // Prévient aussi les services de suivi à chaque étape.
@@ -775,7 +804,7 @@ class WorkflowService
                 'courrier_id' => $courrier->id,
                 'emprunteur_id' => $emprunteur->id,
                 'emis_par_id' => $emisPar->id,
-                'lieu_rangement' => $courrier->dossierClassement?->reference_localisation_physique,
+                'lieu_rangement' => $courrier->dossierClassement?->emplacement(),
                 'motif' => $motif,
                 'emprunte_le' => now(),
             ]);

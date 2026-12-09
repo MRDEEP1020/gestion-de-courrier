@@ -250,7 +250,7 @@ class SauvegardeLocale
     }
 
     // Donne le chemin du dossier d'un courrier classé, ou service et année pour un non classé.
-    private function cheminRelatif(Courrier $courrier, array $cheminsDossiers, string $extension): string
+    public function cheminRelatif(Courrier $courrier, array $cheminsDossiers, string $extension): string
     {
         $fichier = self::nomPropre($courrier->numero_reference).'.'.$extension;
 
@@ -262,7 +262,7 @@ class SauvegardeLocale
     }
 
     /** @return array<int, string> [dossier_id => « Parent/Enfant »] */
-    private function cheminsDossiers(): array
+    public function cheminsDossiers(): array
     {
         $dossiers = DossierClassement::query()->get(['id', 'nom', 'parent_id'])->keyBy('id');
 

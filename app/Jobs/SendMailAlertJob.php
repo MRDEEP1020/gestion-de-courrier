@@ -183,6 +183,8 @@ class SendMailAlertJob implements ShouldQueue
         $candidats = collect([
             $collaborateur,
             ($enRetard || ! $collaborateur) ? $responsable : null,
+            // Alerte aussi le représentant désigné pendant l'absence du chef.
+            ($enRetard || ! $collaborateur) ? $courrier->service?->representantActif() : null,
             $courrier->statut === 'en_attente_de_transfert' ? $this->createur($courrier) : null,
         ]);
 

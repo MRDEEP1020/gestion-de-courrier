@@ -63,7 +63,7 @@ class AccesRestreint
         return match (true) {
             $request->routeIs('courriers.show') => (int) $request->route('courrierId') === $id,
             $request->routeIs('courriers.bordereau') => $idDe($request->route('courrier')) === $id,
-            $request->routeIs('transferts.decharge') => (int) TransfertService::whereKey($idDe($request->route('transfert')))->value('courrier_id') === $id,
+            $request->routeIs('transferts.decharge', 'transferts.decharge.page') => (int) TransfertService::whereKey($idDe($request->route('transfert')))->value('courrier_id') === $id,
             $request->routeIs('apercus.*') => match ($request->route('type')) {
                 ApercuSecurise::TYPE_COURRIER => (int) $request->route('id') === $id,
                 ApercuSecurise::TYPE_PIECE_JOINTE => (int) PieceJointe::whereKey((int) $request->route('id'))->value('courrier_id') === $id,

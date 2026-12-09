@@ -7,6 +7,7 @@ use App\Models\Courrier;
 use App\Models\CourrierHistorique;
 use App\Models\DossierClassement;
 use App\Models\Service;
+use App\Models\TransfertService;
 use App\Services\DossierClassementService;
 use App\Services\PortefeuilleCourriers;
 use App\Services\WorkflowService;
@@ -64,6 +65,9 @@ class CourrierList extends Component
 
     // Valeur spéciale du filtre de statut qui regroupe tous les courriers encore en circuit.
     public const STATUT_ACTIFS = 'actifs';
+
+    // Valeur spéciale du filtre : originaux remis par l'accueil dont la réception attend ma signature (décharge).
+    public const STATUT_ORIGINAUX_A_SIGNER = 'originaux_a_signer';
 
     #[Url]
     public string $sens = '';
@@ -194,13 +198,13 @@ class CourrierList extends Component
     {
         $user = Auth::user();
 
-        return DossierClassement::query()
+        // Ordre naturel : dates du calendrier, « 2 » avant « 10 ».
+        return DossierClassement::trierParNom(DossierClassement::query()
             ->when(! $user->hasPrivilege('dossiers_classement.gerer_tout'), fn ($q) => $q->where(fn ($q) => $q
                 ->where('cree_par_id', $user->id)
                 ->orWhere('responsable_id', $user->id)
                 ->orWhereHas('utilisateursAutorises', fn ($q) => $q->where('users.id', $user->id))))
-            ->orderBy('nom')
-            ->get();
+            ->get());
     }
 
     // Ouvre le classement à quiconque a accès à au moins un dossier, la vérification réelle se faisant courrier par courrier.
@@ -243,6 +247,140 @@ class CourrierList extends Component
             text: $classes > 0
                 ? __(':n courrier(s) classé(s) dans « :nom ».', ['n' => $classes, 'nom' => $dossier->nom])
                 : __('Aucun courrier sélectionné n\'a pu être classé.'),
+        );
+    }
+
+    // ===== Responsable : accepter ou signer plusieurs courriers à la fois (demande du 2026-12-03) =====
+
+    // Montre les raccourcis et les actions groupées à qui peut accepter les transferts ou signer des décharges ; chaque courrier est revérifié.
+    #[Computed]
+    public function peutDeciderDesTransferts(): bool
+    {
+        return $this->peutAccepterDesTransferts || $this->peutSignerDesDecharges;
+    }
+
+    // Le chef qui a le privilège d'accepter, ou le représentant d'un chef qui l'a.
+    #[Computed]
+    public function peutAccepterDesTransferts(): bool
+    {
+        $user = Auth::user();
+
+        return $user->hasPrivilege('courriers.accepter_transfert')
+            || Service::with('responsable')->whereIn('id', $user->idsServicesRepresentes())->get()
+                ->contains(fn (Service $service) => $service->responsable?->hasPrivilege('courriers.accepter_transfert'));
+    }
+
+    #[Computed]
+    public function peutSignerDesDecharges(): bool
+    {
+        return Auth::user()->hasPrivilege('courriers.signer_decharge');
+    }
+
+    // Courriers transférés à une entité que je dirige (ou dont je remplace le chef), en attente de mon acceptation.
+    private function filtreAAccepter(Builder $requete): Builder
+    {
+        return $requete->where('statut', 'en_cours_de_transfert')
+            ->whereIn('service_id', Auth::user()->idsServicesDiriges());
+    }
+
+    // Décharges qui attendent une signature de quelqu'un de mon entité (mêmes règles que CourrierPolicy::signerReceptionOriginal).
+    private function filtreASigner(Builder $requete): Builder
+    {
+        $moi = Auth::user();
+
+        return $requete->whereHas('dernierTransfert', fn ($t) => $t
+            ->where('statut', TransfertService::ACCEPTE)
+            ->whereNull('reception_signee_le')
+            ->whereIn('service_id', $moi->idsServicesDechargeables())
+            ->where(fn ($w) => $w->whereNull('transfere_par_id')->orWhere('transfere_par_id', '!=', $moi->id))
+            ->where(fn ($w) => $w->whereNull('original_remis_par_id')->orWhere('original_remis_par_id', '!=', $moi->id)));
+    }
+
+    /** @return array{accepter: int, signer: int} nombre de courriers qui m'attendent */
+    #[Computed]
+    public function aDecider(): array
+    {
+        if (! $this->peutDeciderDesTransferts) {
+            return ['accepter' => 0, 'signer' => 0];
+        }
+
+        return [
+            'accepter' => $this->peutAccepterDesTransferts ? $this->filtreAAccepter($this->portee())->count() : 0,
+            'signer' => $this->peutSignerDesDecharges ? $this->filtreASigner($this->portee())->count() : 0,
+        ];
+    }
+
+    // Raccourci : affiche les courriers à accepter, les originaux à signer, ou de nouveau tous les courriers.
+    public function voirADecider(string $quoi): void
+    {
+        $this->statut = match ($quoi) {
+            'accepter' => 'en_cours_de_transfert',
+            'signer' => self::STATUT_ORIGINAUX_A_SIGNER,
+            default => '',
+        };
+        $this->selectionnes = [];
+        $this->resetPage();
+    }
+
+    // Accepte en une fois les courriers cochés qui sont transférés à mon service et encore en attente.
+    public function accepterSelection(WorkflowService $workflow): void
+    {
+        $moi = Auth::user();
+        $acceptes = 0;
+
+        foreach (Courrier::query()->whereIn('id', $this->selectionnes)->where('statut', 'en_cours_de_transfert')->with('service')->get() as $courrier) {
+            if (! $moi->can('accepterTransfert', $courrier)) {
+                continue;
+            }
+
+            try {
+                $workflow->accepterTransfert($courrier, $moi);
+                $acceptes++;
+            } catch (RuntimeException $e) {
+                report($e);
+            }
+        }
+
+        $this->selectionnes = [];
+        unset($this->resultats, $this->aDecider);
+
+        Flux::modal('accepter-selection-modal')->close();
+        Flux::toast(
+            variant: $acceptes > 0 ? 'success' : 'warning',
+            text: $acceptes > 0
+                ? __(':n courrier(s) accepté(s) - l\'accueil est prévenu qu\'il peut vous remettre les originaux.', ['n' => $acceptes])
+                : __('Aucun courrier sélectionné n\'était en attente de votre acceptation.'),
+        );
+    }
+
+    // Signe en une fois la réception des originaux cochés déjà remis par l'accueil : une décharge signée par courrier.
+    public function signerSelection(WorkflowService $workflow): void
+    {
+        $moi = Auth::user();
+        $signes = 0;
+
+        foreach (Courrier::query()->whereIn('id', $this->selectionnes)->with('dernierTransfert.service')->get() as $courrier) {
+            if (! $moi->can('signerReceptionOriginal', $courrier)) {
+                continue;
+            }
+
+            try {
+                $workflow->signerReceptionOriginal($courrier, $moi);
+                $signes++;
+            } catch (RuntimeException $e) {
+                report($e);
+            }
+        }
+
+        $this->selectionnes = [];
+        unset($this->resultats, $this->aDecider);
+
+        Flux::modal('signer-selection-modal')->close();
+        Flux::toast(
+            variant: $signes > 0 ? 'success' : 'warning',
+            text: $signes > 0
+                ? __(':n réception(s) signée(s) - votre nom figure sur chaque décharge.', ['n' => $signes])
+                : __('Aucune décharge sélectionnée n\'attendait de signature de votre entité.'),
         );
     }
 
@@ -391,7 +529,8 @@ class CourrierList extends Component
             ->when($this->serviceId, fn ($q) => $q->where('service_id', $this->serviceId))
             // Regroupe tous les statuts encore en circuit.
             ->when($this->statut === self::STATUT_ACTIFS, fn ($q) => $q->whereIn('statut', WorkflowService::statutsActifs()))
-            ->when($this->statut !== '' && $this->statut !== self::STATUT_ACTIFS, fn ($q) => $q->where('statut', $this->statut))
+            ->when($this->statut === self::STATUT_ORIGINAUX_A_SIGNER, fn ($q) => $this->filtreASigner($q))
+            ->when($this->statut !== '' && ! in_array($this->statut, [self::STATUT_ACTIFS, self::STATUT_ORIGINAUX_A_SIGNER], true), fn ($q) => $q->where('statut', $this->statut))
             ->when($this->sens !== '', fn ($q) => $q->where('sens', $this->sens))
             ->with('service')
             // Revalide la colonne de tri reçue du navigateur avant de l'utiliser.

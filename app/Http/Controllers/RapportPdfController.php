@@ -23,6 +23,7 @@ class RapportPdfController extends Controller
         return view('rapports.visionneuse', [
             'titre' => $rapports->titreRapport(),
             'fichier' => route('rapports.pdf.fichier', ['famille' => $famille] + $request->only(self::CRITERES)),
+            'retour' => route('rapports.index', ['famille' => $famille]),
         ]);
     }
 

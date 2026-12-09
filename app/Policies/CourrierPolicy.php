@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Courrier;
+use App\Models\TransfertService;
 use App\Models\User;
 use App\Services\ConservationService;
 use App\Services\WorkflowService;
@@ -59,6 +60,26 @@ class CourrierPolicy
         return $courrier->estDansLePerimetreDe($user);
     }
 
+    // Vérifie un privilège, en prêtant au représentant d'un chef absent ceux de ce chef pour le service du courrier.
+    private function privilege(User $user, Courrier $courrier, string $cle): bool
+    {
+        return $user->hasPrivilege($cle)
+            || ($courrier->service?->privilegeDuChefPour($user, $cle) ?? false);
+    }
+
+    // Indique qu'il dirige le service du courrier (chef ou représentant en cours) et qu'il a ce privilège de chef.
+    private function agitCommeChef(User $user, Courrier $courrier, string $cle): bool
+    {
+        return ($courrier->service?->estDirigePar($user) ?? false)
+            && $this->privilege($user, $courrier, $cle);
+    }
+
+    // Indique qu'il a signé la décharge du dernier transfert de ce courrier.
+    private function aSigneLaDecharge(User $user, Courrier $courrier): bool
+    {
+        return $courrier->dernierTransfert?->reception_signee_par_id === $user->id;
+    }
+
     // Vérifie d'abord le périmètre du profil, pour bloquer aussi un accès par lien direct.
     public function view(User $user, Courrier $courrier): bool
     {
@@ -78,8 +99,18 @@ class CourrierPolicy
             return true;
         }
 
-        // Laisse le responsable du service voir l'enveloppe d'un courrier transféré, mais pas son contenu avant l'acceptation.
-        if ($user->hasPrivilege('courriers.voir_service') && $user->id === $courrier->service?->responsable_id) {
+        // Laisse le responsable du service, ou son représentant, voir l'enveloppe d'un courrier transféré, mais pas son contenu avant l'acceptation.
+        if ($this->agitCommeChef($user, $courrier, 'courriers.voir_service')) {
+            return true;
+        }
+
+        // Donne au représentant d'un chef absent la même consultation que ce chef sur les unités placées sous son entité.
+        if ($courrier->service_id !== null && in_array($courrier->service_id, $user->idsServicesSupervisesEnRepresentation(), true)) {
+            return true;
+        }
+
+        // Laisse la personne qui a signé la décharge suivre le courrier, en lecture seule.
+        if ($this->aSigneLaDecharge($user, $courrier)) {
             return true;
         }
 
@@ -208,7 +239,7 @@ class CourrierPolicy
             return $this->view($user, $courrier);
         }
 
-        if ($user->hasPrivilege('courriers.affecter_service') && $user->id === $courrier->service?->responsable_id) {
+        if ($this->agitCommeChef($user, $courrier, 'courriers.affecter_service')) {
             return true;
         }
 
@@ -222,7 +253,7 @@ class CourrierPolicy
             && $courrier->service_id !== null
             && ! $courrier->confidentiel_direct
             && $courrier->dechargeTerminee()
-            && $user->hasPrivilege('courriers.transmettre')
+            && $this->privilege($user, $courrier, 'courriers.transmettre')
             && $this->affecter($user, $courrier);
     }
 
@@ -238,13 +269,13 @@ class CourrierPolicy
     public function traiterMoiMeme(User $user, Courrier $courrier): bool
     {
         return $this->affecterPremiere($user, $courrier)
-            && $user->hasPrivilege('courriers.traiter_affecte');
+            && $this->privilege($user, $courrier, 'courriers.traiter_affecte');
     }
 
     // Permet de fixer le délai de traitement tant que le courrier est en circuit et accepté par son service.
     public function fixerDelai(User $user, Courrier $courrier): bool
     {
-        return $user->hasPrivilege('courriers.fixer_delai')
+        return $this->privilege($user, $courrier, 'courriers.fixer_delai')
             && in_array($courrier->statut, WorkflowService::statutsActifs(), true)
             && ! in_array($courrier->statut, ['en_attente_de_transfert', 'en_cours_de_transfert'], true)
             && $this->affecter($user, $courrier);
@@ -308,7 +339,7 @@ class CourrierPolicy
             return $this->view($user, $courrier);
         }
 
-        if ($user->hasPrivilege('courriers.valider_service') && $user->id === $courrier->service?->responsable_id) {
+        if ($this->agitCommeChef($user, $courrier, 'courriers.valider_service')) {
             return true;
         }
 
@@ -408,7 +439,7 @@ class CourrierPolicy
 
     public function reaffecter(User $user, Courrier $courrier): bool
     {
-        return $user->hasPrivilege('courriers.reaffecter')
+        return $this->privilege($user, $courrier, 'courriers.reaffecter')
             && $this->affecter($user, $courrier)
             && ! $this->traiteLuiMeme($user, $courrier);
     }
@@ -431,13 +462,13 @@ class CourrierPolicy
 
     public function renvoyerCorrection(User $user, Courrier $courrier): bool
     {
-        return $user->hasPrivilege('courriers.renvoyer_correction') && $this->valider($user, $courrier);
+        return $this->privilege($user, $courrier, 'courriers.renvoyer_correction') && $this->valider($user, $courrier);
     }
 
     // Refuse plutôt que de rejeter un courrier en attente d'acceptation.
     public function rejeter(User $user, Courrier $courrier): bool
     {
-        return $user->hasPrivilege('courriers.rejeter')
+        return $this->privilege($user, $courrier, 'courriers.rejeter')
             && $courrier->statut !== 'en_cours_de_transfert'
             && $this->valider($user, $courrier)
             && ! $this->traiteLuiMeme($user, $courrier);
@@ -446,13 +477,13 @@ class CourrierPolicy
     // Ouvre la mise en attente au collaborateur affecté comme au responsable.
     public function mettreEnAttente(User $user, Courrier $courrier): bool
     {
-        return $user->hasPrivilege('courriers.mettre_en_attente')
+        return $this->privilege($user, $courrier, 'courriers.mettre_en_attente')
             && ($this->traiter($user, $courrier) || $this->valider($user, $courrier));
     }
 
     public function reprendre(User $user, Courrier $courrier): bool
     {
-        return $user->hasPrivilege('courriers.reprendre')
+        return $this->privilege($user, $courrier, 'courriers.reprendre')
             && ($this->traiter($user, $courrier) || $this->valider($user, $courrier));
     }
 
@@ -472,7 +503,7 @@ class CourrierPolicy
 
         // Laisse le service de suivi relancer sans privilège dédié.
         $suivi = $courrier->suivis()->with('service:id,responsable_id')->get()
-            ->contains(fn ($s) => $s->user_id === $user->id || $s->service?->responsable_id === $user->id);
+            ->contains(fn ($s) => $s->user_id === $user->id || ($s->service?->estDirigePar($user) ?? false));
 
         if ($suivi && in_array($courrier->statut, WorkflowService::STATUTS_RELANCE_SUIVI, true)) {
             $cible = app(WorkflowService::class)->destinataireRelance($courrier);
@@ -480,7 +511,7 @@ class CourrierPolicy
             return $cible !== null && $cible->id !== $user->id && $this->view($user, $courrier);
         }
 
-        return $user->hasPrivilege('courriers.relancer')
+        return $this->privilege($user, $courrier, 'courriers.relancer')
             && in_array($courrier->statut, WorkflowService::STATUTS_RELANCE, true)
             && $affecteId !== null
             && $affecteId !== $user->id
@@ -573,7 +604,8 @@ class CourrierPolicy
             && app(ConservationService::class)->peutEtreDetruit($courrier);
     }
 
-    // Permet au responsable du service destinataire d'accepter ou de refuser un transfert en attente.
+    // Réserve l'acceptation et le refus au chef de l'entité destinataire (responsable, chef de département, directeur)
+    // qui en a le privilège, ou au représentant désigné pendant son absence.
     public function accepterTransfert(User $user, Courrier $courrier): bool
     {
         if ($courrier->statut !== 'en_cours_de_transfert') {
@@ -584,8 +616,28 @@ class CourrierPolicy
             return false;
         }
 
-        return $user->hasPrivilege('courriers.accepter_transfert')
-            && $courrier->service?->responsable_id === $user->id;
+        return $this->agitCommeChef($user, $courrier, 'courriers.accepter_transfert');
+    }
+
+    // Accepter (seul, ou avec la signature dans le même geste) : n'importe qui de l'entité destinataire, ou d'une entité qui en dépend,
+    // pas seulement le chef. Refuser reste réservé au chef.
+    public function accepterDansLEntite(User $user, Courrier $courrier): bool
+    {
+        if ($courrier->statut !== 'en_cours_de_transfert' || ! $user->hasPrivilege('courriers.signer_decharge')) {
+            return false;
+        }
+
+        if (! $this->niveauSuffisant($user, $courrier) || ! $this->accesDossierSuffisant($user, $courrier) || ! $this->accesPerimetreSuffisant($user, $courrier)) {
+            return false;
+        }
+
+        $transfert = $courrier->dernierTransfert;
+
+        if ($transfert === null || $transfert->statut !== TransfertService::EN_ATTENTE || $transfert->service_id === null || $transfert->transfere_par_id === $user->id) {
+            return false;
+        }
+
+        return in_array((int) $transfert->service_id, $user->idsServicesDechargeables(), true);
     }
 
     // Donne le même droit pour accepter et refuser.
@@ -594,7 +646,8 @@ class CourrierPolicy
         return $this->accepterTransfert($user, $courrier);
     }
 
-    // Permet à l'accueil de marquer l'original remis, une fois le transfert accepté.
+    // Permet à l'accueil de confirmer la remise d'une ancienne décharge signée dès l'acceptation, avant la décharge de groupe ;
+    // désormais, la signature de la personne qui reçoit l'original vaut remise.
     public function marquerOriginalRemis(User $user, Courrier $courrier): bool
     {
         if (! $user->hasPrivilege('courriers.marquer_original_remis') || ! $this->niveauSuffisant($user, $courrier)) {
@@ -603,7 +656,7 @@ class CourrierPolicy
 
         $transfert = $courrier->dernierTransfert;
 
-        if ($transfert === null || ! $transfert->estAccepte() || $transfert->original_remis_le !== null) {
+        if ($transfert === null || ! $transfert->estAccepte() || $transfert->original_remis_le !== null || $transfert->reception_signee_le === null) {
             return false;
         }
 
@@ -612,16 +665,23 @@ class CourrierPolicy
             || $courrier->estCreeParUtilisateur($user);
     }
 
-    // Permet à la personne qui a accepté, ou au responsable du service, de signer la réception de l'original une seule fois.
+    // Réserve le document de décharge à qui en a le privilège, en plus de la consultation du courrier.
+    public function voirDecharge(User $user, Courrier $courrier): bool
+    {
+        return $user->hasPrivilege('courriers.voir_decharge') && $this->view($user, $courrier);
+    }
+
+    // Décharge de groupe : n'importe qui de l'entité qui a accepté le courrier, ou d'une unité placée sous elle, signe
+    // à la réception de l'original papier ; la première signature verrouille la décharge.
     public function signerReceptionOriginal(User $user, Courrier $courrier): bool
     {
-        if (! $user->hasPrivilege('courriers.accepter_transfert') || ! $this->niveauSuffisant($user, $courrier)) {
+        if (! $user->hasPrivilege('courriers.signer_decharge') || ! $this->niveauSuffisant($user, $courrier)) {
             return false;
         }
 
         $transfert = $courrier->dernierTransfert;
 
-        if ($transfert === null || ! $transfert->estAccepte() || $transfert->original_remis_le === null || $transfert->reception_signee_le !== null) {
+        if ($transfert === null || ! $transfert->estAccepte() || $transfert->reception_signee_le !== null || $transfert->service_id === null) {
             return false;
         }
 
@@ -630,8 +690,7 @@ class CourrierPolicy
             return false;
         }
 
-        return $transfert->decide_par_id === $user->id
-            || $transfert->service?->responsable_id === $user->id;
+        return in_array((int) $transfert->service_id, $user->idsServicesDechargeables(), true);
     }
 
     // Masque le contenu tant que le service n'a pas accepté, sauf pour le créateur, l'agent qui a transféré et les profils « voir tout ».

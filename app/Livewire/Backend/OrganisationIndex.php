@@ -3,12 +3,16 @@
 namespace App\Livewire\Backend;
 
 use App\Models\OrganizationUnit;
+use App\Models\Representation;
 use App\Models\Service;
 use App\Models\User;
 use App\Notifications\OrganisationRattachementNotification;
 use App\Services\ServiceReelSynchroniseur;
+use Carbon\Carbon;
 use Flux\Flux;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -65,9 +69,19 @@ class OrganisationIndex extends Component
 
     public string $fonctionEdition = '';
 
+    // Formulaire du représentant du chef.
+    public ?int $representantId = null;
+
+    public string $representationDebut = '';
+
+    public string $representationFin = '';
+
+    public string $representationMotif = '';
+
     public function mount(): void
     {
         $this->authorize('viewAny', OrganizationUnit::class);
+        $this->representationDebut = now()->format('Y-m-d');
     }
 
     public function updated($nom): void
@@ -138,6 +152,9 @@ class OrganisationIndex extends Component
         $this->noeudId = $id;
         $this->ongletDetail = 'utilisateurs';
         $this->annulerFonction();
+        $this->reset('representantId', 'representationFin', 'representationMotif');
+        $this->representationDebut = now()->format('Y-m-d');
+        $this->resetValidation();
         $this->resetPage();
     }
 
@@ -264,6 +281,128 @@ class OrganisationIndex extends Component
 
         unset($this->tousLesNoeuds, $this->arbre, $this->noeudSelectionne);
         Flux::toast(variant: 'success', text: __('Responsable défini.'));
+    }
+
+    // ===== Représentant du chef absent (congé, mission) =====
+
+    /** @return Collection<int, Representation> */
+    #[Computed]
+    public function representations(): Collection
+    {
+        $serviceId = $this->noeudSelectionne?->service_id;
+
+        if ($serviceId === null) {
+            return collect();
+        }
+
+        return Representation::with(['representant:id,name', 'titulaire:id,name', 'creePar:id,name', 'terminePar:id,name'])
+            ->where('service_id', $serviceId)
+            ->latest('debut_le')
+            ->latest('id')
+            ->limit(20)
+            ->get();
+    }
+
+    #[Computed]
+    public function representantsPotentiels(): Collection
+    {
+        return User::query()->where('actif', true)->orderBy('name')->get(['id', 'name']);
+    }
+
+    // Désigne le représentant du chef : il prend la relève dès le début choisi, jusqu'à la fin prévue ou jusqu'à ce qu'on y mette fin.
+    public function definirRepresentant(): void
+    {
+        $noeud = $this->noeudSelectionne;
+        abort_if($noeud === null, 404);
+        $this->authorize('gererRepresentants', $noeud);
+
+        $this->validate([
+            'representantId' => ['required', 'integer', Rule::exists('users', 'id')->where('actif', true)],
+            'representationDebut' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'representationFin' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:representationDebut'],
+            'representationMotif' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'representantId' => __('représentant'),
+            'representationDebut' => __('début'),
+            'representationFin' => __('fin'),
+            'representationMotif' => __('motif'),
+        ]);
+
+        $service = $noeud->service;
+        $titulaireId = $service?->responsable_id;
+
+        if ($titulaireId !== null && (int) $this->representantId === $titulaireId) {
+            $this->addError('representantId', __('Choisissez une autre personne que le titulaire.'));
+
+            return;
+        }
+
+        $debut = Carbon::createFromFormat('!Y-m-d', $this->representationDebut);
+        // Commence tout de suite quand le début est aujourd'hui ; sinon au matin du jour choisi.
+        $debut = $debut->isToday() ? now() : $debut->startOfDay();
+        // Garde le dernier jour inclus.
+        $fin = filled($this->representationFin) ? Carbon::createFromFormat('!Y-m-d', $this->representationFin)->endOfDay() : null;
+
+        $representation = DB::transaction(function () use ($service, $titulaireId, $debut, $fin) {
+            // Remplace la représentation en cours ou programmée : une seule à la fois par entité.
+            Representation::where('service_id', $service->id)->nonTerminees()->lockForUpdate()->get()
+                ->each(fn (Representation $ancienne) => $ancienne->update(['termine_le' => now(), 'termine_par_id' => auth()->id()]));
+
+            return Representation::create([
+                'service_id' => $service->id,
+                'titulaire_id' => $titulaireId,
+                'representant_id' => (int) $this->representantId,
+                'debut_le' => $debut,
+                'fin_le' => $fin,
+                'motif' => trim($this->representationMotif) ?: null,
+                'cree_par_id' => auth()->id(),
+            ]);
+        });
+
+        $representation->representant?->notify(new OrganisationRattachementNotification(
+            $noeud,
+            'representant',
+            envoyePar: auth()->user(),
+            precision: $this->periodeRepresentation($representation),
+        ));
+
+        $this->reset('representantId', 'representationFin', 'representationMotif');
+        $this->representationDebut = now()->format('Y-m-d');
+        unset($this->representations);
+        Flux::toast(variant: 'success', text: $representation->estActive()
+            ? __(':nom représente maintenant le chef de l\'entité.', ['nom' => $representation->representant?->name])
+            : __('Représentation programmée à partir du :date.', ['date' => $representation->debut_le->format('d/m/Y')]));
+    }
+
+    // Arrête la représentation avant la fin prévue, au retour du chef.
+    public function terminerRepresentation(int $id): void
+    {
+        $noeud = $this->noeudSelectionne;
+        abort_if($noeud === null, 404);
+        $this->authorize('gererRepresentants', $noeud);
+
+        $representation = Representation::where('service_id', $noeud->service_id)->nonTerminees()->findOrFail($id);
+        $representation->update(['termine_le' => now(), 'termine_par_id' => auth()->id()]);
+
+        $representation->representant?->notify(new OrganisationRattachementNotification(
+            $noeud,
+            'representation_terminee',
+            envoyePar: auth()->user(),
+            precision: $this->periodeRepresentation($representation),
+        ));
+
+        unset($this->representations);
+        Flux::toast(variant: 'success', text: __('Représentation terminée : le chef reprend seul la direction de l\'entité.'));
+    }
+
+    private function periodeRepresentation(Representation $representation): string
+    {
+        $titulaire = $representation->titulaire?->name;
+        $periode = $representation->finEffective()
+            ? __('du :debut au :fin', ['debut' => $representation->debut_le->format('d/m/Y'), 'fin' => $representation->finEffective()->format('d/m/Y')])
+            : __('à partir du :debut, jusqu\'à nouvel ordre', ['debut' => $representation->debut_le->format('d/m/Y')]);
+
+        return $titulaire ? __(':periode, en l\'absence de :nom', ['periode' => $periode, 'nom' => $titulaire]) : $periode;
     }
 
     // ===== Créer / Modifier =====

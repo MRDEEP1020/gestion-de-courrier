@@ -40,8 +40,8 @@ class Parametre extends Model
 
     // Repères remplacés à l'impression d'une décharge.
     public const REPERES_DECHARGE = [
-        '{recu_par}' => 'personne qui a accepté le courrier pour le service',
-        '{titre_chef}' => 'son titre (Responsable, Chef de département, Directeur…)',
+        '{recu_par}' => 'personne de l\'entité qui signe la décharge à la réception de l\'original',
+        '{titre_chef}' => 'son titre si c\'est le chef (Responsable, Chef de département, Directeur…), sinon « pour le compte de »',
         '{service}' => 'service destinataire',
         '{remis_par}' => 'agent qui remet l\'original',
         '{date_acceptation}' => 'date et heure de l\'acceptation dans GEC',
@@ -88,7 +88,7 @@ class Parametre extends Model
             'ville' => (string) config('app.ville'),
             'titre' => 'DÉCHARGE',
             'sous_titre' => 'REMISE DE L\'ORIGINAL D\'UN COURRIER',
-            'formule' => 'Je soussigné(e), {recu_par}, {titre_chef} - {service}, reconnais avoir reçu de {remis_par} l\'original papier du courrier désigné ci-dessous, dont la réception par mon service a été acceptée dans GEC le {date_acceptation}.',
+            'formule' => 'Je soussigné(e), {recu_par}, {titre_chef} {service}, reconnais avoir reçu de {remis_par} l\'original papier du courrier désigné ci-dessous, dont la réception par mon service a été acceptée dans GEC le {date_acceptation}.',
             'cadre_remis' => 'Remis par - Service Courrier',
             'cadre_recu' => 'Reçu par - {service}',
             'observations' => 'Observations / réserves éventuelles',

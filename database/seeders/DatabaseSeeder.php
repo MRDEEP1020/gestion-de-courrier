@@ -20,11 +20,12 @@ class DatabaseSeeder extends Seeder
         // Crée les comptes de démonstration, seulement en local et en test.
         $this->call(ComptesTestPiloteSeeder::class);
 
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Compte d'essai au mot de passe connu : jamais sur un serveur (voir « php artisan gec:premier-admin »).
+        if (app()->environment(['local', 'testing'])) {
+            User::factory()->create([
+                'name' => 'Test User',
+                'email' => 'test@example.com',
+            ]);
+        }
     }
 }

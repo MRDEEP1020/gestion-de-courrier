@@ -4,6 +4,7 @@ namespace Tests\Feature\Courriers;
 
 use App\Livewire\Backend\CourrierList;
 use App\Livewire\Backend\CourriersEnregistres;
+use App\Livewire\Backend\DossierClassementList;
 use App\Livewire\Backend\ShowCourrier;
 use App\Models\Affectation;
 use App\Models\Courrier;
@@ -1071,10 +1072,10 @@ class CircuitCourrierTest extends TestCase
         $courrier = $this->courrier($service, ['statut' => 'archive']);
         $this->actingAs($admin);
 
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('ouvrirDecharge')
-            ->set('dechargeEmprunteurId', $emprunteur->id)
-            ->call('emettreDecharge')
+        Livewire::test(DossierClassementList::class)
+            ->call('ouvrirEmprunt', $courrier->id)
+            ->set('emprunteurId', $emprunteur->id)
+            ->call('emprunterOriginal')
             ->assertHasNoErrors();
 
         Notification::assertSentTo($emprunteur, CourrierNotification::class, fn ($n) => $n->action === 'decharge_emise');
@@ -1084,8 +1085,8 @@ class CircuitCourrierTest extends TestCase
         // administrateur pour que l'émetteur soit prévenu.
         $autreAdmin = $this->utilisateur('Administrateur');
         $this->actingAs($autreAdmin);
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->call('marquerDechargeRendue')
+        Livewire::test(DossierClassementList::class)
+            ->call('marquerOriginalRendu', $courrier->id)
             ->assertHasNoErrors();
 
         Notification::assertSentTo($admin, CourrierNotification::class, fn ($n) => $n->action === 'decharge_rendue');

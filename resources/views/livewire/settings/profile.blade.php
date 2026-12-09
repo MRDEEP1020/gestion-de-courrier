@@ -220,5 +220,6 @@
         </div>
 
         {{-- Retire « Supprimer mon compte », un administrateur désactivant un compte. --}}
+        <x-copie-poste />
     </x-settings.layout>
 </section>

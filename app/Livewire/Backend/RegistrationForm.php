@@ -155,9 +155,9 @@ class RegistrationForm extends Component
             $this->form->confidentialite = 2;
         }
 
-        // Pré-remplit la date du jour sans écraser une date déjà saisie.
+        // Pré-remplit la date et l'heure actuelles sans écraser une date déjà saisie.
         if ($this->form->date_mouvement === '') {
-            $this->form->date_mouvement = now()->format('Y-m-d');
+            $this->form->date_mouvement = now()->format('Y-m-d\TH:i');
         }
     }
 
@@ -369,9 +369,9 @@ class RegistrationForm extends Component
     // Applique la date et le pré-remplissage d'un brouillon, y compris quand l'OCR se termine après l'ouverture.
     private function appliquerBrouillon(CourrierBrouillon $brouillon): void
     {
-        // Propose la date du jour comme date de réception, que l'agent corrige si besoin.
-        $this->form->date_mouvement = self::dateDepuisTampon($brouillon->numero_tampon_detecte)
-            ?? now()->format('Y-m-d');
+        // Propose la date du tampon (sinon celle du jour) avec l'heure actuelle, que l'agent corrige si besoin.
+        $dateTampon = self::dateDepuisTampon($brouillon->numero_tampon_detecte);
+        $this->form->date_mouvement = $dateTampon ? $dateTampon.'T'.now()->format('H:i') : now()->format('Y-m-d\TH:i');
 
         $this->preremplirDepuisBrouillon($brouillon);
     }
@@ -620,15 +620,15 @@ class RegistrationForm extends Component
     }
 
     // Champs marqués « * » à l'étape « Informations » en plus des règles communes : à garder alignés avec la vue.
+    // Nom, e-mail, téléphone, RC et NIU de l'expéditeur facultatifs (demande du 2026-12-04).
     public const OBLIGATOIRES_ETAPE_INFORMATIONS = [
-        'expediteur_nom', 'expediteur_organisation', 'expediteur_telephone', 'expediteur_email',
-        'expediteur_rc', 'expediteur_niu', 'destinataire',
+        'expediteur_organisation', 'destinataire',
     ];
 
     // Noms lisibles des champs dans les messages (« Le champ e-mail de l'expéditeur est obligatoire »).
     private const LIBELLES_CHAMPS = [
         'sens' => 'sens', 'date_mouvement' => 'date de réception', 'objet' => 'objet du courrier',
-        'type_document' => 'type de document', 'sous_type_sinistre' => 'sous-type du sinistre',
+        'type_document' => 'type de document',
         'mode_reception' => 'mode de réception', 'service_id' => 'service', 'priorite' => 'priorité',
         'confidentialite' => 'confidentialité', 'destinataire' => 'destinataire',
         'expediteur_nom' => 'nom de l\'expéditeur', 'expediteur_organisation' => 'organisation',
@@ -640,8 +640,6 @@ class RegistrationForm extends Component
     public function validerEtapeInformations(): bool
     {
         $this->authorize('create', Courrier::class);
-
-        $this->form->sous_type_sinistre = $this->form->sous_type_sinistre ?: null;
 
         // Règles communes du courrier, plus les champs marqués « * » à cette étape (facultatifs ailleurs, ex. modification).
         $regles = [];
@@ -693,9 +691,6 @@ class RegistrationForm extends Component
 
             return;
         }
-
-        // Convertit le choix vide du sélecteur en valeur nulle.
-        $this->form->sous_type_sinistre = $this->form->sous_type_sinistre ?: null;
 
         // Efface la valeur saisie pour un sinistre quand le type n'en est plus un.
         if (! $this->form->estUnSinistre()) {
@@ -842,7 +837,7 @@ class RegistrationForm extends Component
 
                 return;
             }
-
+ 
             $destinataire = $service?->responsable;
             $libelleDestinataire = $service ? __('service :nom (responsable : :resp)', ['nom' => $service->nom, 'resp' => $destinataire?->name]) : null;
         }

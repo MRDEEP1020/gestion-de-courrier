@@ -26,7 +26,13 @@ class PrivilegeSeeder extends Seeder
             'courriers.accepter_transfert' => ['Accepter ou refuser un courrier transféré', 'Accepter (décharge numérotée) ou refuser avec un motif un courrier transféré à son service - son contenu reste masqué tant qu\'il n\'est pas accepté.', 'ecriture', ['Responsable de service', 'DG']],
             // Permet au responsable d'une entité de transmettre un courrier accepté à l'une de ses unités.
             'courriers.transmettre' => ['Transmettre un courrier à une unité rattachée', 'Transmettre un courrier accepté par son entité (ex. une Direction) à l\'une des unités placées directement sous elle, dont le chef le reçoit « À affecter ».', 'ecriture', ['Responsable de service', 'DG']],
-            'courriers.marquer_original_remis' => ['Marquer l\'original papier comme remis', 'Indiquer que l\'original papier d\'un courrier accepté par son service lui a bien été remis.', 'ecriture', ['Agent']],
+            'courriers.marquer_original_remis' => ['Suivre la remise des originaux papier', 'Suivre, dans « Décharges », la remise des originaux papier aux services qui ont accepté leurs courriers.', 'ecriture', ['Agent']],
+            // Décharge de groupe : n'importe qui de l'entité destinataire, ou d'une unité placée sous elle, signe à la réception de l'original.
+            'courriers.signer_decharge' => ['Signer la décharge d\'un courrier reçu par son entité', 'Signer, à la réception de l\'original papier, la décharge d\'un courrier accepté par son entité ou par une entité dont elle dépend. Une seule signature par courrier : la première la verrouille.', 'ecriture', ['Collaborateur', 'Responsable de service', 'DG']],
+            // Réserve le document de décharge à celui qui remet l'original (sa preuve de remise).
+            'courriers.voir_decharge' => ['Voir et imprimer la décharge', 'Ouvrir et imprimer le document de décharge d\'un courrier qu\'on peut consulter : preuve de la remise de l\'original papier.', 'lecture', ['Agent']],
+            // Vue d'ensemble des décharges de l'entité (signées par d'autres comprises), pour son responsable et ses membres.
+            'courriers.voir_toutes_decharges' => ['Voir toutes les décharges de son entité', 'Dans « Décharges », afficher tous les courriers de son entité ou des entités qui en dépendent, y compris ceux déjà signés par d\'autres personnes (filtre « Tous »).', 'lecture', ['Responsable de service', 'DG', 'Collaborateur']],
             'courriers.archiver' => ['Archiver un courrier', 'Archivage manuel (Module 9 - fonctionnalité pas encore implémentée, ce privilège ne fait donc rien pour l\'instant, même pour Administrateur).', 'ecriture', []],
             // Permet l'emprunt de l'original d'un courrier archivé, donné par défaut au responsable de service.
             'courriers.emettre_decharge' => ['Émettre une décharge', 'Enregistrer l\'emprunt (et le retour) de l\'original physique d\'un courrier archivé.', 'ecriture', ['Responsable de service']],
@@ -54,6 +60,7 @@ class PrivilegeSeeder extends Seeder
             'services.gerer' => ['Gérer les services', 'Créer/modifier/désactiver les services et directions (liste de référence, Module 1/3/6).', 'administratif', []],
             // Permet au chef de service et à ses collaborateurs de créer des dossiers, l'accès à un dossier étant défini par son créateur.
             'dossiers_classement.creer' => ['Créer un dossier de classement', 'Créer un dossier de classement personnalisé au sein de son service, en plus de l\'arborescence automatique (Module 3).', 'ecriture', ['Responsable de service', 'Collaborateur']],
+            'dossiers_classement.armoires' => ['Gérer les armoires', 'Créer, modifier et supprimer les armoires de la vue « Armoires ».', 'administratif', ['Responsable de service']],
             'dossiers_classement.gerer_tout' => ['Gérer tous les dossiers de classement', 'Voir, renommer, gérer les droits d\'accès et supprimer n\'importe quel dossier de classement, pas seulement ceux qu\'on a soi-même créés.', 'administratif', []],
             'privileges.gerer' => ['Gérer les privilèges', 'Assigner les privilèges existants à un profil ou à un utilisateur (le catalogue lui-même est fixe depuis le 2026-09-21).', 'administratif', []],
             // Réserve les tâches du jour au collaborateur par défaut, un responsable pouvant les recevoir individuellement.
@@ -65,6 +72,8 @@ class PrivilegeSeeder extends Seeder
             'organisation.deactivate' => ['Activer/désactiver une entité organisationnelle', 'Basculer le statut actif/inactif - aucune suppression physique n\'est possible (spec Organisation).', 'ecriture', []],
             'organisation.manage_users' => ['Gérer les utilisateurs d\'une entité organisationnelle', 'Rattacher/retirer un utilisateur, changer son rôle au sein d\'une entité.', 'ecriture', []],
             'organisation.manage_structure' => ['Gérer toute la structure organisationnelle', 'Équivalent à create+update+deactivate combinés, pour une délégation globale sans devoir assigner les 3 clés séparément.', 'administratif', []],
+            // Intérim d'un chef absent : le représentant accepte et affecte à sa place, avec ses droits, pour cette entité seulement.
+            'organisation.representants' => ['Désigner le représentant d\'un chef absent', 'Pendant l\'absence du chef d\'une entité (congé…), désigner la personne qui accepte, refuse et affecte les courriers à sa place jusqu\'à son retour.', 'administratif', []],
             // Pilote chaque entrée de menu par un privilège, donné aux profils qui la voyaient déjà.
             'dashboard.voir' => ['Voir le tableau de bord', 'Accéder au tableau de bord (page d\'accueil après connexion).', 'lecture', ['Agent', 'DG', 'Responsable de service', 'Collaborateur']],
             'courriers.numeriser' => ['Numériser un courrier', 'Accéder à "Numérisation & OCR" (scan d\'abord, dossier surveillé) et re-numériser un courrier existant.', 'ecriture', ['Agent']],
@@ -80,7 +89,6 @@ class PrivilegeSeeder extends Seeder
             'statistiques.rapports_decharges' => ['Rapports : décharges', 'Générer les rapports des décharges (remise de l\'original, signature de la réception) et des emprunts d\'archives.', 'lecture', []],
             'statistiques.rapports_dossiers' => ['Rapports : dossiers de classement', 'Générer le rapport des dossiers de classement accessibles.', 'lecture', []],
             'administration.automatisation' => ['Gérer l\'automatisation', 'Accéder à "Automatisation" (page à venir).', 'administratif', []],
-            'administration.workflows' => ['Gérer les workflows', 'Accéder à "Workflows" (page à venir).', 'administratif', []],
             // Tient la description à jour, la page n'étant plus un espace réservé.
             'administration.sla' => ['Gérer les paramètres système', 'Accéder à "Paramètres système" (numéro de référence, délais SLA par type, listes de référence).', 'administratif', []],
             // Réserve la configuration du dossier surveillé à l'administrateur.
@@ -188,5 +196,7 @@ class PrivilegeSeeder extends Seeder
         Privilege::whereIn('cle', ['courriers.voir_dga', 'courriers.dga_valider_service', 'courriers.envoyer_direct_service', 'administration.delegation_dga'])->delete();
         // Supprime la clé de téléchargement, un document se consultant en aperçu sécurisé.
         Privilege::where('cle', 'courriers.telecharger')->delete();
+        // Supprime la clé des workflows, dont l'entrée de menu « à venir » a été retirée.
+        Privilege::where('cle', 'administration.workflows')->delete();
     }
 }

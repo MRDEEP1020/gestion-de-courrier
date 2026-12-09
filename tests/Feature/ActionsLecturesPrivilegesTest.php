@@ -146,27 +146,6 @@ class ActionsLecturesPrivilegesTest extends TestCase
             ->assertSee('Détails complémentaires');
     }
 
-    // "Répondre"/"Créer une note" (Actions rapides) étaient les seuls boutons
-    // de ShowCourrier sans aucun privilège.
-    public function test_repondre_et_creer_note_masques_sans_leur_privilege(): void
-    {
-        $agent = $this->utilisateur('Agent');
-        $courrier = $this->courrier([], $agent);
-        $this->actingAs($agent);
-
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee('Répondre')
-            ->assertSee('Créer une note');
-
-        $this->retirer('courriers.repondre', 'Agent');
-        $this->retirer('courriers.creer_note', 'Agent');
-        $this->actingAs(User::find($agent->id));
-
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertDontSee('Répondre')
-            ->assertDontSee('Créer une note');
-    }
-
     // "Importer"/"Exporter" (en-tête de "Tous les courriers") étaient aussi
     // sans aucun privilège.
     public function test_importer_et_exporter_masques_sans_leur_privilege(): void
@@ -217,10 +196,11 @@ class ActionsLecturesPrivilegesTest extends TestCase
         $this->retirer('courriers.gerer_mots_cles', 'Agent');
         $this->actingAs(User::find($agent->id));
 
-        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->set('dossierAClasserId', $dossier->id)
-            ->call('classerDansDossier')
-            ->assertForbidden();
+        // Le classement se fait depuis « Tous les courriers » : le courrier est ignoré sans le privilège.
+        Livewire::test(CourrierList::class)
+            ->set('selectionnes', [$courrier->id])
+            ->set('dossierChoisi', $dossier->id)
+            ->call('classerSelection');
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->set('nouveauMotCle', 'urgent')

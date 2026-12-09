@@ -11,6 +11,7 @@
         <x-skeleton.page />
         {{-- Invite à activer les notifications de bureau tant que ce navigateur ne les a pas autorisées (comme WhatsApp Web). --}}
         <x-push-banniere />
+        <x-copie-poste banniere />
         {{-- Signale un planificateur arrêté, qui coupe alertes, relances, archivage et contrôles sans erreur visible. --}}
         @if (auth()->user()?->hasPrivilege('administration.audit') && ! App\Services\EtatSysteme::planificateurActif())
             <flux:callout variant="danger" icon="exclamation-triangle" class="mb-6">
@@ -35,7 +36,10 @@
                 <flux:callout.text>{{ __('Mot de passe renouvelé.') }}</flux:callout.text>
             </flux:callout>
         @endif
-        {{ $slot }}
+        {{-- Contenu propre à la page : app.js en garde l'empreinte (sa forme, sans texte) pour le squelette du prochain passage. --}}
+        <div data-contenu-page>
+            {{ $slot }}
+        </div>
     </flux:main>
 </x-layouts::app.sidebar>
 @endif

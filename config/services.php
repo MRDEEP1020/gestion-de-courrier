@@ -51,6 +51,11 @@ return [
     ],
 
     // Réglages de la copie de secours sur le PC en ZIP chiffrés, désactivée sans dossier ni mot de passe.
+    // Copie, sur l'ordinateur de chacun, des fichiers qu'il a ajoutés et de ses dossiers (Paramètres › Mon profil).
+    'copie_poste' => [
+        'active' => (bool) env('COPIE_POSTE', true),
+    ],
+
     'sauvegarde_locale' => [
         'dossier' => env('GEC_SAUVEGARDE_DOSSIER'),
         'mot_de_passe' => env('GEC_SAUVEGARDE_MOT_DE_PASSE'),
@@ -61,6 +66,12 @@ return [
     // Dossier de données du stockage objet, pour afficher l'espace libre, vide pour un stockage cloud.
     'stockage' => [
         'chemin_disque' => env('STOCKAGE_CHEMIN_DISQUE'),
+    ],
+
+    // Adresse FastCGI du PHP qui sert le site (127.0.0.1:9086 avec Herd, /run/php/php8.4-fpm.sock sur le serveur) :
+    // « gec:prechauffer » y charge le code en mémoire. Vide : rien n'est préchauffé.
+    'prechauffage' => [
+        'fastcgi' => env('PRECHAUFFAGE_FASTCGI'),
     ],
 
     // Clé de chiffrement des fichiers au repos, à conserver hors du serveur, l'ancienne clé passant dans la liste des clés précédentes.

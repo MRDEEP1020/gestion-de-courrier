@@ -2,7 +2,7 @@
    Laravel recopie ces règles dans l'attribut style de chaque élément (les messageries ignorent souvent <style>).
    Couleurs : bleu marine #15296B, or #D4A72C ; texte #000000 / #404040 seulement. */
 
-/* Police : Kumbh Sans quand la messagerie la charge, sinon Segoe UI (Outlook Windows) ou Arial. */
+/* Police : Arial Nova quand le poste l'a, sinon Arial, comme dans l'application. */
 body,
 table,
 td,
@@ -15,7 +15,7 @@ span,
 strong,
 div,
 li {
-    font-family: 'Kumbh Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Arial Nova', Arial, 'Segoe UI', Roboto, Helvetica, sans-serif;
 }
 
 body {

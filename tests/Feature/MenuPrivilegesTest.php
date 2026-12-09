@@ -53,8 +53,8 @@ class MenuPrivilegesTest extends TestCase
             // « Mes courriers » au menu à la place de « Tous les courriers »
             // (nouvelle clé courriers.menu_tous_les_courriers, sans l'Agent).
             'Agent' => [
-                'voit' => ['Tableau de bord', 'Mes courriers', 'Enregistrer un courrier', 'Numérisation & OCR', 'Tous les dossiers', 'Archives', 'Notifications'],
-                'pas' => ['Tous les courriers', 'Transferts', 'Affectations', 'Créer un dossier', 'Configuration', 'Rapports', 'Recherche avancée'],
+                'voit' => ['Tableau de bord', 'Mes courriers', 'Enregistrer un courrier', 'Numérisation & OCR', 'Dossiers', 'Armoires', 'Notifications'],
+                'pas' => ['Tous les courriers', 'Transferts', 'Affectations', 'Créer un dossier', 'Tous les dossiers', 'Configuration', 'Rapports', 'Recherche avancée'],
             ],
             // "Transferts" retiré pour tous le 2026-09-24 (page supprimée,
             // doublon de "Tous les courriers" que ces profils voient déjà).
@@ -64,7 +64,7 @@ class MenuPrivilegesTest extends TestCase
             // la session sans entrée de changelog ; journalisé
             // rétroactivement en corrigeant ce test.
             'Collaborateur' => [
-                'voit' => ['Tableau de bord', 'Tous les courriers', 'Créer un dossier', 'Archives'],
+                'voit' => ['Tableau de bord', 'Tous les courriers', 'Dossiers', 'Armoires'],
                 'pas' => ['Transferts', 'Enregistrer un courrier', 'Numérisation & OCR', 'Affectations', 'Configuration', 'Rapports'],
             ],
             'Responsable de service' => [

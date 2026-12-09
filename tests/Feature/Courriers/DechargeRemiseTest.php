@@ -59,27 +59,36 @@ class DechargeRemiseTest extends TestCase
         return [$agent, User::find($responsable->id), $courrier->refresh(), $transfert];
     }
 
-    public function test_la_decharge_imprimable_est_un_pdf_pour_qui_voit_le_courrier(): void
+    // La décharge est la preuve de remise de l'agent : l'entité qui reçoit ne l'ouvre pas.
+    public function test_la_decharge_imprimable_est_un_pdf_reserve_a_lagent(): void
     {
-        [$agent, $responsable, , $transfert] = $this->transfertAccepte();
+        [$agent, $responsable, $courrier, $transfert] = $this->transfertAccepte();
 
-        foreach ([$agent, $responsable] as $utilisateur) {
-            $this->actingAs($utilisateur)
-                ->get(route('transferts.decharge', $transfert))
-                ->assertOk()
-                ->assertHeader('content-type', 'application/pdf');
-        }
+        $this->actingAs($agent)
+            ->get(route('transferts.decharge', $transfert))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($responsable)
+            ->get(route('transferts.decharge', $transfert))
+            ->assertForbidden();
+
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->assertDontSee(__('Imprimer la décharge'))
+            ->assertDontSee($transfert->numero_decharge.'</div>', false)
+            ->assertDontSeeHtml(e(route('transferts.decharge', $transfert)));
     }
 
     public function test_la_decharge_reprend_les_noms_le_numero_et_la_designation(): void
     {
-        [$agent, $responsable, $courrier, $transfert] = $this->transfertAccepte();
+        [$agent, , $courrier, $transfert] = $this->transfertAccepte();
         $transfert->load('service', 'transferePar', 'decidePar', 'originalRemisPar');
 
         $html = view('pdf.decharge-remise', ['transfert' => $transfert, 'courrier' => $courrier->load('piecesJointes')])->render();
 
         $this->assertStringContainsString('DÉCHARGE N° '.$transfert->numero_decharge, $html);
-        $this->assertStringContainsString('Je soussigné(e), <strong>'.e($responsable->name).'</strong>', $html);
+        // Laisse le nom en pointillés tant que personne de l'entité n'a signé.
+        $this->assertStringContainsString('Je soussigné(e), <strong>…………………………………………</strong>, pour le compte de <strong>Service Trésorerie</strong>', $html);
         $this->assertStringContainsString('reconnais avoir reçu de <strong>'.e($agent->name).'</strong>', $html);
         $this->assertStringContainsString($courrier->numero_reference, $html);
         $this->assertStringContainsString('TBS SARL', $html);
@@ -130,8 +139,9 @@ class DechargeRemiseTest extends TestCase
     }
 
     // (« only the person receiving the doc should sign, the agent
-    // shouldn't sign ») — l'accueil confirme la remise sans signer ; seul le
-    // destinataire signe, et la décharge n'a qu'un cadre de signature.
+    // shouldn't sign ») — décharge de groupe (2026-12-08) : l'accueil ne
+    // confirme plus rien ; la personne de l'entité qui reçoit l'original signe,
+    // ce qui vaut remise, et la décharge n'a qu'un cadre de signature.
     public function test_seul_le_destinataire_signe_et_son_nom_figure_sur_la_decharge(): void
     {
         [$agent, $responsable, $courrier, $transfert] = $this->transfertAccepte();
@@ -140,28 +150,21 @@ class DechargeRemiseTest extends TestCase
 
         $this->actingAs($agent);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee(__('Remise à confirmer'))
-            ->assertSee(__('Confirmer la remise'))
-            ->assertDontSee(__('Signer et confirmer la remise'))
-            ->assertDontSee(__('Votre signature'))
-            ->call('marquerOriginalRemis')
-            ->assertDispatched('modal-close');
-
-        // La remise par l'accueil n'est pas une signature.
-        $html = $this->htmlDecharge($transfert, $courrier);
-        $this->assertStringNotContainsString('<div class="signature">'.e($agent->name).'</div>', $html);
-        $this->assertStringContainsString('Confirmée par '.e($agent->name), $html);
-        $this->assertStringContainsString('Remise confirmée dans GEC - sans signature', $html);
+            ->assertSee(__('En attente de la décharge'))
+            ->assertDontSee(__('Confirmer la remise'))
+            ->assertDontSeeHtml('data-modal="signer-reception-modal"');
 
         $this->actingAs($responsable);
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->assertSeeHtml('data-modal="signer-reception-modal"')
             ->call('signerReceptionOriginal')
             ->assertDispatched('modal-close')
-            ->assertSee(__('Signée par le destinataire'));
+            ->assertSee(__('Signée à la réception'));
 
         $transfert->refresh();
         $this->assertSame($responsable->id, $transfert->reception_signee_par_id);
+        $this->assertNotNull($transfert->original_remis_le, 'la signature vaut remise');
+        $this->assertNull($transfert->original_remis_par_id);
         $this->assertSame(1, CourrierHistorique::where('courrier_id', $courrier->id)->where('action', 'reception_original_signee')->count());
 
         $html = $this->htmlDecharge($transfert, $courrier);
@@ -169,6 +172,10 @@ class DechargeRemiseTest extends TestCase
         $this->assertSame(1, substr_count($html, '<div class="signature">'));
         $this->assertStringContainsString('<div class="signature">'.e($responsable->name).'</div>', $html);
         $this->assertStringNotContainsString('<div class="signature">'.e($agent->name).'</div>', $html);
+        // Donne son titre au chef quand c'est lui qui signe.
+        $this->assertStringContainsString('Je soussigné(e), <strong>'.e($responsable->name).'</strong>, Responsable <strong>Service Trésorerie</strong>', $html);
+        $this->assertStringContainsString('Remis contre la signature ci-contre', $html);
+        $this->assertStringContainsString('Remis contre signature de la décharge le', $html);
         $this->assertStringNotContainsString('……… / ……… / …………', $html, 'dates et heures remplies');
     }
 
@@ -206,7 +213,7 @@ class DechargeRemiseTest extends TestCase
 
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
             ->assertSee(__('N° :numero', ['numero' => $transfert->numero_decharge]))
-            ->assertSee(__('Original à remettre'))
+            ->assertSee(__('À décharger'))
             ->assertSee(__('Imprimer la décharge'))
             ->assertSeeHtml(e(route('transferts.decharge', $transfert)));
     }

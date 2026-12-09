@@ -23,32 +23,32 @@
 <style>
 @include('pdf.partials.police')
     @page { margin: 28px 30px 44px; }
-    body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 9px; color: #000; background: #FFFFFF; }
-    .bandeau { background: {{ $marine }}; color: #FFFFFF; padding: 16px 20px; border-bottom: 4px solid {{ $or }}; }
-    .bandeau h1 { font-size: 19px; margin: 0 0 4px; }
-    .bandeau p { margin: 0; color: #DCE3F5; font-size: 9px; line-height: 1.5; }
+    body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 12.5px; color: #000; background: #FFFFFF; }
+    .bandeau { padding: 0 0 14px; border-bottom: 4px solid {{ $or }}; }
+    .bandeau h1 { font-size: 23px; margin: 0 0 4px; color: {{ $marine }}; }
+    .bandeau p { margin: 0; color: #404040; font-size: 11.5px; line-height: 1.5; }
     .bandeau td { vertical-align: middle; }
-    .bandeau .logo { width: 92px; padding-right: 14px; }
-    .bandeau .logo img { height: 40px; }
-    h2 { font-size: 12px; color: {{ $marine }}; margin: 20px 0 8px; padding-left: 7px; border-left: 4px solid {{ $or }}; }
+    .bandeau .logo { width: 160px; padding-right: 16px; }
+    .bandeau .logo img { height: 48px; }
+    h2 { font-size: 16px; color: {{ $marine }}; margin: 16px 0 8px; padding-left: 8px; border-left: 4px solid {{ $or }}; }
     table { width: 100%; border-collapse: collapse; }
     .carte { background: #FAF7F0; padding: 9px 10px; border: 1px solid #EAE1CE; }
-    .carte .l { font-size: 7px; text-transform: uppercase; letter-spacing: .6px; color: #404040; }
-    .carte .v { font-size: 20px; font-weight: bold; margin-top: 3px; }
+    .carte .l { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: #404040; }
+    .carte .v { font-size: 25px; font-weight: bold; margin-top: 3px; }
     .espace { width: 8px; }
     .graphe { border: 1px solid #EAE1CE; padding: 10px 12px; vertical-align: top; }
-    .graphe h3 { font-size: 8px; text-transform: uppercase; letter-spacing: .6px; margin: 0 0 8px; color: #000; }
+    .graphe h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; margin: 0 0 8px; color: #000; }
     .piste { background: #EEF1F6; height: 8px; }
     .barre { height: 8px; }
     .empile td { height: 10px; padding: 0; border: 0; }
-    td.c { padding: 3px 4px 3px 0; font-size: 8px; }
-    td.val { text-align: right; font-weight: bold; padding-left: 5px; font-size: 8px; }
+    td.c { padding: 3px 4px 3px 0; font-size: 11.5px; }
+    td.val { text-align: right; font-weight: bold; padding-left: 5px; font-size: 11.5px; white-space: nowrap; }
     .tableau th { text-align: left; background: #F3EDE0; color: #404040; padding: 4px 6px; border-bottom: 1px solid #EAE1CE; }
     .tableau td { padding: 4px 6px; border-bottom: 1px solid #EEE7D6; }
     .tableau td.n, .tableau th.n { text-align: right; }
     .section { page-break-inside: avoid; }
-    .note { color: #404040; font-size: 8px; margin-top: 6px; }
-    .pied { position: fixed; bottom: -28px; left: 0; right: 0; text-align: center; font-size: 7px; color: #64748B; }
+    .note { color: #404040; font-size: 11px; margin-top: 6px; }
+    .pied { position: fixed; bottom: -28px; left: 0; right: 0; text-align: center; font-size: 10px; color: #64748B; }
     .pied .page:after { content: counter(page); }
 </style>
 </head>
@@ -56,7 +56,7 @@
     <div class="pied">GEC · {{ __('Analyse et rapport') }} · {{ $entete['le'] }} · {{ __('Page') }} <span class="page"></span></div>
 
     <div class="bandeau"><table><tr>
-        <td class="logo"><img src="{{ public_path('images/nsia-logo-hd.png') }}" alt="NSIA Assurances"></td>
+        <td class="logo"><img src="{{ public_path('images/nsia-logo-clair.png') }}" alt="NSIA Assurances"></td>
         <td>
             <h1>{{ __('Analyse et rapport GEC') }}</h1>
             <p>{{ __('Période') }} : {{ $entete['periode'] }} · {{ __('Service') }} : {{ $entete['service'] }} · {{ __('Autres filtres') }} : {{ $entete['filtres'] ?: __('Aucun') }}<br>
@@ -117,7 +117,7 @@
     <h2 style="page-break-before: always">{{ __('Détail des chiffres') }}</h2>
     @foreach ($tableaux as $section)
         <div class="section">
-            <h3 style="font-size: 9px; color: {{ $marine }}; margin: 12px 0 4px">{{ $section['titre'] }}</h3>
+            <h3 style="font-size: 13px; color: {{ $marine }}; margin: 14px 0 5px">{{ $section['titre'] }}</h3>
             @if ($section['lignes'] === [])
                 <p class="note">{{ __('Aucune donnée.') }}</p>
             @else

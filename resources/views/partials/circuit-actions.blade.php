@@ -42,7 +42,7 @@
     </flux:modal.trigger>
 @endif
 
-{{-- Gère la décharge : remise de l'original par l'accueil, signature de la réception par le service. --}}
+{{-- Gère la décharge : signature par la personne de l'entité qui reçoit l'original (ou, pour une ancienne décharge, remise confirmée par l'accueil). --}}
 @if ($transfertCircuit?->estAccepte() && $this->peutMarquerOriginalRemis)
     <flux:modal.trigger name="remise-original-modal">
         <flux:button variant="primary" icon="document-check">{{ __('Marquer l\'original comme remis') }}</flux:button>
@@ -50,7 +50,7 @@
 @endif
 @if ($transfertCircuit?->estAccepte() && $this->peutSignerReception)
     <flux:modal.trigger name="signer-reception-modal">
-        <flux:button variant="primary" icon="pencil-square">{{ __('Signer la réception') }}</flux:button>
+        <flux:button variant="primary" icon="pencil-square">{{ __('Signer la décharge') }}</flux:button>
     </flux:modal.trigger>
 @endif
 

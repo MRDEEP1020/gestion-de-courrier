@@ -10,22 +10,163 @@ import './ocr-navigateur';
 (() => {
     const ecran = () => document.getElementById('chargement-page');
     const cacher = () => ecran()?.classList.remove('est-visible');
-    const debut = performance.now();
     let minuteurNavigation = null;
 
-    const finDeChargement = () => setTimeout(cacher, Math.max(0, 350 - (performance.now() - debut)));
-    document.readyState === 'complete' ? finDeChargement() : window.addEventListener('load', finDeChargement, { once: true });
+    // Cache l'écran dès que la page est lisible, sans attendre les images ni les polices (2026-12-03 : « takes too much time »).
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', cacher, { once: true }) : cacher();
 
     // Demande du 2026-11-27 : des squelettes de chargement partout. L'écran plein page ne reste que pour le premier chargement ;
     // un changement de page montre le squelette de la page (le menu reste visible) et une action Livewire lente
     // transforme en squelette le composant qui se recharge.
     const squeletteDePage = () => document.getElementById('squelette-page');
 
-    // Montre le squelette de la page si la suivante tarde plus de 80 ms.
-    document.addEventListener('livewire:navigate', () => {
+    // Demande du 2026-12-03 (« skeleton should resemble the page it is in ») : le squelette a la forme de la page demandée.
+    // En quittant une page, on garde son « empreinte » : sa vraie disposition, tous les textes remplacés par des x, sans
+    // attribut ni action. Au prochain passage, le squelette est cette empreinte ; sinon, celui dessiné pour la page.
+    // Rapidité (2026-12-03, « the loading skeleton takes too much time ») : une entrée de stockage par page (on ne relit
+    // ni ne réécrit plus toutes les empreintes), copie immédiate mais traitement quand le navigateur est libre, feuilles
+    // marquées d'avance (pas de sélecteur :has coûteux) et une seule animation pour toute l'empreinte.
+    const PREFIXE = 'gec-empreinte:';
+    const INDEX = 'gec-empreintes-index';
+    const MAX_EMPREINTES = 25;
+    const TAILLE_MAX = 300000;
+    const cleDePage = (chemin) => chemin.replace(/\/\d+(?=\/|$)/g, '/#');
+    const quandLibre = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 200));
+
+    const lireIndex = () => {
+        try {
+            return JSON.parse(sessionStorage.getItem(INDEX) || '{}');
+        } catch {
+            return {};
+        }
+    };
+
+    // Les empreintes d'un compte ne servent pas à la personne suivante sur ce poste.
+    if (!document.body?.hasAttribute('data-gec-connecte')) {
+        try {
+            Object.keys(sessionStorage).filter((c) => c.startsWith(PREFIXE) || c === INDEX || c === 'gec-empreintes')
+                .forEach((c) => sessionStorage.removeItem(c));
+        } catch { /* stockage indisponible */ }
+    }
+
+    const ATTRIBUTS_GARDES = new Set(['class', 'style', 'colspan', 'rowspan']);
+
+    // Transforme une copie de la page en empreinte : sa forme seule, sans texte réel ni action.
+    function traiterEtGarder(copie, cle) {
+        try {
+            // Rien d'invisible ni d'actif : scripts, fenêtres, menus déroulants, champs cachés.
+            copie.querySelectorAll('script, style, template, noscript, dialog, [popover], [data-flux-modal], input[type="hidden"], .sr-only')
+                .forEach((n) => n.remove());
+
+            // Quelques lignes suffisent à donner la forme d'une liste.
+            copie.querySelectorAll('tbody, ul, ol').forEach((liste) => [...liste.children].slice(12).forEach((n) => n.remove()));
+
+            // Images et icônes : une case de même taille.
+            copie.querySelectorAll('svg, img, canvas, video, iframe').forEach((n) => {
+                const caseVide = document.createElement('span');
+                caseVide.setAttribute('class', `inline-block ${n.getAttribute('class') ?? ''}`);
+                n.replaceWith(caseVide);
+            });
+
+            // Textes remplacés par des x (même longueur, pour la même mise en page) ; commentaires retirés.
+            const marcheur = document.createTreeWalker(copie, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT);
+            const aRetirer = [];
+            while (marcheur.nextNode()) {
+                const noeud = marcheur.currentNode;
+                if (noeud.nodeType === Node.COMMENT_NODE) aRetirer.push(noeud);
+                else noeud.nodeValue = noeud.nodeValue.slice(0, 300).replace(/\S/g, 'x');
+            }
+            aRetirer.forEach((n) => n.remove());
+
+            // Ni action ni composant : sans attribut, un lien ou un bouton ne fait plus rien (il garde sa forme) ;
+            // balises personnalisées et formulaires deviennent de simples blocs. Les feuilles deviennent des barres grises.
+            [...copie.querySelectorAll('*')].reverse().forEach((el) => {
+                [...el.attributes].forEach((a) => { if (!ATTRIBUTS_GARDES.has(a.name)) el.removeAttribute(a.name); });
+
+                let cible = el;
+                if (el.tagName.includes('-') || el.tagName === 'FORM') {
+                    cible = document.createElement('div');
+                    [...el.attributes].forEach((a) => cible.setAttribute(a.name, a.value));
+                    cible.append(...el.childNodes);
+                    el.replaceWith(cible);
+                } else if (el.tagName === 'BUTTON') {
+                    el.setAttribute('type', 'button');
+                    el.setAttribute('tabindex', '-1');
+                }
+
+                if (cible.childElementCount === 0 && !['BR', 'HR'].includes(cible.tagName)) cible.classList.add('sq-f');
+            });
+
+            const html = copie.innerHTML;
+            if (html.length > TAILLE_MAX) return;
+
+            const index = lireIndex();
+            index[cle] = Date.now();
+            sessionStorage.setItem(PREFIXE + cle, html);
+
+            // Garde les plus récentes seulement.
+            Object.keys(index).sort((a, b) => index[b] - index[a]).slice(MAX_EMPREINTES).forEach((c) => {
+                delete index[c];
+                sessionStorage.removeItem(PREFIXE + c);
+            });
+            sessionStorage.setItem(INDEX, JSON.stringify(index));
+        } catch {
+            // Stockage plein ou indisponible : le squelette dessiné prendra le relais.
+        }
+    }
+
+    // Copie la page quittée tout de suite (avant qu'elle soit remplacée), la traite plus tard ou tout de suite.
+    function prendreEmpreinte(maintenant = false) {
+        const contenu = document.querySelector('[data-contenu-page]');
+        if (!contenu) return;
+
+        const copie = contenu.cloneNode(true);
+        const cle = cleDePage(window.location.pathname);
+        maintenant ? traiterEtGarder(copie, cle) : quandLibre(() => traiterEtGarder(copie, cle), { timeout: 2000 });
+    }
+
+    // Montre l'empreinte de la page demandée, ou à défaut le squelette dessiné pour elle (motif vide : générique, en dernier).
+    function montrerSquelette(chemin) {
+        const zone = squeletteDePage();
+        if (!zone) return;
+
+        let empreinte = null;
+        try { empreinte = sessionStorage.getItem(PREFIXE + cleDePage(chemin)); } catch { /* stockage indisponible */ }
+
+        const zoneEmpreinte = zone.querySelector('[data-empreinte]');
+        const zoneDessin = zone.querySelector('[data-squelette-choisi]');
+
+        if (empreinte && zoneEmpreinte) {
+            zoneEmpreinte.innerHTML = empreinte;
+            zoneEmpreinte.classList.remove('hidden');
+            zoneDessin?.replaceChildren();
+        } else {
+            zoneEmpreinte?.classList.add('hidden');
+            const variantes = [...(document.getElementById('squelettes-dessines')?.content.querySelectorAll('[data-squelette]') ?? [])];
+            const choisi = variantes.find((s) => new RegExp(s.dataset.motif).test(chemin));
+            if (choisi && zoneDessin) {
+                const copie = choisi.cloneNode(true);
+                copie.classList.remove('hidden');
+                zoneDessin.replaceChildren(copie);
+            }
+        }
+
+        zone.scrollTop = 0;
+        zone.classList.remove('hidden');
+    }
+
+    // Garde l'empreinte de la page quittée, puis montre le squelette de la suivante si elle tarde plus de 80 ms.
+    document.addEventListener('livewire:navigate', (evenement) => {
+        prendreEmpreinte();
+        const cible = evenement.detail?.url;
+        const chemin = cible instanceof URL ? cible.pathname : new URL(String(cible ?? window.location.href), window.location.origin).pathname;
+
         clearTimeout(minuteurNavigation);
-        minuteurNavigation = setTimeout(() => squeletteDePage()?.classList.remove('hidden'), 80);
+        minuteurNavigation = setTimeout(() => montrerSquelette(chemin), 80);
     });
+
+    // Une page quittée autrement (rechargement, lien classique) garde aussi son empreinte, tout de suite.
+    window.addEventListener('pagehide', () => prendreEmpreinte(true));
     document.addEventListener('livewire:navigated', () => {
         clearTimeout(minuteurNavigation);
         // La nouvelle page arrive avec son propre squelette caché ; le filet couvre une page sans ce squelette.
@@ -71,6 +212,8 @@ import './ocr-navigateur';
 })();
 
 // Affiche le compte à rebours du chronomètre dans le navigateur, recalé sur l'heure du serveur.
+import './copie-poste';
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('chronometre', () => ({
         etat: 'ok', // ok | risque | retard | fige | fige_retard

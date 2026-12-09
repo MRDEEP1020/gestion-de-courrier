@@ -207,7 +207,8 @@ class Courrier extends Model
             'conserver_jusqua' => 'date',
             'prolongation_annees' => 'integer',
             'gel_juridique' => 'boolean',
-            'date_mouvement' => 'date',
+            // Date et heure de réception (2026-12-04) ; les délais partent toujours du début de cette journée.
+            'date_mouvement' => 'datetime',
             'echeance' => 'date',
             'date_limite' => 'date',
             'chrono_debut_le' => 'datetime',
@@ -388,11 +389,27 @@ class Courrier extends Model
     public function impliqueUtilisateur(User $user): bool
     {
         return $this->destinataire_transfert_id === $user->id
-            || $this->service?->responsable_id === $user->id
+            // Inclut le représentant désigné pendant l'absence du chef.
+            || ($this->service?->estDirigePar($user) ?? false)
             // Inclut le responsable d'une entité au-dessus, qui suit aussi ce courrier.
             || ($this->service_id !== null && in_array($this->service_id, $user->idsServicesSupervises(), true))
+            || ($this->service_id !== null && in_array($this->service_id, $user->idsServicesSupervisesEnRepresentation(), true))
             || $this->affectationCourante?->user_id === $user->id
+            // Inclut la personne qui a signé la décharge.
+            || $this->dernierTransfert?->reception_signee_par_id === $user->id
             || $this->estCreeParUtilisateur($user);
+    }
+
+    // « 04/12/2026 à 10:30 » ; la date seule pour un ancien courrier enregistré sans heure (00:00).
+    public function dateReceptionAffichee(): string
+    {
+        if ($this->date_mouvement === null) {
+            return '-';
+        }
+
+        return $this->date_mouvement->format('H:i') === '00:00'
+            ? $this->date_mouvement->format('d/m/Y')
+            : $this->date_mouvement->format('d/m/Y').' '.__('à').' '.$this->date_mouvement->format('H:i');
     }
 
     // Donne l'échéance du chronomètre, fixée par le responsable ou à la fin de la date limite.
@@ -477,6 +494,14 @@ class Courrier extends Model
                     }
                 }
 
+                // Inclut l'entité dont l'utilisateur remplace le chef absent, et les unités placées sous elle.
+                if (! empty($servicesRepresentes = $user->idsServicesSupervisesEnRepresentation())) {
+                    $q->orWhereIn('service_id', $servicesRepresentes);
+                }
+
+                // Inclut les courriers dont l'utilisateur a signé la décharge.
+                $q->orWhereHas('dernierTransfert', fn ($q) => $q->where('reception_signee_par_id', $user->id));
+
                 if ($user->hasPrivilege('courriers.voir_propre')) {
                     $q->orWhereHas('historiques', fn ($q) => $q->where('action', 'creation')->where('auteur_id', $user->id));
                 }
@@ -506,6 +531,9 @@ class Courrier extends Model
                 ->orWhere('destinataire_transfert_id', $user->id)
                 ->orWhereHas('service', fn ($q) => $q->where('responsable_id', $user->id))
                 ->when(! empty($user->idsServicesSupervises()), fn ($q) => $q->orWhereIn('service_id', $user->idsServicesSupervises()))
+                ->when(! empty($user->idsServicesRepresentes()), fn ($q) => $q->orWhereIn('service_id', $user->idsServicesRepresentes()))
+                ->when(! empty($user->idsServicesSupervisesEnRepresentation()), fn ($q) => $q->orWhereIn('service_id', $user->idsServicesSupervisesEnRepresentation()))
+                ->orWhereHas('dernierTransfert', fn ($q) => $q->where('reception_signee_par_id', $user->id))
                 ->orWhereHas('affectationCourante', fn ($q) => $q->where('user_id', $user->id))
                 ->orWhereHas('historiques', fn ($q) => $q->where('action', 'creation')->where('auteur_id', $user->id))
                 ->orWhereHas('dossierClassement', fn ($q) => $q

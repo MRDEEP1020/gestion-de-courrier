@@ -107,7 +107,7 @@
                                 @endif
                             </flux:field>
 
-                            <flux:input type="date" wire:model="form.date_mouvement" :label="__('Date de réception')" required label:class="champ-obligatoire" />
+                            <flux:input type="datetime-local" wire:model="form.date_mouvement" :label="__('Date de réception')" required label:class="champ-obligatoire" />
 
                             <flux:select wire:model="form.priorite" :label="__('Priorité')" required label:class="champ-obligatoire">
                                 <flux:select.option value="basse">{{ __('Basse') }}</flux:select.option>
@@ -129,12 +129,6 @@
                                 @foreach (range(1, \App\Models\User::niveauConfidentialiteMax()) as $niveau)
                                     <flux:select.option value="{{ $niveau }}">{{ __('Niveau :n', ['n' => $niveau]) }}</flux:select.option>
                                 @endforeach
-                            </flux:select>
-
-                            <flux:select wire:model="form.sous_type_sinistre" :label="__('Sous-type (si sinistre)')" placeholder="{{ __('Sans objet') }}">
-                                <flux:select.option value="">{{ __('Sans objet') }}</flux:select.option>
-                                <flux:select.option value="materiel">{{ __('Matériel') }}</flux:select.option>
-                                <flux:select.option value="corporel">{{ __('Corporel') }}</flux:select.option>
                             </flux:select>
 
                             <flux:field>

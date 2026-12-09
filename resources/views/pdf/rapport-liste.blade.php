@@ -4,47 +4,39 @@
 <meta charset="utf-8">
 <title>{{ $entete['titre'] }}</title>
 @php
-    $marine = '#15296B'; $or = '#D4A72C'; $rouge = '#DC2626';
+    $marine = '#15296B'; $or = '#D4A72C';
 
-    // Une seule page A4 (demande du 2026-11-26) : le texte est le plus grand possible, et se resserre quand il y a
-    // beaucoup de lignes. [taille du texte, marge des cellules, longueur maximale de l'objet, hauteur du bandeau et des chiffres].
-    $n = count($lignes);
-    [$taille, $marge, $longueurObjet, $echelle] = match (true) {
-        $n <= 8 => [10, 6, 90, 1.0],
-        $n <= 14 => [9, 4.5, 70, 0.92],
-        $n <= 20 => [8, 3.5, 55, 0.84],
-        $n <= 28 => [7, 2.5, 50, 0.76],
-        $n <= 34 => [6.4, 1.5, 45, 0.7],
-        $n <= 46 => [5.6, 0.7, 38, 0.6],
-        default => [5.2, 0.5, 34, 0.55],
-    };
+    // Texte lisible avant tout (demande du 2026-11-30) : A4 en portrait, autant de pages que nécessaire.
+    // Au-delà de sept colonnes, le tableau se resserre un peu pour tenir dans la largeur de la feuille.
+    $texte = count($colonnes) > 7 ? 10.5 : 12;
 @endphp
 <style>
 @include('pdf.partials.police')
-    @page { margin: 22px 22px 34px; }
-    body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: {{ $taille }}px; color: #000; background: #FFFFFF; }
+    @page { margin: 24px 26px 40px; }
+    body { font-family: 'Kumbh Sans', 'DejaVu Sans', sans-serif; font-size: 12.5px; color: #000; background: #FFFFFF; }
     table { width: 100%; border-collapse: collapse; }
-    .bandeau { background: {{ $marine }}; color: #FFFFFF; padding: {{ round(12 * $echelle) }}px 16px; border-bottom: 4px solid {{ $or }}; }
-    .bandeau td { color: #FFFFFF; vertical-align: middle; }
-    .bandeau .marque { font-size: {{ round(18 * $echelle + 2) }}px; font-weight: bold; }
-    .bandeau .logo { width: 90px; padding-right: 10px; }
-    .bandeau .logo img { height: {{ round(40 * $echelle) }}px; }
-    .bandeau .droite { text-align: right; font-size: {{ max(7, $taille) }}px; color: #DCE3F5; line-height: 1.5; }
-    h1 { font-size: {{ round(19 * $echelle + 1) }}px; color: {{ $marine }}; margin: {{ round(14 * $echelle) }}px 0 6px; padding-bottom: 5px; border-bottom: 2px solid {{ $or }}; }
-    .infos td { background: #FAF7F0; border: 1px solid #EAE1CE; padding: {{ round(7 * $echelle) }}px 10px; width: 25%; }
-    .infos .l { font-size: {{ max(6.5, $taille - 1.5) }}px; text-transform: uppercase; letter-spacing: .6px; color: #404040; }
-    .infos .v { font-size: {{ $taille + 1.5 }}px; font-weight: bold; margin-top: 2px; }
-    .liste { margin-top: {{ round(10 * $echelle) }}px; }
-    .liste th { background: {{ $marine }}; color: #FFFFFF; text-align: left; padding: {{ $marge + 1 }}px 5px; font-size: {{ max(6, $taille - 1.5) }}px; text-transform: uppercase; }
-    .liste td { padding: {{ $marge }}px 5px; border-bottom: 1px solid #EEE7D6; vertical-align: top; }
+    .bandeau { border-bottom: 4px solid {{ $or }}; }
+    .bandeau td { vertical-align: middle; padding: 0 0 12px; }
+    .bandeau .logo { width: 160px; padding-right: 16px; }
+    .bandeau .logo img { height: 48px; }
+    .bandeau .marque { font-size: 19px; font-weight: bold; color: {{ $marine }}; }
+    .bandeau .droite { text-align: right; font-size: 12.5px; color: #404040; line-height: 1.5; }
+    h1 { font-size: 22px; color: {{ $marine }}; margin: 14px 0 8px; padding-bottom: 5px; border-bottom: 2px solid {{ $or }}; }
+    .infos td { background: #FAF7F0; border: 1px solid #EAE1CE; padding: 7px 10px; width: 25%; vertical-align: top; }
+    .infos .l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: #404040; }
+    .infos .v { font-size: 13.5px; font-weight: bold; margin-top: 2px; }
+    .liste { margin-top: 12px; }
+    .liste th { background: {{ $marine }}; color: #FFFFFF; text-align: left; padding: 7px 4px; font-size: {{ $texte - 1.5 }}px; text-transform: uppercase; }
+    .liste td { padding: 5px 4px; font-size: {{ $texte }}px; border-bottom: 1px solid #EEE7D6; vertical-align: top; }
+    .liste tr { page-break-inside: avoid; }
     /* La référence (GEC-2026-044, ACC-2026-001) reste sur une ligne : le tiret la coupait en deux. */
     .liste td:first-child { white-space: nowrap; }
     .liste tr:nth-child(even) td { background: #FAF7F0; }
-    .totaux td { background: #EEF3FF; border-left: 4px solid {{ $marine }}; text-align: center; padding: {{ round(9 * $echelle) }}px 4px; }
-    .totaux .v { font-size: {{ round(20 * $echelle) }}px; font-weight: bold; }
-    .totaux .l { font-size: {{ max(6.5, $taille - 1.5) }}px; text-transform: uppercase; color: #404040; }
-    .note { color: #404040; font-size: {{ $taille }}px; margin-top: 6px; }
-    .pied { position: fixed; bottom: -24px; left: 0; right: 0; text-align: center; font-size: {{ max(6.5, $taille - 1.5) }}px; color: #64748B; }
+    .totaux td { background: #EEF3FF; border-left: 4px solid {{ $marine }}; text-align: center; padding: 8px 4px; }
+    .totaux .v { font-size: 23px; font-weight: bold; }
+    .totaux .l { font-size: 11px; text-transform: uppercase; color: #404040; }
+    .note { color: #404040; font-size: 12px; margin-top: 8px; }
+    .pied { position: fixed; bottom: -26px; left: 0; right: 0; text-align: center; font-size: 10.5px; color: #64748B; }
     .pied .page:after { content: counter(page); }
 </style>
 </head>
@@ -53,7 +45,7 @@
     <div class="pied">{{ \App\Models\Parametre::texteDocument('rapport', 'pied', ['titre' => $entete['titre']]) }} · {{ __('Page') }} <span class="page"></span></div>
 
     <table class="bandeau"><tr>
-        <td class="logo"><img src="{{ public_path('images/nsia-logo-hd.png') }}" alt="NSIA Assurances"></td>
+        <td class="logo"><img src="{{ public_path('images/nsia-logo-clair.png') }}" alt="NSIA Assurances"></td>
         <td class="marque">{{ \App\Models\Parametre::texteDocument('rapport', 'marque') }}</td>
         <td class="droite">{{ __('Généré par') }} {{ $entete['par'] }}<br>{{ $entete['le'] }}</td>
     </tr></table>
@@ -80,7 +72,7 @@
         <tbody>
             @forelse ($lignes as $ligne)
                 @php $retard = collect($ligne)->contains(fn ($c) => is_string($c) && str_ends_with($c, mb_strtoupper(__('En retard')))); @endphp
-                <tr>@foreach ($ligne as $i => $cellule)<td @if ($colonnes[$i] === __('Objet')) style="width: 28%" @elseif ($retard && $colonnes[$i] === __('Échéance')) style="color: #DC2626; font-weight: bold" @endif>{{ $cellule !== null && $cellule !== '' ? \Illuminate\Support\Str::limit((string) $cellule, $longueurObjet) : '—' }}</td>@endforeach</tr>
+                <tr>@foreach ($ligne as $i => $cellule)<td @if ($colonnes[$i] === __('Objet')) style="width: {{ count($colonnes) > 7 ? 21 : 28 }}%" @elseif ($retard && $colonnes[$i] === __('Échéance')) style="color: #DC2626; font-weight: bold" @endif>{{ $cellule !== null && $cellule !== '' ? \Illuminate\Support\Str::limit((string) $cellule, 90) : '—' }}</td>@endforeach</tr>
             @empty
                 <tr><td colspan="{{ count($colonnes) }}" style="text-align: center; padding: 14px">{{ __('Aucun courrier ne correspond à ces critères.') }}</td></tr>
             @endforelse
