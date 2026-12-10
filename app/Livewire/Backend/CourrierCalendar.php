@@ -96,7 +96,7 @@ class CourrierCalendar extends Component
             return [
                 'date' => $jour->toDateString(),
                 'numero' => $jour->format('d'),
-                'libelle' => self::JOURS_FR[$jour->dayOfWeekIso],
+                'libelle' => __(self::JOURS_FR[$jour->dayOfWeekIso]),
                 'estAujourdhui' => $jour->isToday(),
             ];
         })->all();
@@ -110,14 +110,14 @@ class CourrierCalendar extends Component
         $fin = Carbon::parse($jours[4]['date']);
 
         if ($debut->isSameMonth($fin)) {
-            return sprintf('%02d-%02d %s %d', $debut->day, $fin->day, self::MOIS_FR[$debut->month], $debut->year);
+            return sprintf('%02d-%02d %s %d', $debut->day, $fin->day, __(self::MOIS_FR[$debut->month]), $debut->year);
         }
 
         if ($debut->isSameYear($fin)) {
-            return sprintf('%02d %s - %02d %s %d', $debut->day, self::MOIS_FR[$debut->month], $fin->day, self::MOIS_FR[$fin->month], $debut->year);
+            return sprintf('%02d %s - %02d %s %d', $debut->day, __(self::MOIS_FR[$debut->month]), $fin->day, __(self::MOIS_FR[$fin->month]), $debut->year);
         }
 
-        return sprintf('%02d %s %d - %02d %s %d', $debut->day, self::MOIS_FR[$debut->month], $debut->year, $fin->day, self::MOIS_FR[$fin->month], $fin->year);
+        return sprintf('%02d %s %d - %02d %s %d', $debut->day, __(self::MOIS_FR[$debut->month]), $debut->year, $fin->day, __(self::MOIS_FR[$fin->month]), $fin->year);
     }
 
     #[Computed]
@@ -125,7 +125,7 @@ class CourrierCalendar extends Component
     {
         $mois = Carbon::parse($this->moisAffiche);
 
-        return self::MOIS_FR[$mois->month].' '.$mois->year;
+        return __(self::MOIS_FR[$mois->month]).' '.$mois->year;
     }
 
     // Construit la grille de 6 semaines du mini-calendrier avec les jours des mois voisins.

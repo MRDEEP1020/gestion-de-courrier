@@ -4,23 +4,13 @@
 @endassets
 
 <section class="w-full" x-data="{ onglet: 'general' }">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item :href="route('courriers.rechercher')" wire:navigate>{{ __('Courriers') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item :href="route('courriers.rechercher')" wire:navigate>{{ __('Tous les courriers') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item :href="route('courriers.show', $courrierId)" wire:navigate>{{ $numeroReference }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Modifier') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Modifier le courrier')" :fil="['Courriers' => route('courriers.rechercher'), $numeroReference => route('courriers.show', $courrierId)]" />
 
     <form wire:submit="enregistrerModification">
         <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
             <div class="flex items-center gap-3">
-                <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                    <flux:icon.envelope class="size-5" />
-                </div>
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <flux:heading level="1">{{ __('Modifier le courrier') }}</flux:heading>
                         <x-statut-badge :statut="$this->courrier->statut" />
                         <x-chronometre :courrier="$this->courrier" />
                     </div>
@@ -43,7 +33,7 @@
 
         <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div>
-                <div class="overflow-x-auto rounded-2xl border border-brand-border bg-white p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="overflow-x-auto rounded-2xl border border-brand-border bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="flex min-w-max items-center gap-1">
                         <flux:button size="sm" x-on:click="onglet = 'general'" x-bind:variant="onglet === 'general' ? 'primary' : 'ghost'" icon="document-text">
                             {{ __('Informations générales') }}
@@ -56,7 +46,7 @@
 
                 {{-- ===== Onglet des informations générales ===== --}}
                 <div x-show="onglet === 'general'" x-cloak class="mt-4 space-y-6">
-                    <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                         <div class="mb-4 flex items-center gap-2">
                             <flux:icon.information-circle class="size-4 text-brand-accent" />
                             <flux:heading level="3">{{ __('Informations générales') }}</flux:heading>
@@ -146,7 +136,7 @@
                         </div>
                     </div>
 
-                    <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                         <div class="mb-4 flex items-center gap-2">
                             <flux:icon.user-plus class="size-4 text-brand-accent" />
                             <flux:heading level="3">{{ __('Expéditeur / Destinataire') }}</flux:heading>
@@ -172,7 +162,7 @@
                         <flux:textarea wire:model="form.destinataire" :label="__('Destinataire(s)')" rows="2" class="mt-6" />
                     </div>
 
-                    <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                         <div class="mb-4 flex items-center gap-2">
                             <flux:icon.chat-bubble-bottom-center-text class="size-4 text-brand-accent" />
                             <flux:heading level="3">{{ __('Résumé / Commentaire') }}</flux:heading>
@@ -186,7 +176,7 @@
                 </div>
 
                 {{-- ===== Onglet des pièces jointes ===== --}}
-                <div x-show="onglet === 'pieces-jointes'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div x-show="onglet === 'pieces-jointes'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                     @if (auth()->user()->cannot('voirPiecesJointes', $this->courrier))
                         {{-- Réserve l'onglet au privilège de voir les pièces jointes. --}}
                         <flux:text class="text-zinc-500">{{ __('Vous n\'avez pas accès aux pièces jointes de ce courrier.') }}</flux:text>
@@ -221,7 +211,7 @@
 
             {{-- Affiche dans la colonne latérale le document principal et un résumé, avec la même visionneuse que la fiche. --}}
             <div class="sticky top-20 self-start space-y-6">
-                <div class="rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="flex items-center gap-2 border-b border-brand-border p-4 dark:border-zinc-700">
                         <flux:icon.document class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Document principal') }}</flux:heading>
@@ -411,7 +401,7 @@
                     </div>
                 </div>
 
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="mb-3 flex items-center gap-2">
                         <flux:icon.squares-2x2 class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Informations complémentaires') }}</flux:heading>

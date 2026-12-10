@@ -101,14 +101,6 @@ class Parametre extends Model
     // clé => [libellé, description, champs => [champ => [libellé, texte par défaut, longueur maximale]]].
     // Repères : {date} = date et heure de génération, {niveau} = niveau de confidentialité, {titre} = titre du rapport.
     public const MODELES_DOCUMENTS = [
-        'bordereau' => [
-            'libelle' => 'Bordereau d\'enregistrement',
-            'description' => 'Fiche imprimée à l\'enregistrement d\'un courrier.',
-            'champs' => [
-                'titre' => ['Titre', 'GEC - Bordereau d\'enregistrement', 120],
-                'pied' => ['Pied de page', 'Document généré le {date} - GEC Nsia Assurances.', 300],
-            ],
-        ],
         'accuse_reception' => [
             'libelle' => 'Accusé de réception (courrier confidentiel)',
             'description' => 'Preuve d\'enregistrement d\'un pli confidentiel, sans son contenu.',

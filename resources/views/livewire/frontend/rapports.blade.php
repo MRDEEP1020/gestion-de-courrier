@@ -1,23 +1,23 @@
 {{-- Permet de choisir un rapport et ses critères, puis de générer le PDF. --}}
 @php
-    $carte = 'rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
+    $carte = 'rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900';
     $actuel = \App\Livewire\Backend\Rapports::RAPPORTS[$rapport] ?? \App\Livewire\Backend\Rapports::RAPPORTS['liste'];
     $courriers = $this->famille() === 'courriers';
 @endphp
 
-<div class="w-full space-y-6 p-6">
-    <div class="titre-avec-barre flex items-stretch gap-3">
-        <span class="w-1 rounded-full" style="background: linear-gradient(180deg, #D4A72C, #15296B)"></span>
+<div class="w-full space-y-6">
+    <x-page-titre :titre="__('Rapports').' · '.__(\App\Livewire\Backend\Rapports::FAMILLES[$categorie])" />
+
+    <div class="flex items-stretch gap-3">
         <div>
-            <flux:heading size="xl" level="1">{{ __('Rapports') }} · {{ __(\App\Livewire\Backend\Rapports::FAMILLES[$categorie]) }}</flux:heading>
             <p class="mt-1 text-sm text-zinc-600">{{ __('Générez des rapports détaillés selon vos critères.') }}</p>
         </div>
     </div>
 
     <div class="{{ $carte }} overflow-hidden">
-        <div class="flex items-end justify-between gap-3 px-6 py-4 text-white" style="background: #15296B; border-bottom: 3px solid #D4A72C">
+        <div class="flex items-center justify-between gap-3 border-b border-brand-border px-6 py-4">
             <p class="text-sm">{{ __($actuel[1]) }}</p>
-            <span class="rounded-md border border-white/70 px-3 py-1 text-sm font-bold uppercase tracking-wide">{{ __($actuel[0]) }}</span>
+            <span class="rounded-full bg-brand-accent-pale px-2.5 py-0.5 text-xs font-medium text-brand-accent">{{ __($actuel[0]) }}</span>
         </div>
 
         <div class="grid gap-4 p-6 md:grid-cols-2">
@@ -116,13 +116,41 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border bg-brand-surface-soft px-6 py-4">
-            <p class="text-sm"><span class="text-lg font-bold" style="color: #15296B">{{ $this->total }}</span> {{ __('ligne(s) correspondent à ces critères') }}</p>
+            <p class="text-sm"><span class="text-lg font-bold text-brand-accent">{{ $this->total }}</span> {{ __('ligne(s) correspondent à ces critères') }}</p>
             <div class="flex flex-wrap items-center gap-2">
                 <flux:button variant="subtle" icon="arrow-path" wire:click="reinitialiserFiltres">{{ __('Réinitialiser') }}</flux:button>
                 <flux:button icon="table-cells" wire:click="exporterCsv">{{ __('Excel (CSV)') }}</flux:button>
                 {{-- Ouvre le PDF dans un nouvel onglet, sur sa propre adresse : F5 le régénère avec les données du moment. --}}
-                <flux:button variant="primary" icon="document-text" :href="$this->adressePdf" target="_blank" class="!bg-[#15296B] hover:!bg-[#1C3480]">{{ __('Générer le PDF') }}</flux:button>
+                <flux:button variant="primary" icon="document-text" :href="$this->adressePdf" target="_blank">{{ __('Générer le PDF') }}</flux:button>
             </div>
         </div>
     </div>
+    {{-- Aperçu chiffré du rapport choisi, avec les filtres en cours, avant de le générer. --}}
+    @if ($this->total > 0)
+        @php
+            // Reprend la couleur de chaque total du PDF, avec une icône par couleur.
+            $teintes = ['#16A34A' => ['vert', 'check-circle'], '#F59E0B' => ['ambre', 'clock'], '#DC2626' => ['rouge', 'exclamation-triangle'], '#B45309' => ['orange', 'arrow-path']];
+        @endphp
+        <div class="grid grid-cols-2 gap-4 md:gap-6 md:grid-cols-3 xl:grid-cols-5">
+            @foreach ($this->chiffres as [$libelle, $valeur, $hex])
+                @php
+                    [$teinte, $icone] = $teintes[strtoupper((string) $hex)] ?? ($loop->first ? ['bleu', 'inbox-stack'] : ($loop->iteration % 2 ? ['violet', 'chart-bar'] : ['ciel', 'chart-pie']));
+                @endphp
+                <x-dashboard.chiffre wire:key="chiffre-{{ $rapport }}-{{ $loop->index }}" :couleur="$teinte" :icone="$icone" :libelle="$libelle" :valeur="$valeur" />
+            @endforeach
+        </div>
+
+        <div class="grid gap-4 md:gap-6 xl:grid-cols-2">
+            @foreach ($this->graphiques as $g)
+                <x-graphique.carte wire:key="graphe-{{ $rapport }}-{{ $loop->index }}" :titre="$g['titre']"
+                    :precision="$this->total > \App\Livewire\Backend\Rapports::LIMITE_PDF ? __('Sur les :n premières lignes.', ['n' => \App\Livewire\Backend\Rapports::LIMITE_PDF]) : null">
+                    @if ($g['forme'] === 'anneau')
+                        <x-graphique.anneau :donnees="$g['donnees']" />
+                    @else
+                        <x-graphique.barres :donnees="$g['donnees']" />
+                    @endif
+                </x-graphique.carte>
+            @endforeach
+        </div>
+    @endif
 </div>

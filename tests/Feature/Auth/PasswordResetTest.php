@@ -78,4 +78,37 @@ class PasswordResetTest extends TestCase
             return true;
         });
     }
+
+    public function test_un_lien_deja_utilise_ne_permet_plus_de_changer_le_mot_de_passe(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+
+        $this->post(route('password.request'), ['email' => $user->email]);
+
+        Notification::assertSentTo($user, ReinitialisationMotDePasseNotification::class, function ($notification) use ($user) {
+            // Avant l'usage : le formulaire s'affiche.
+            $this->get(route('password.reset', ['token' => $notification->token, 'email' => $user->email]))
+                ->assertOk()->assertDontSee('data-test="lien-invalide"', false);
+
+            $this->post(route('password.update'), [
+                'token' => $notification->token, 'email' => $user->email,
+                'password' => 'Premier-Mdp-2026!a', 'password_confirmation' => 'Premier-Mdp-2026!a',
+            ])->assertSessionHasNoErrors();
+
+            // Après l'usage : plus de formulaire, et un second changement est refusé.
+            $this->get(route('password.reset', ['token' => $notification->token, 'email' => $user->email]))
+                ->assertOk()->assertSee('data-test="lien-invalide"', false);
+
+            $this->post(route('password.update'), [
+                'token' => $notification->token, 'email' => $user->email,
+                'password' => 'Second-Mdp-2026!b', 'password_confirmation' => 'Second-Mdp-2026!b',
+            ])->assertSessionHasErrors('email');
+
+            return true;
+        });
+
+        $this->assertTrue(\Hash::check('Premier-Mdp-2026!a', $user->fresh()->password));
+    }
 }

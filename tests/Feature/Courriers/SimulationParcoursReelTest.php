@@ -509,7 +509,6 @@ class SimulationParcoursReelTest extends TestCase
             'Apparence' => route('appearance.edit'),
             "Fiche {$courrier->numero_reference}" => route('courriers.show', $courrier->id),
             'Modifier la fiche' => route('courriers.modifier', $courrier->id),
-            'Bordereau' => route('courriers.bordereau', $courrier->id),
             // plus de route « Document PDF » (aperçu sécurisé seulement).
         ];
 

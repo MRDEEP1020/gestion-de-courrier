@@ -49,6 +49,10 @@
         <div class="rounded-lg bg-brand-accent-soft px-3 py-2 text-sm dark:bg-zinc-800">
             {{ __('Destinataire') }} : <strong>{{ $destinataire->name }}</strong>
             - {{ $destinataire->titreDuChef() }} : {{ $destinataire->service?->responsable?->name ?? __('aucun') }}
+            {{-- Sans chef, les membres autorisés à accepter et signer sont prévenus à sa place. --}}
+            @if ($destinataire->service && $destinataire->service->responsable_id === null && $destinataire->service->signataires()->isNotEmpty())
+                <div class="mt-1 text-xs text-zinc-500">{{ __('Sans chef, les membres de l\'entité autorisés à accepter et signer seront prévenus.') }}</div>
+            @endif
         </div>
     @endif
 

@@ -94,8 +94,9 @@ class WorkflowService
     {
         $this->verifierTransition($courrier, 'en_cours_de_transfert');
 
-        if ($service->responsable_id === null) {
-            throw new RuntimeException("Transfert impossible : le service « {$service->nom} » n'a pas de responsable.");
+        // Sans chef, un membre autorisé à signer peut accepter : le transfert reste possible tant qu'une personne le peut.
+        if (! $service->peutRecevoirUnTransfert()) {
+            throw new RuntimeException("Transfert impossible : le service « {$service->nom} » n'a ni responsable ni membre pouvant accepter.");
         }
 
         $transfert = DB::transaction(function () use ($courrier, $service, $auteur) {
@@ -127,15 +128,16 @@ class WorkflowService
         }
 
         $this->diffuserChangementStatut($courrier->id, 'en_cours_de_transfert');
-        // Prévient le chef et, pendant son absence, son représentant.
-        $this->notifier($service->chefsEffectifs(), $courrier, 'transfert', $auteur);
+        // Prévient le chef et, pendant son absence, son représentant ; sans chef, les membres autorisés à accepter et signer.
+        $this->notifier($service->destinatairesDeTransfert(), $courrier, 'transfert', $auteur);
 
         return $transfert;
     }
 
     // Accepte le transfert au nom du service ; la décharge est signée ensuite, à la réception de l'original papier,
     // par n'importe qui de l'entité (décharge de groupe).
-    public function accepterTransfert(Courrier $courrier, User $auteur, bool $automatique = false): TransfertService
+    // $notifierAcceptation = false quand la signature suit dans le même geste : « Décharge signée » prévient alors déjà l'accueil.
+    public function accepterTransfert(Courrier $courrier, User $auteur, bool $automatique = false, bool $notifierAcceptation = true): TransfertService
     {
         $this->verifierTransition($courrier, 'enregistre');
 
@@ -172,11 +174,19 @@ class WorkflowService
         // Prévient le responsable du service, ou son représentant, quand un sinistre arrive directement.
         if ($automatique) {
             $this->notifier($courrierFrais->service?->chefsEffectifs(), $courrierFrais, 'transmission', $auteur);
-        } else {
-            $this->notifier($transfert->transferePar, $courrierFrais, 'transfert_accepte', $auteur);
+        } elseif ($notifierAcceptation) {
+            $this->prevenirAcceptation($courrierFrais, $auteur);
         }
 
         return $transfert;
+    }
+
+    // Prévient l'accueil qui a transféré le courrier qu'il vient d'être accepté.
+    public function prevenirAcceptation(Courrier $courrier, User $auteur): void
+    {
+        $transfert = $courrier->dernierTransfert;
+
+        $this->notifier($transfert?->transferePar, $courrier, 'transfert_accepte', $auteur);
     }
 
     // Refuse le transfert avec un motif : le courrier retourne à l'accueil pour être réorienté.

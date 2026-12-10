@@ -1,22 +1,19 @@
-{{-- Affiche l'analyse : neuf chiffres clés puis une comparaison en barres ou en anneau. --}}
+{{-- Affiche l'analyse : neuf chiffres clés, l'évolution par mois puis les comparaisons en barres ou en anneau. --}}
 @php
-    $carte = 'rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
-    $marine = '#15296B'; $or = '#D4A72C'; $bleu = '#2563EB'; $vert = '#16A34A'; $rouge = '#DC2626'; $ambre = '#F59E0B'; $ardoise = '#64748B';
+    $carte = 'rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900';
     $ch = $this->chiffres;
     $d = $this->delais;
-    $teintes = [$marine, $or, $bleu, '#94A3B8', '#0EA5E9', '#B45309', $vert, '#7C3AED'];
-    $titre = fn (string $t) => '<div class="mb-3 flex items-center gap-2"><span class="h-5 w-1 rounded-full" style="background:#D4A72C"></span><h2 class="text-lg font-semibold">'.e($t).'</h2></div>';
 @endphp
 
 
-<div class="w-full space-y-6 p-6" x-data="{ avance: {{ ($this->filtresActifs > 2) ? 'true' : 'false' }} }">
+<div class="w-full space-y-6" x-data="{ avance: {{ ($this->filtresActifs > 2) ? 'true' : 'false' }} }">
+
+    <x-page-titre :titre="__('Analyse et rapport')" />
 
     {{-- ===== Barre d'outils ===== --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="titre-avec-barre flex items-stretch gap-3">
-            <span class="w-1 rounded-full" style="background: linear-gradient(180deg, #D4A72C, #15296B)"></span>
+        <div class="flex flex-wrap items-center gap-3">
             <div>
-                <flux:heading size="xl" level="1">{{ __('Analyse et rapport') }}</flux:heading>
                 <p class="mt-1 text-sm text-zinc-600">{{ now()->translatedFormat('l j F Y') }} · {{ __(':n courrier(s)', ['n' => $this->total]) }}</p>
             </div>
             @php $actif = \App\Services\EtatSysteme::planificateurActif(); @endphp
@@ -26,7 +23,7 @@
         </div>
         @if ($this->peutExporter())
             <flux:dropdown align="end">
-                <flux:button variant="primary" icon="arrow-down-tray" icon:trailing="chevron-down" class="!bg-[#15296B] hover:!bg-[#1C3480]">{{ __('Exporter le rapport') }}</flux:button>
+                <flux:button variant="primary" icon="arrow-down-tray" icon:trailing="chevron-down">{{ __('Exporter le rapport') }}</flux:button>
                 <flux:menu>
                     <flux:menu.item icon="table-cells" wire:click="exporterCsv">{{ __('Excel (CSV)') }}</flux:menu.item>
                     <flux:menu.item icon="document-text" wire:click="exporterPdf">{{ __('PDF') }}</flux:menu.item>
@@ -66,7 +63,7 @@
             <div class="ms-auto flex items-center gap-2">
                 <flux:button size="sm" variant="subtle" icon="adjustments-horizontal" x-on:click="avance = ! avance">
                     {{ __('Filtres avancés') }}
-                    @if ($this->filtresActifs > 2)<span class="ms-1 rounded-full px-1.5 text-xs text-white" style="background:#15296B">{{ $this->filtresActifs - 2 }}</span>@endif
+                    @if ($this->filtresActifs > 2)<span class="ms-1 rounded-full px-1.5 text-xs text-white" style="background: var(--color-brand-accent)">{{ $this->filtresActifs - 2 }}</span>@endif
                 </flux:button>
                 @if ($this->filtresActifs)
                     <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="reinitialiserFiltres">{{ __('Réinitialiser') }}</flux:button>
@@ -111,71 +108,55 @@
         <div class="{{ $carte }} p-10 text-center"><flux:text>{{ __('Aucun courrier sur cette période.') }}</flux:text></div>
     @else
         {{-- ===== Neuf chiffres clés ===== --}}
-        @php
-            $kpi = fn (string $libelle, $valeur, string $note, string $couleur) => '<div class="'.$carte.' p-4" style="border-inline-start: 4px solid '.$couleur.'">'
-                .'<p class="text-[11px] font-medium uppercase tracking-wider text-zinc-600">'.e($libelle).'</p>'
-                .'<p class="mt-1 text-3xl font-semibold tabular-nums" style="color:'.$couleur.'">'.e((string) $valeur).'</p>'
-                .'<p class="mt-1 truncate text-xs text-zinc-600">'.e($note).'</p></div>';
-        @endphp
         <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-            {!! $kpi(__('Total courriers'), $ch['total'], __('sur la période'), $marine) !!}
-            {!! $kpi(__('Courriers reçus'), $ch['recus'], __('entrants'), $bleu) !!}
-            {!! $kpi(__('Courriers sortants'), $ch['sortants'], __('envoyés'), $or) !!}
-            {!! $kpi(__('En retard'), $ch['retard'], __('échéance dépassée'), $ch['retard'] ? $rouge : $vert) !!}
-            {!! $kpi(__('En attente'), $ch['attente'], __('transfert ou information'), $ambre) !!}
+            <x-dashboard.chiffre couleur="bleu" icone="inbox-stack" :libelle="__('Total courriers')" :valeur="$ch['total']" :note="__('sur la période')" />
+            <x-dashboard.chiffre couleur="ciel" icone="inbox-arrow-down" :libelle="__('Courriers reçus')" :valeur="$ch['recus']" :note="__('entrants')" />
+            <x-dashboard.chiffre couleur="violet" icone="arrow-up-on-square" :libelle="__('Courriers sortants')" :valeur="$ch['sortants']" :note="__('envoyés')" />
+            <x-dashboard.chiffre couleur="rouge" icone="exclamation-triangle" :libelle="__('En retard')" :valeur="$ch['retard']" :note="__('échéance dépassée')" />
+            <x-dashboard.chiffre couleur="ambre" icone="clock" :libelle="__('En attente')" :valeur="$ch['attente']" :note="__('transfert ou information')" />
         </div>
         <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            {!! $kpi(__('Délai moyen de traitement'), $d['jours'] !== null ? $d['jours'].' j' : '—', $d['tauxRespect'] !== null ? __(':n % dans les délais', ['n' => $d['tauxRespect']]) : __('aucun courrier clôturé'), $marine) !!}
-            {!! $kpi(__('Terminés cette semaine'), $ch['terminesSemaine'], __('clôturés depuis lundi'), $vert) !!}
-            {!! $kpi(__('Courriers urgents'), $ch['urgents'], __('encore ouverts'), $ch['urgents'] ? $rouge : $vert) !!}
-            {!! $kpi(__('Total archivés'), $ch['archives'], __('conservés'), $ardoise) !!}
+            <x-dashboard.chiffre couleur="turquoise" icone="chart-bar" :libelle="__('Délai moyen de traitement')" :valeur="$d['jours'] !== null ? $d['jours'].' j' : '—'"
+                :note="$d['tauxRespect'] !== null ? __(':n % dans les délais', ['n' => $d['tauxRespect']]) : __('aucun courrier clôturé')" />
+            <x-dashboard.chiffre couleur="vert" icone="check-circle" :libelle="__('Terminés cette semaine')" :valeur="$ch['terminesSemaine']" :note="__('clôturés depuis lundi')" />
+            <x-dashboard.chiffre couleur="rose" icone="bolt" :libelle="__('Courriers urgents')" :valeur="$ch['urgents']" :note="__('encore ouverts')" />
+            <x-dashboard.chiffre couleur="gris" icone="archive-box" :libelle="__('Total archivés')" :valeur="$ch['archives']" :note="__('conservés')" />
         </div>
+
+        {{-- ===== Évolution par mois ===== --}}
+        @php
+            // Douze mois d'affilée jusqu'au dernier mois ayant des courriers, les mois vides à zéro.
+            $parMois = $this->parMois;
+            $periodes = $parMois === [] ? [] : collect(range(11, 0))->map(function (int $recul) use ($parMois) {
+                $mois = \Carbon\CarbonImmutable::createFromFormat('!Y-m', max(array_keys($parMois)))->subMonths($recul);
+                $v = $parMois[$mois->format('Y-m')] ?? ['entrant' => 0, 'sortant' => 0];
+
+                return ['court' => ucfirst($mois->translatedFormat('M')), 'libelle' => ucfirst($mois->translatedFormat('F Y')), 'valeurs' => [$v['entrant'], $v['sortant']]];
+            })->all();
+        @endphp
+        @if ($periodes !== [])
+            <x-graphique.carte :titre="__('Courriers enregistrés par mois')" :precision="__('Entrants et sortants, sur les douze derniers mois de la période')">
+                <x-graphique.colonnes :periodes="$periodes" :series="[__('Entrants'), __('Sortants')]" />
+            </x-graphique.carte>
+        @endif
 
         {{-- ===== Comparaison : tous les graphiques, chacun dans sa forme ===== --}}
         <section>
-            {!! $titre(__('Comparaison')) !!}
+            <h2 class="mb-4 text-lg font-semibold text-zinc-800 dark:text-white/90">{{ __('Comparaison') }}</h2>
             @php $graphiques = $this->graphiques; @endphp
             @if ($graphiques === [])
                 <div class="{{ $carte }} p-6"><flux:text>{{ __('Aucune donnée à comparer sur la période.') }}</flux:text></div>
             @else
-                <div class="grid gap-4 xl:grid-cols-2">
+                <div class="grid gap-4 md:gap-6 xl:grid-cols-2">
                     @foreach ($graphiques as $g)
-                        @php
-                            $donnees = $g['donnees']; $unite = $g['unite'];
-                            $maxi = max(1, max($donnees));
-                            $somme = max(1, array_sum($donnees));
-                            $fmt = fn ($v) => $unite === 'j' ? rtrim(rtrim(number_format($v, 1, ',', ''), '0'), ',').' j' : (string) $v;
-                        @endphp
-                        <div class="{{ $carte }} p-6">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-black">{{ __($g['titre']) }}</h3><span class="mb-1 mt-1 block h-0.5 w-10 rounded" style="background: linear-gradient(90deg, #15296B, #D4A72C)"></span>
-
+                        <x-graphique.carte wire:key="graphe-{{ $loop->index }}-{{ \Illuminate\Support\Str::slug($g['titre']) }}" :titre="__($g['titre'])"
+                            :precision="$g['unite'] === 'j' ? __('Moyenne de chaque service, en jours, sur ses courriers clôturés.') : null">
                             @if ($g['forme'] === 'anneau')
-                                @php
-                                    $cumul = 0; $arcs = [];
-                                    foreach ($donnees as $v) { $arcs[] = $teintes[count($arcs) % 8].' '.round(360 * $cumul / $somme, 2).'deg '.round(360 * ($cumul += $v) / $somme, 2).'deg'; }
-                                @endphp
-                                <div class="mt-4 flex flex-wrap items-center gap-6">
-                                    <div class="relative size-40 shrink-0">
-                                        <div class="size-full rounded-full" style="background: conic-gradient({{ implode(', ', $arcs) }}); mask: radial-gradient(circle, transparent 50px, #000 51px); -webkit-mask: radial-gradient(circle, transparent 50px, #000 51px)"></div>
-                                        <div class="absolute inset-0 flex flex-col items-center justify-center"><span class="text-2xl font-semibold tabular-nums">{{ $somme }}</span><span class="text-xs text-zinc-600">{{ __('au total') }}</span></div>
-                                    </div>
-                                    <ul class="min-w-48 flex-1 space-y-2 text-sm">
-                                        @foreach ($donnees as $libelle => $v)
-                                            <li class="flex items-center justify-between gap-3"><span class="flex min-w-0 items-center gap-2"><span class="size-3 shrink-0 rounded-full" style="background: {{ $teintes[$loop->index % 8] }}"></span><span class="truncate" title="{{ $libelle }}">{{ $libelle }}</span></span><strong class="whitespace-nowrap tabular-nums">{{ $v }} · {{ round(100 * $v / $somme) }} %</strong></li>
-                                        @endforeach
-                                    </ul>
-                                </div>
+                                <x-graphique.anneau :donnees="$g['donnees']" />
                             @else
-                                <ul class="mt-4 space-y-3">
-                                    @foreach ($donnees as $libelle => $v)
-                                        <li class="grid grid-cols-[10rem_1fr_3.5rem] items-center gap-3 text-sm"><span class="truncate" title="{{ $libelle }}">{{ $libelle }}</span><div class="h-3 rounded-full bg-zinc-100"><div class="h-3 rounded-full" style="width: {{ max(2, 100 * $v / $maxi) }}%; background: {{ $marine }}"></div></div><span class="text-right font-semibold tabular-nums">{{ $fmt($v) }}</span></li>
-                                    @endforeach
-                                </ul>
-                                @if ($unite === 'j')
-                                    <p class="mt-3 text-xs text-zinc-600">{{ __('Moyenne de chaque service, en jours, sur ses courriers clôturés.') }}</p>
-                                @endif
+                                <x-graphique.barres :donnees="$g['donnees']" :unite="$g['unite']" />
                             @endif
-                        </div>
+                        </x-graphique.carte>
                     @endforeach
                 </div>
             @endif

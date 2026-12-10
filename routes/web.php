@@ -4,7 +4,6 @@ use App\Http\Controllers\ApercuManifesteController;
 use App\Http\Controllers\ApercuModeleDechargeController;
 use App\Http\Controllers\ApercuPageController;
 use App\Http\Controllers\CourrierAccuseReceptionController;
-use App\Http\Controllers\CourrierBordereauController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\TransfertDechargeController;
 use App\Http\Controllers\UtilisateurPhotoController;
@@ -63,6 +62,7 @@ Route::get('langue/{locale}', LocaleController::class)->name('langue.changer');
 Route::middleware(['auth', 'verified'])->group(function () {
     // Affiche le tableau de bord.
     Route::livewire('dashboard', Dashboard::class)->name('dashboard');
+    Route::post('apparence', \App\Http\Controllers\ApparenceController::class)->name('apparence.enregistrer');
 
     // Copie sur l'ordinateur de la personne : seulement les fichiers qu'elle a elle-même ajoutés.
     Route::get('copie-poste', [\App\Http\Controllers\CopiePosteController::class, 'manifeste'])->name('copie-poste.manifeste');
@@ -74,12 +74,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::livewire('courriers/nouveau', RegistrationForm::class)->name('courriers.nouveau');
     // Sert les pages filigranées de l'aperçu sécurisé, aucune route ne servant plus le fichier original.
+    // Ces trois routes ne s'ouvrent jamais seules dans un onglet : elles servent des images ou des données à la page qui les charge.
     Route::get('apercus/{type}/{id}', ApercuManifesteController::class)
-        ->whereIn('type', ApercuSecurise::TYPES)->whereNumber('id')->name('apercus.manifeste');
+        ->whereIn('type', ApercuSecurise::TYPES)->whereNumber('id')->name('apercus.manifeste')
+        ->middleware(\App\Http\Middleware\RefuserNavigationDirecte::class);
     Route::get('apercus/{type}/{id}/{page}', ApercuPageController::class)
-        ->whereIn('type', ApercuSecurise::TYPES)->whereNumber(['id', 'page'])->name('apercus.page');
+        ->whereIn('type', ApercuSecurise::TYPES)->whereNumber(['id', 'page'])->name('apercus.page')
+        ->middleware(\App\Http\Middleware\RefuserNavigationDirecte::class);
     // Sert la photo de profil depuis l'application, le stockage étant privé.
-    Route::get('utilisateurs/{user}/photo', UtilisateurPhotoController::class)->name('utilisateurs.photo');
+    Route::get('utilisateurs/{user}/photo', UtilisateurPhotoController::class)->name('utilisateurs.photo')
+        ->middleware(\App\Http\Middleware\RefuserNavigationDirecte::class);
     // Sert le courrier confidentiel avec le même composant que le nouveau courrier, en revérifiant le droit à l'ouverture.
     Route::livewire('courriers/confidentiel', RegistrationForm::class)->name('courriers.confidentiel');
     // Importe d'abord le scan, puis crée le courrier.
@@ -106,7 +110,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('decharges', \App\Livewire\Backend\Decharges::class)->name('decharges.index');
     Route::livewire('courriers/{courrierId}/modifier', EditForm::class)->name('courriers.modifier');
     Route::livewire('courriers/{courrierId}/numeriser', ScanForm::class)->name('courriers.numeriser');
-    Route::get('courriers/{courrier}/bordereau', CourrierBordereauController::class)->name('courriers.bordereau');
     Route::get('courriers/{courrier}/accuse-reception', CourrierAccuseReceptionController::class)->name('courriers.accuse-reception');
     // Imprime la décharge de la remise de l'original au service.
     Route::get('transferts/{transfert}/decharge', TransfertDechargeController::class)->name('transferts.decharge');

@@ -8,22 +8,15 @@
 <section class="w-full" x-data="{ onglet: @js($ongletInitial) }">
     {{-- Accès limité (lien d'e-mail sans connexion) : pas de navigation vers le reste de GEC. --}}
     @unless ($this->accesRestreint)
-        <flux:breadcrumbs>
-            <flux:breadcrumbs.item href="{{ route('dashboard') }}" wire:navigate>{{ __('Accueil') }}</flux:breadcrumbs.item>
-            <flux:breadcrumbs.item :href="route('courriers.rechercher')" wire:navigate>{{ __('Courriers') }}</flux:breadcrumbs.item>
-            <flux:breadcrumbs.item>{{ __('Détail du courrier') }}</flux:breadcrumbs.item>
-        </flux:breadcrumbs>
+        <x-page-titre :titre="__('Détail du courrier')" :fil="['Courriers' => route('courriers.rechercher')]" />
     @endunless
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                <flux:icon.envelope class="size-5" />
-            </div>
             <div>
                 <div class="flex flex-wrap items-center gap-2">
                     {{-- Affiche le dossier de classement en préfixe du numéro, sous la forme « Dossier/Référence ». --}}
-                    <flux:heading level="1" class="uppercase">
+                    <flux:heading level="2" class="uppercase">
                         @if ($courrier->dossierClassement)
                             <span class="text-zinc-400 dark:text-zinc-500">{{ $courrier->dossierClassement->nom }}/</span>
                         @endif
@@ -157,12 +150,6 @@
                     <div class="mb-6 flex flex-wrap items-center gap-2">
                         <flux:icon.information-circle class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Informations générales') }}</flux:heading>
-                        {{-- Place ici l'impression du bordereau, qui n'est plus dans l'en-tête. --}}
-                        @can('imprimerBordereau', $courrier)
-                            <flux:button size="sm" variant="outline" icon="printer" class="ml-auto" :href="route('courriers.bordereau', $courrier->id)" target="_blank">
-                                {{ __('Imprimer le bordereau') }}
-                            </flux:button>
-                        @endcan
                     </div>
 
                     {{-- Résume en trois colonnes les informations générales du courrier. --}}
@@ -199,7 +186,7 @@
                                         'basse' => 'bg-zinc-300',
                                         default => 'bg-brand-success',
                                     } }}"></span>
-                                    <flux:text class="font-bold capitalize">{{ $courrier->priorite }}</flux:text>
+                                    <flux:text class="font-bold capitalize">{{ __(ucfirst((string) $courrier->priorite)) }}</flux:text>
                                 </div>
                             </div>
                             <div>
@@ -283,7 +270,7 @@
                     @endif
                 </div>
 
-                <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="mb-4 flex items-center gap-2">
                         <flux:icon.map class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Parcours du courrier') }}</flux:heading>
@@ -323,7 +310,7 @@
                     @endif
                 </div>
 
-                <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="mb-4 flex items-center gap-2">
                         <flux:icon.squares-2x2 class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Détails complémentaires') }}</flux:heading>
@@ -429,7 +416,7 @@
                         <details class="mt-3">
                             <summary class="cursor-pointer text-sm text-zinc-500">
                                 {{ __('Texte extrait (OCR)') }}
-                                <span class="text-zinc-400">- {{ mb_strlen($courrier->texte_ocr) }} {{ __('caractères') }}@if ($courrier->ocr_traite_le), {{ __('extrait le') }} {{ $courrier->ocr_traite_le->format('d/m/Y à H:i') }}@endif</span>
+                                <span class="text-zinc-400">- {{ mb_strlen($courrier->texte_ocr) }} {{ __('caractères') }}@if ($courrier->ocr_traite_le), {{ __('extrait le') }} {{ $courrier->ocr_traite_le->format(__('d/m/Y à H:i')) }}@endif</span>
                             </summary>
                             <flux:text class="mt-2 text-xs text-zinc-500">
                                 {{ __('Texte brut reconnu automatiquement, utilisé pour la recherche. Il peut contenir des erreurs de lecture - le document original fait foi.') }}
@@ -481,7 +468,7 @@
                     @else
                         <flux:text class="text-sm text-zinc-500">
                             {{ __('Aucune règle de classement ne correspond.') }}
-                            <span class="text-xs text-zinc-400">({{ __('analysé le') }} {{ $courrier->classement_analyse_le->format('d/m/Y à H:i') }})</span>
+                            <span class="text-xs text-zinc-400">({{ __('analysé le') }} {{ $courrier->classement_analyse_le->format(__('d/m/Y à H:i')) }})</span>
                         </flux:text>
                     @endif
 
@@ -515,7 +502,7 @@
             </div>
 
             {{-- ===== Onglet de la décharge ===== --}}
-            <div x-show="onglet === 'circuit'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="onglet === 'circuit'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 @php $affectationCourante = $courrier->affectationCourante; @endphp
 
                 <flux:text class="text-sm">
@@ -576,7 +563,7 @@
                         @unless ($voirDecharge)
                             <p class="px-4 py-3">
                                 @if ($transfert->reception_signee_le)
-                                    {{ __('Décharge signée par :nom le :date', ['nom' => $transfert->receptionSigneePar?->name ?? '-', 'date' => $transfert->reception_signee_le->format('d/m/Y à H:i')]) }}
+                                    {{ __('Décharge signée par :nom le :date', ['nom' => $transfert->receptionSigneePar?->name ?? '-', 'date' => $transfert->reception_signee_le->format(__('d/m/Y à H:i'))]) }}
                                 @else
                                     {{ __('En attente : n\'importe qui de l\'entité signe à la réception de l\'original.') }}
                                 @endif
@@ -589,7 +576,7 @@
                                 @if ($transfert->original_remis_le)
                                     <dd class="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-success-dark">
                                         <flux:icon.check-circle class="size-3.5 shrink-0" />
-                                        {{ __('Original remis le :date', ['date' => $transfert->original_remis_le->format('d/m/Y à H:i')]) }}
+                                        {{ __('Original remis le :date', ['date' => $transfert->original_remis_le->format(__('d/m/Y à H:i'))]) }}
                                     </dd>
                                 @else
                                     <dd class="mt-1 text-xs text-zinc-500">{{ __('Remis contre signature de la décharge') }}</dd>
@@ -599,11 +586,11 @@
                                 <dt class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Reçu par - :service', ['service' => $transfert->service?->nom]) }}</dt>
                                 {{-- Décharge de groupe : n'importe qui de l'entité signe à la réception, pas forcément le chef qui a accepté. --}}
                                 <dd class="mt-0.5 font-medium">{{ $transfert->receptionSigneePar?->name ?? __('-') }}</dd>
-                                <dd class="text-xs text-zinc-500">{{ __('Accepté par :nom le :date', ['nom' => $transfert->decidePar?->name ?? __('le service'), 'date' => $transfert->decide_le?->format('d/m/Y à H:i')]) }}</dd>
+                                <dd class="text-xs text-zinc-500">{{ __('Accepté par :nom le :date', ['nom' => $transfert->decidePar?->name ?? __('le service'), 'date' => $transfert->decide_le?->format(__('d/m/Y à H:i'))]) }}</dd>
                                 @if ($transfert->reception_signee_le)
                                     <dd class="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-success-dark">
                                         <flux:icon.pencil-square class="size-3.5 shrink-0" />
-                                        {{ __('Signé électroniquement le :date', ['date' => $transfert->reception_signee_le->format('d/m/Y à H:i')]) }}
+                                        {{ __('Signé électroniquement le :date', ['date' => $transfert->reception_signee_le->format(__('d/m/Y à H:i'))]) }}
                                     </dd>
                                 @else
                                     <dd class="mt-1 text-xs text-zinc-500">{{ __('En attente : n\'importe qui de l\'entité signe à la réception de l\'original.') }}</dd>
@@ -652,7 +639,7 @@
 
             {{-- ===== Onglet des commentaires ===== --}}
             @if ($this->peutCommenter)
-                <div x-show="onglet === 'commentaires'" x-cloak class="mt-4 space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div x-show="onglet === 'commentaires'" x-cloak class="mt-4 space-y-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                     @forelse ($this->commentaires as $commentaire)
                         <div class="flex gap-3" wire:key="commentaire-{{ $commentaire->id }}">
                             <flux:avatar size="sm" :name="$commentaire->auteur?->name ?? '?'" />
@@ -683,7 +670,7 @@
 
             {{-- ===== Onglet de l'historique ===== sous forme de frise verticale, avec un badge coloré par catégorie d'action. --}}
             @if ($this->droits['voirHistorique'])
-            <div x-show="onglet === 'historique'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="onglet === 'historique'" x-cloak class="mt-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <ul class="space-y-6">
                     @foreach ($courrier->historiques as $entree)
                         <li class="relative flex gap-4">
@@ -698,7 +685,7 @@
                             <div class="min-w-0 flex-1 pb-0.5">
                                 <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                                     <flux:text class="font-medium text-brand-text-primary">{{ $entree->libelle() }}</flux:text>
-                                    <flux:text class="shrink-0 text-xs text-brand-text-secondary">{{ $entree->created_at->format('d/m/Y à H:i') }}</flux:text>
+                                    <flux:text class="shrink-0 text-xs text-brand-text-secondary">{{ $entree->created_at->format(__('d/m/Y à H:i')) }}</flux:text>
                                 </div>
                                 <flux:text class="text-sm text-brand-text-secondary">{{ __('par') }} {{ $entree->auteur?->name ?? __('Système') }}</flux:text>
                                 @if ($entree->commentaire)
@@ -746,7 +733,7 @@
 
         {{-- Affiche toujours le panneau d'aperçu du courrier dans la colonne latérale. --}}
         <div class="sticky top-20 self-start space-y-6">
-            <div x-data="squeletteMinimum()" class="rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-data="squeletteMinimum()" class="rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
                 <div class="flex items-center gap-2 border-b border-brand-border p-4 dark:border-zinc-700">
                     <flux:icon.eye class="size-4 text-brand-accent" />

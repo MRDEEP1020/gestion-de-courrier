@@ -2,11 +2,7 @@
 <x-layouts::auth.split :title="__('Connexion')">
     <div class="flex flex-col gap-7">
         <div>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-accent-pale px-3 py-1 text-xs font-semibold text-brand-accent-medium ring-1 ring-brand-accent-border ring-inset dark:bg-white/10 dark:text-white dark:ring-white/15">
-                <flux:icon.shield-check class="size-3.5" />
-                {{ __('Espace sécurisé') }}
-            </span>
-            <h1 class="mt-4 text-3xl font-semibold tracking-tight text-brand-text-primary dark:text-white">
+            <h1 class="text-3xl font-semibold tracking-tight text-brand-text-primary dark:text-white">
                 {{ __('Bienvenue sur GEC') }}
             </h1>
             <p class="mt-2 text-brand-text-secondary dark:text-zinc-400">

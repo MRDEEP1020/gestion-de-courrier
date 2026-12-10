@@ -1,18 +1,19 @@
 {{-- Affiche le moniteur d'erreurs : chiffres, recherche, niveau et tableau des exceptions. --}}
 @php
-    $carte = 'rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
+    $carte = 'rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900';
     $kpis = [
-        [__('Total'), $this->chiffres['total'], 'border-t-purple-500', ''],
-        [__('Aujourd\'hui'), $this->chiffres['aujourdhui'], 'border-t-amber-500', 'text-amber-600'],
-        [__('Serveur 5xx'), $this->chiffres['serveur'], 'border-t-red-500', 'text-red-600'],
-        [__('Client 4xx'), $this->chiffres['client'], 'border-t-sky-500', 'text-sky-600'],
+        [__('Total'), $this->chiffres['total'], 'violet', 'bug-ant'],
+        [__('Aujourd\'hui'), $this->chiffres['aujourdhui'], 'ambre', 'calendar'],
+        [__('Serveur 5xx'), $this->chiffres['serveur'], 'rouge', 'server'],
+        [__('Client 4xx'), $this->chiffres['client'], 'ciel', 'computer-desktop'],
     ];
 @endphp
 
 <section class="w-full space-y-6">
+    <x-page-titre :titre="__('Moniteur d\'erreurs')" :fil="['Administration' => null]" />
+
     <div class="flex items-start justify-between gap-4">
-        <div class="border-s-4 border-brand-accent ps-3">
-            <flux:heading level="1">{{ __('Moniteur d\'erreurs') }}</flux:heading>
+        <div>
             <flux:subheading>{{ __('Exceptions et erreurs HTTP enregistrées sur la plateforme') }}</flux:subheading>
         </div>
         @if ($this->chiffres['total'] > 0)
@@ -21,11 +22,8 @@
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        @foreach ($kpis as [$libelle, $valeur, $bordure, $couleur])
-            <div class="{{ $carte }} border-t-4 {{ $bordure }} p-5 text-center">
-                <div class="text-3xl font-bold {{ $couleur }}">{{ $valeur }}</div>
-                <div class="mt-2 text-xs font-medium uppercase tracking-wide text-zinc-500">{{ $libelle }}</div>
-            </div>
+        @foreach ($kpis as [$libelle, $valeur, $teinte, $icone])
+            <x-dashboard.chiffre :couleur="$teinte" :icone="$icone" :libelle="$libelle" :valeur="$valeur" />
         @endforeach
     </div>
 
@@ -104,7 +102,7 @@
                         <td class="px-5 py-3 font-mono text-xs">{{ $erreur->exception }}</td>
                         <td class="max-w-md truncate px-5 py-3" title="{{ $erreur->message }}">{{ $erreur->message }}</td>
                         <td class="px-5 py-3 text-zinc-500">{{ $erreur->url }}</td>
-                        <td class="whitespace-nowrap px-5 py-3 text-zinc-500">{{ $erreur->created_at?->format('d/m H:i') }}</td>
+                        <td class="whitespace-nowrap px-5 py-3 text-zinc-500">{{ $erreur->created_at?->format('d/m/Y H:i') }}</td>
                         <td class="px-5 py-3 text-right">
                             <flux:button size="sm" wire:click="voir({{ $erreur->id }})">{{ __('Détails') }} →</flux:button>
                         </td>

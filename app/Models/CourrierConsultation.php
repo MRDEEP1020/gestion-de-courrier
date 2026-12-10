@@ -25,7 +25,7 @@ class CourrierConsultation extends Model
         'telechargement' => 'Document téléchargé',
         'telechargement_pdfa' => 'Copie d\'archive (PDF/A) téléchargée',
         'piece_jointe' => 'Pièce jointe téléchargée',
-        'impression' => 'Bordereau ou accusé imprimé',
+        'impression' => 'Accusé de réception imprimé',
         'copie_poste' => 'Copie sur son ordinateur (fichier qu\'il a ajouté)',
     ];
 

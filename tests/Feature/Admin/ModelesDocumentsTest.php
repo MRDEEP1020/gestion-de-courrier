@@ -12,7 +12,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 // Demande du 2026-11-26 : un onglet Paramètres › « Modèles de documents » pour modifier les textes des PDF
-// (bordereau, accusé de réception, rapports), comme la décharge a déjà son modèle.
+// (accusé de réception, rapports), comme la décharge a déjà son modèle.
 class ModelesDocumentsTest extends TestCase
 {
     use RefreshDatabase;
@@ -24,7 +24,7 @@ class ModelesDocumentsTest extends TestCase
 
     public function test_les_textes_par_defaut_s_appliquent_tant_qu_ils_ne_sont_pas_modifies(): void
     {
-        $this->assertSame('GEC - Bordereau d\'enregistrement', Parametre::texteDocument('bordereau', 'titre'));
+        $this->assertSame('GEC - Accusé de réception (courrier confidentiel)', Parametre::texteDocument('accuse_reception', 'titre'));
         $this->assertSame('Confidentiel - Niveau 3', Parametre::texteDocument('accuse_reception', 'mention', ['niveau' => 3]));
         $this->assertStringStartsWith('GEC · Liste · ', Parametre::texteDocument('rapport', 'pied', ['titre' => 'Liste']));
     }
@@ -34,26 +34,26 @@ class ModelesDocumentsTest extends TestCase
         $this->actingAs($this->admin());
 
         Livewire::test(ParametreSysteme::class)
-            ->assertSee('Modèles de documents')->assertSee('Bordereau d\'enregistrement')
-            ->call('ouvrirModeleDocument', 'bordereau')
-            ->assertSet('modeleEdite', 'bordereau')
-            ->set('modelesDocuments.bordereau.titre', 'NSIA - Fiche d\'enregistrement')
+            ->assertSee('Modèles de documents')->assertSee('Accusé de réception (courrier confidentiel)')
+            ->call('ouvrirModeleDocument', 'accuse_reception')
+            ->assertSet('modeleEdite', 'accuse_reception')
+            ->set('modelesDocuments.accuse_reception.titre', 'NSIA - Fiche d\'enregistrement')
             ->call('enregistrerModeleDocument')
             ->assertHasNoErrors();
 
-        $this->assertSame('NSIA - Fiche d\'enregistrement', Parametre::texteDocument('bordereau', 'titre'));
+        $this->assertSame('NSIA - Fiche d\'enregistrement', Parametre::texteDocument('accuse_reception', 'titre'));
         // Le pied, non modifié, garde son texte par défaut.
-        $this->assertStringContainsString('GEC Nsia Assurances', Parametre::texteDocument('bordereau', 'pied'));
+        $this->assertStringContainsString('GEC Nsia Assurances', Parametre::texteDocument('accuse_reception', 'pied'));
 
         $courrier = Courrier::create(['numero_reference' => 'GEC-2026-950', 'sens' => 'entrant', 'date_mouvement' => now(),
             'objet' => 'Objet', 'type_document' => 'Lettre', 'mode_reception' => 'email']);
-        $html = view('pdf.bordereau', ['courrier' => $courrier->load('service')])->render();
+        $html = view('pdf.accuse-reception', ['courrier' => $courrier, 'auteur' => $this->admin()])->render();
         $this->assertStringContainsString('NSIA - Fiche d&#039;enregistrement', $html);
 
         // Un champ vidé retrouve le texte d'origine.
-        Livewire::test(ParametreSysteme::class)->call('ouvrirModeleDocument', 'bordereau')
+        Livewire::test(ParametreSysteme::class)->call('ouvrirModeleDocument', 'accuse_reception')
             ->call('retablirModeleDocument')->call('enregistrerModeleDocument');
-        $this->assertSame('GEC - Bordereau d\'enregistrement', Parametre::texteDocument('bordereau', 'titre'));
+        $this->assertSame('GEC - Accusé de réception (courrier confidentiel)', Parametre::texteDocument('accuse_reception', 'titre'));
     }
 
     public function test_les_limites_de_longueur_et_les_droits_sont_respectes(): void

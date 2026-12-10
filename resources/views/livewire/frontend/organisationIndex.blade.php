@@ -1,18 +1,10 @@
 {{-- Affiche l'organigramme : arbre à gauche, contenu de l'entité au centre et détails à droite. --}}
 <section class="w-full">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Administration') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Organisation') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Organisation')" :fil="['Administration' => null]" />
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-navy text-white">
-                <flux:icon.building-office-2 class="size-5" />
-            </div>
             <div>
-                <flux:heading level="1">{{ __('Organisation') }}</flux:heading>
                 <flux:subheading>{{ __('Gérez la structure organisationnelle : sites, départements, services et sous-services.') }}</flux:subheading>
             </div>
         </div>
@@ -25,7 +17,7 @@
     </div>
 
     {{-- Recherche globale et filtres --}}
-    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <flux:input wire:model.live.debounce.300ms="recherche" icon="magnifying-glass" :placeholder="__('Rechercher dans l\'organisation… (nom, code, utilisateur)')" />
 
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
@@ -47,7 +39,7 @@
 
     {{-- Affiche les résultats de recherche à la place de l'arbre tant qu'une recherche est active. --}}
     @if (trim($recherche) !== '')
-        <div class="mt-6 rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="mt-6 rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
             <div class="border-b border-brand-border p-4 dark:border-zinc-700">
                 <flux:heading level="2" class="text-base">{{ __(':n résultat(s) pour ":recherche"', ['n' => $this->resultatsRecherche->count(), 'recherche' => $recherche]) }}</flux:heading>
             </div>
@@ -69,7 +61,7 @@
         <div class="mt-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
             {{-- ===== Colonne de gauche : arborescence ===== --}}
             <div class="sticky top-20 self-start space-y-3">
-                <div class="rounded-2xl border border-brand-border bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="mb-2 flex items-center justify-between px-1">
                         <flux:text class="text-xs font-medium uppercase text-zinc-500">{{ __('Structure de l\'organisation') }}</flux:text>
                     </div>
@@ -93,7 +85,7 @@
             <div class="space-y-4">
                 @if ($this->noeudSelectionne)
                     @php($unite = $this->noeudSelectionne)
-                    <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                         <div class="flex items-start justify-between gap-2">
                             <div>
                                 <div class="flex items-center gap-2">
@@ -142,7 +134,7 @@
                                 @endcan
 
                                 {{-- Met le tableau au même format que « Tous les courriers ». --}}
-                                <div class="@container overflow-x-auto rounded-xl border border-brand-border bg-white dark:bg-transparent dark:border-zinc-700">
+                                <div class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white dark:bg-transparent dark:border-zinc-800">
                                     <table class="w-full text-sm">
                                         <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                                             <tr>
@@ -304,7 +296,7 @@
                                     <div><dt class="text-xs text-zinc-500">{{ __('Modifiée le') }}</dt><dd>{{ $unite->updated_at->format('d/m/Y') }}</dd></div>
                                 </dl>
                             @elseif ($ongletDetail === 'parametres')
-                                <div class="flex items-center justify-between rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="flex items-center justify-between rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <div>
                                         <div class="text-sm font-medium">{{ __('Statut de l\'entité') }}</div>
                                         <flux:text class="text-xs text-zinc-500">{{ __('Aucune suppression physique n\'est possible - seulement activer/désactiver.') }}</flux:text>
@@ -319,7 +311,7 @@
                         </div>
                     </div>
                 @else
-                    <div class="rounded-2xl border border-brand-border bg-white p-10 text-center shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-10 text-center dark:border-zinc-800 dark:bg-zinc-900">
                         <flux:icon.building-office-2 class="mx-auto size-8 text-zinc-300" />
                         <flux:text class="mt-2 text-sm text-zinc-500">{{ __('Sélectionnez une entité dans l\'arborescence pour voir son contenu.') }}</flux:text>
                     </div>
@@ -330,7 +322,7 @@
             <div class="sticky top-20 self-start space-y-4">
                 @if ($this->noeudSelectionne)
                     @php($unite = $this->noeudSelectionne)
-                    <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                         <flux:text class="mb-2 text-xs font-medium uppercase text-zinc-500">{{ __('Détails de l\'élément sélectionné') }}</flux:text>
                         <div class="font-medium">{{ $unite->name }}</div>
                         <span class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium {{ $unite->estActif() ? 'text-brand-success' : 'text-zinc-500' }}">
@@ -398,7 +390,7 @@
                         </div>
                     </div>
 
-                    <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                         <flux:text class="mb-2 text-xs font-medium uppercase text-zinc-500">{{ __('Actions rapides') }}</flux:text>
                         <div class="space-y-1">
                             @if ($unite->typeEnfantPropose())
@@ -432,7 +424,7 @@
                         </div>
                     </div>
                 @else
-                    <div class="rounded-2xl border border-brand-border bg-white p-6 text-center shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="rounded-2xl border border-brand-border bg-white p-6 text-center dark:border-zinc-800 dark:bg-zinc-900">
                         <flux:icon.information-circle class="mx-auto size-8 text-zinc-300" />
                         <flux:text class="mt-2 text-sm text-zinc-500">{{ __('Sélectionnez une entité pour voir ses détails.') }}</flux:text>
                     </div>

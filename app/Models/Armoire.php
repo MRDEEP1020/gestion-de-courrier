@@ -22,8 +22,8 @@ class Armoire extends Model
     public function nomCompartiment(int $colonne): string
     {
         return match (true) {
-            $this->nombre_colonnes === 2 => $colonne === 1 ? 'côté gauche' : 'côté droit',
-            default => "compartiment {$colonne}",
+            $this->nombre_colonnes === 2 => $colonne === 1 ? __('côté gauche') : __('côté droit'),
+            default => __('compartiment :n', ['n' => $colonne]),
         };
     }
 

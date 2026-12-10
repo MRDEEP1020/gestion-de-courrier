@@ -333,15 +333,15 @@ class Statistiques extends Component
     #[Computed]
     public function ancienneteOuverts(): array
     {
-        $tranches = ['0 à 7 jours' => 0, '8 à 30 jours' => 0, '31 à 90 jours' => 0, 'Plus de 90 jours' => 0];
+        $tranches = [__('0 à 7 jours') => 0, __('8 à 30 jours') => 0, __('31 à 90 jours') => 0, __('Plus de 90 jours') => 0];
 
         foreach ($this->base()->whereNotIn('statut', ['traite', 'archive', 'rejete'])->pluck('courriers.created_at') as $date) {
             $age = $date->diffInDays(now(), true);
             $tranches[match (true) {
-                $age <= 7 => '0 à 7 jours',
-                $age <= 30 => '8 à 30 jours',
-                $age <= 90 => '31 à 90 jours',
-                default => 'Plus de 90 jours',
+                $age <= 7 => __('0 à 7 jours'),
+                $age <= 30 => __('8 à 30 jours'),
+                $age <= 90 => __('31 à 90 jours'),
+                default => __('Plus de 90 jours'),
             }]++;
         }
 
@@ -424,7 +424,9 @@ class Statistiques extends Component
     public function donneesGraphique(string $mesure, string $regroupement): array
     {
         $parType = $regroupement === 'type';
-        $colonne = $parType ? "coalesce(courriers.type_document, 'Non précisé')" : "coalesce(services.nom, 'Sans service (accueil)')";
+        // Le libellé de repli est traduit, puis échappé par le pilote de la base.
+        $repli = \Illuminate\Support\Facades\DB::getPdo()->quote($parType ? __('Non précisé') : __('Sans service (accueil)'));
+        $colonne = $parType ? "coalesce(courriers.type_document, {$repli})" : "coalesce(services.nom, {$repli})";
 
         $q = $this->base();
         if (! $parType) {

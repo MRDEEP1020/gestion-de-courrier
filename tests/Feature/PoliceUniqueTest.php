@@ -35,7 +35,6 @@ class PoliceUniqueTest extends TestCase
         $auteur = \App\Models\User::factory()->create();
 
         $documents = [
-            'bordereau' => view('pdf.bordereau', ['courrier' => $courrier->load('service')])->render(),
             'accusé de réception' => view('pdf.accuse-reception', ['courrier' => $courrier, 'auteur' => $auteur])->render(),
             'rapport' => view('pdf.rapport-liste', [
                 'entete' => ['titre' => 'Liste', 'le' => 'x', 'par' => 'x', 'periode' => 'x', 'service' => 'x', 'filtres' => ''],

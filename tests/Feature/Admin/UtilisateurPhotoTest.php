@@ -33,6 +33,17 @@ class UtilisateurPhotoTest extends TestCase
         $this->assertNull(User::factory()->create()->photoUrl());
     }
 
+    public function test_la_photo_ne_s_ouvre_pas_seule_dans_un_onglet(): void
+    {
+        Storage::fake('s3');
+        $user = $this->utilisateurAvecPhoto();
+        $this->actingAs($user);
+
+        // Navigation directe (barre d'adresse) : refusée ; chargement comme image : accepté.
+        $this->get(route('utilisateurs.photo', $user), ['Sec-Fetch-Dest' => 'document'])->assertNotFound();
+        $this->get(route('utilisateurs.photo', $user), ['Sec-Fetch-Dest' => 'image'])->assertOk();
+    }
+
     public function test_un_utilisateur_connecte_voit_la_photo_dun_collegue(): void
     {
         Storage::fake('s3');

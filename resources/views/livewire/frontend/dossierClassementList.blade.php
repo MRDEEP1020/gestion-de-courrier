@@ -1,18 +1,10 @@
 {{-- Affiche l'arbre des dossiers à gauche, le contenu du dossier sélectionné au centre et ses détails à droite. --}}
 <section class="w-full">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Dossiers & Archives') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Dossiers') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Dossiers')" :fil="['Dossiers & Archives' => null]" />
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                <flux:icon.folder class="size-5" />
-            </div>
             <div>
-                <flux:heading level="1">{{ __('Dossiers') }}</flux:heading>
                 <flux:subheading>{{ __('Gérez vos dossiers virtuels pour organiser et retrouver facilement vos courriers.') }}</flux:subheading>
             </div>
         </div>
@@ -30,7 +22,7 @@
     <div class="mt-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
         {{-- ===== Colonne de gauche : arborescence ===== --}}
         <div class="sticky top-20 self-start space-y-3">
-            <div class="rounded-2xl border border-brand-border bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="rounded-2xl border border-brand-border bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-2 flex items-center justify-between px-1">
                     <flux:text class="text-xs font-medium uppercase text-zinc-500">{{ __('Arborescence des dossiers') }}</flux:text>
                 </div>
@@ -79,13 +71,13 @@
 
         {{-- ===== Colonne centrale : contenu du dossier sélectionné ===== --}}
         <div class="space-y-4">
-            <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                 <flux:heading level="2">{{ __('Contenu du dossier') }}</flux:heading>
                 <flux:subheading>{{ __('Tous les courriers contenus dans le dossier sélectionné.') }}</flux:subheading>
             </div>
 
             {{-- Met le tableau au même format que « Tous les courriers ». --}}
-            <div x-data="squeletteMinimum()" class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-data="squeletteMinimum()" class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
                 <table class="w-full text-sm">
                     <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
@@ -165,13 +157,13 @@
         <div x-data="squeletteMinimum()" class="sticky top-20 self-start space-y-4">
             <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
             {{-- Affiche un squelette de chargement quand on sélectionne un autre nœud. --}}
-            <div x-show="visible" x-cloak class="rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="visible" x-cloak class="rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <x-skeleton.panel :lignes="4" />
             </div>
             <div x-show="!visible" class="space-y-4">
             @if ($this->dossierSelectionne)
                 @php($dossier = $this->dossierSelectionne)
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-3">
                             <div class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-accent-pale text-brand-accent">
@@ -232,7 +224,7 @@
                     </dl>
                 </div>
 
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                     <flux:text class="mb-2 text-xs font-medium uppercase text-zinc-500">{{ __('Actions rapides') }}</flux:text>
                     <div class="space-y-1">
                         {{-- Permet d'ajouter des courriers dès qu'un vrai dossier est ouvert. --}}
@@ -270,7 +262,7 @@
                     </div>
                 </div>
             @else
-                <div class="rounded-2xl border border-brand-border bg-white p-6 text-center shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-6 text-center dark:border-zinc-800 dark:bg-zinc-900">
                     <flux:icon.folder class="mx-auto size-8 text-zinc-300" />
                     <flux:text class="mt-2 text-sm text-zinc-500">{{ __('Sélectionnez un dossier pour voir ses détails.') }}</flux:text>
                 </div>
@@ -350,7 +342,7 @@
             <flux:subheading>{{ __('Choisissez qui peut voir ce dossier, en plus de vous.') }}</flux:subheading>
 
             <div class="grid gap-4 sm:grid-cols-2">
-                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                     <flux:input wire:model.live.debounce.300ms="recherchePartageDisponibles" icon="magnifying-glass" placeholder="{{ __('Rechercher...') }}" size="sm" />
                     <div class="mt-2 max-h-64 space-y-1 overflow-y-auto">
                         @forelse ($this->partageDisponibles as $utilisateur)
@@ -368,7 +360,7 @@
                     <flux:button variant="outline" size="sm" class="mt-2 w-full" wire:click="ajouterSelectionPartage">{{ __('Ajouter la sélection') }}</flux:button>
                 </div>
 
-                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                     <flux:input wire:model.live.debounce.300ms="recherchePartageAssignes" icon="magnifying-glass" placeholder="{{ __('Rechercher...') }}" size="sm" />
                     <div class="mt-2 max-h-64 space-y-1 overflow-y-auto">
                         @forelse ($this->partageAssignes as $utilisateur)

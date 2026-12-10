@@ -70,6 +70,48 @@ class ParametreSystemeTest extends TestCase
         $this->assertSame(4, $parametre->numero_reference_chiffres_sequence);
     }
 
+    public function test_choisir_le_numero_de_depart_du_prochain_courrier(): void
+    {
+        $this->actingAs($this->utilisateur('Administrateur'));
+
+        Livewire::test(ParametreSysteme::class)
+            ->assertSet('numeroReferenceProchain', '1')
+            ->set('numeroReferenceProchain', '1001')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1000, (int) \App\Models\NumeroSequence::where('annee', now()->year)->value('dernier_numero'));
+        $this->assertSame('GEC-'.now()->year.'-001001', app(\App\Services\NumeroReferenceGenerator::class)->generer());
+        $this->assertSame('GEC-'.now()->year.'-001002', app(\App\Services\NumeroReferenceGenerator::class)->generer());
+    }
+
+    public function test_le_numero_de_depart_ne_peut_pas_reculer(): void
+    {
+        $this->actingAs($this->utilisateur('Administrateur'));
+        \App\Models\NumeroSequence::create(['annee' => now()->year, 'dernier_numero' => 50]);
+
+        Livewire::test(ParametreSysteme::class)
+            ->assertSet('numeroReferenceProchain', '51')
+            ->set('numeroReferenceProchain', '40')
+            ->call('enregistrer')
+            ->assertHasErrors(['numeroReferenceProchain']);
+
+        $this->assertSame(50, (int) \App\Models\NumeroSequence::where('annee', now()->year)->value('dernier_numero'));
+    }
+
+    public function test_enregistrer_un_autre_reglage_ne_touche_pas_au_compteur(): void
+    {
+        $this->actingAs($this->utilisateur('Administrateur'));
+
+        $page = Livewire::test(ParametreSysteme::class);
+        // Un courrier est créé pendant que la page est ouverte.
+        \App\Models\NumeroSequence::create(['annee' => now()->year, 'dernier_numero' => 7]);
+
+        $page->set('slaJoursDefaut', 12)->call('enregistrer')->assertHasNoErrors();
+
+        $this->assertSame(7, (int) \App\Models\NumeroSequence::where('annee', now()->year)->value('dernier_numero'));
+    }
+
     public function test_enregistrer_les_delais_sla_et_par_type(): void
     {
         $this->actingAs($this->utilisateur('Administrateur'));

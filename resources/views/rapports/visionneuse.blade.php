@@ -9,15 +9,15 @@
     <link rel="icon" href="/favicon.ico?v={{ @filemtime(public_path('favicon.ico')) }}" sizes="any">
     <link rel="icon" href="/favicon.svg?v={{ @filemtime(public_path('favicon.svg')) }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v={{ @filemtime(public_path('apple-touch-icon.png')) }}">
-    <meta name="theme-color" content="#15296B">
+    <meta name="theme-color" content="#465FFF">
     <style nonce="{{ Vite::cspNonce() }}">
         html, body { margin: 0; height: 100%; background: #525659; }
         body { display: flex; flex-direction: column; font-family: system-ui, sans-serif; }
-        header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 3px solid #D4A72C; }
-        header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: #15296B; }
-        button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: 10px; background: #15296B; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-        button:hover { background: #1C3480; }
-        button:focus-visible { outline: 3px solid #D4A72C; outline-offset: 2px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+        header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: #1e2939; }
+        button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: 10px; background: #465fff; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+        button:hover { background: #3641f5; }
+        button:focus-visible { outline: 3px solid #9cb9ff; outline-offset: 2px; }
         iframe { display: block; flex: 1; width: 100%; border: 0; }
     </style>
 </head>

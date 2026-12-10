@@ -221,6 +221,17 @@ class Decharges extends Component
             ->count();
     }
 
+    // Compte les décharges que j'ai signées moi-même, pour l'indicateur de la page.
+    #[Computed]
+    public function nombreSigneesParMoi(): int
+    {
+        return $this->derniersTransferts(TransfertService::query())
+            ->where('transferts_service.statut', TransfertService::ACCEPTE)
+            ->whereNotNull('transferts_service.numero_decharge')
+            ->where('transferts_service.reception_signee_par_id', Auth::id())
+            ->count();
+    }
+
     // ===== Accepter depuis la liste (même règle et même effet que sur la fiche du courrier) =====
 
     private function transfertAcceptable(?int $transfertId, bool $signerAussi): ?TransfertService
@@ -270,7 +281,8 @@ class Decharges extends Component
         }
 
         try {
-            $workflow->accepterTransfert($transfert->courrier, Auth::user());
+            // Si la signature suit, « Décharge signée » prévient déjà l'accueil : pas de seconde notification pour le même geste.
+            $workflow->accepterTransfert($transfert->courrier, Auth::user(), notifierAcceptation: ! $this->signerAussi);
         } catch (RuntimeException $e) {
             Flux::toast(variant: 'danger', text: $e->getMessage());
 
@@ -286,6 +298,7 @@ class Decharges extends Component
             $courrier = $transfert->courrier->refresh();
 
             if (! Auth::user()->can('signerReceptionOriginal', $courrier)) {
+                $workflow->prevenirAcceptation($courrier, Auth::user());
                 Flux::toast(variant: 'warning', text: __('Courrier accepté, mais vous ne pouvez pas signer sa décharge : elle reste à signer par une autre personne de l\'entité.'));
 
                 return;
@@ -294,6 +307,7 @@ class Decharges extends Component
             try {
                 $workflow->signerReceptionOriginal($courrier, Auth::user());
             } catch (RuntimeException $e) {
+                $workflow->prevenirAcceptation($courrier, Auth::user());
                 Flux::toast(variant: 'warning', text: __('Courrier accepté, mais la décharge n\'a pas pu être signée : :motif', ['motif' => $e->getMessage()]));
 
                 return;

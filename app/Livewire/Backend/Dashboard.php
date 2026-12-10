@@ -104,6 +104,57 @@ class Dashboard extends Component
         return $this->courriersVisibles()->enRetard()->count();
     }
 
+    // Courriers entrants visibles, mois par mois sur douze mois ; même privilège que la carte « Courrier entrant ».
+    #[Computed]
+    public function courriersParMois(): ?array
+    {
+        if (! Auth::user()->hasPrivilege('dashboard.courrier_entrant')) {
+            return null;
+        }
+
+        $premier = today()->startOfMonth()->subMonths(11);
+
+        // Regroupe par jour en base (même écriture en MySQL et SQLite), puis par mois ici.
+        $parMois = $this->courriersVisibles()
+            ->where('sens', 'entrant')
+            ->where('date_mouvement', '>=', $premier)
+            ->toBase()
+            ->selectRaw('DATE(date_mouvement) as jour, COUNT(*) as total')
+            ->groupByRaw('DATE(date_mouvement)')
+            ->get()
+            ->groupBy(fn ($ligne) => substr((string) $ligne->jour, 0, 7))
+            ->map(fn ($lignes) => (int) $lignes->sum('total'));
+
+        return collect(range(0, 11))->map(function (int $decalage) use ($premier, $parMois) {
+            $mois = $premier->addMonths($decalage);
+
+            return [
+                'court' => ucfirst($mois->translatedFormat('M')),
+                'libelle' => ucfirst($mois->translatedFormat('F Y')),
+                'total' => $parMois->get($mois->format('Y-m'), 0),
+            ];
+        })->all();
+    }
+
+    // Part des courriers en cours encore dans les délais ; même privilège que la carte « En retard ».
+    #[Computed]
+    public function respectDesDelais(): ?array
+    {
+        if (! Auth::user()->hasPrivilege('dashboard.en_retard')) {
+            return null;
+        }
+
+        $actifs = $this->courriersVisibles()->whereIn('statut', WorkflowService::statutsActifs())->count();
+        $retard = min($actifs, $this->courriersEnRetard);
+
+        return [
+            'actifs' => $actifs,
+            'retard' => $retard,
+            // Arrondit vers le bas : « 100 % » seulement quand aucun courrier n'est en retard.
+            'taux' => $actifs > 0 ? (int) floor(100 * ($actifs - $retard) / $actifs) : null,
+        ];
+    }
+
     // Compte les courriers acceptés par le service mais pas encore affectés.
     #[Computed]
     public function courriersAAffecter(): ?int

@@ -37,7 +37,7 @@
                 </flux:text>
             </div>
 
-            <div class="w-full rounded-xl border border-brand-border bg-white p-4 text-left dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="w-full rounded-2xl border border-brand-border bg-white p-4 text-left dark:border-zinc-800 dark:bg-zinc-900">
                 <flux:text class="mb-2 font-medium text-zinc-700 dark:text-zinc-200">{{ __('Raisons possibles :') }}</flux:text>
                 <ul class="space-y-1.5 text-sm text-brand-text-secondary">
                     <li class="flex items-start gap-2">

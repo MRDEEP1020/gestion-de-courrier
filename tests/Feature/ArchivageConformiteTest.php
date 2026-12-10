@@ -137,10 +137,9 @@ class ArchivageConformiteTest extends TestCase
         Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id]);
         $this->get(route('apercus.manifeste', ['courrier', $courrier->id]))->assertOk();
         $this->get(route('apercus.manifeste', ['piece-jointe', $piece->id]))->assertOk();
-        $this->get(route('courriers.bordereau', $courrier))->assertOk();
 
         $this->assertEqualsCanonicalizing(
-            ['fiche', 'apercu', 'apercu_piece_jointe', 'impression'],
+            ['fiche', 'apercu', 'apercu_piece_jointe'],
             CourrierConsultation::where('courrier_id', $courrier->id)->where('user_id', $admin->id)->pluck('action')->all(),
         );
         $this->assertDatabaseHas('courrier_consultations', ['action' => 'apercu_piece_jointe', 'piece_jointe_id' => $piece->id]);

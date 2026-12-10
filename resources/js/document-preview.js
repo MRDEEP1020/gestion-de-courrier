@@ -4,6 +4,8 @@
 //
 // Impose que le code appelant vive dans une méthode de l'objet Alpine, car une expression brute avec try et catch n'est pas acceptée.
 
+import { traduire } from './traduire';
+
 class ApercuDocument {
     constructor() {
         this.url = null;
@@ -27,7 +29,7 @@ class ApercuDocument {
     // Dessine la page dans le conteneur, en limitant la hauteur dans les fenêtres agrandies.
     async charger(url, boite, conteneur, avecTexte = true, limiterHauteur = false) {
         if (! boite || ! conteneur) {
-            throw new Error('Conteneur d’aperçu introuvable dans la page.');
+            throw new Error(traduire('Conteneur d’aperçu introuvable dans la page.'));
         }
 
         this.url = url;
@@ -47,15 +49,15 @@ class ApercuDocument {
         const reponse = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 
         if (reponse.status === 403) {
-            throw new Error('Accès refusé à ce document.');
+            throw new Error(traduire('Accès refusé à ce document.'));
         }
 
         if (reponse.status === 404) {
-            throw new Error('Document introuvable sur le stockage - signalez-le à un administrateur.');
+            throw new Error(traduire('Document introuvable sur le stockage - signalez-le à un administrateur.'));
         }
 
         if (! reponse.ok) {
-            throw new Error(`Réponse HTTP ${reponse.status} en récupérant l’aperçu.`);
+            throw new Error(traduire('Réponse HTTP :code en récupérant l’aperçu.', { code: reponse.status }));
         }
 
         const donnees = await reponse.json();
@@ -118,7 +120,7 @@ class ApercuDocument {
                 console.error('[document-preview] page indisponible', numero, erreur);
 
                 if (idRendu === this.idRendu) {
-                    this.afficherMessage('Page indisponible - réessayez dans un instant.');
+                    this.afficherMessage(traduire('Page indisponible - réessayez dans un instant.'));
                 }
 
                 return;
@@ -210,7 +212,7 @@ class ApercuDocument {
             const bouton = document.createElement('button');
             bouton.type = 'button';
             bouton.className = 'text-sm text-blue-700 underline';
-            bouton.textContent = 'Réessayer';
+            bouton.textContent = traduire('Réessayer');
             bouton.addEventListener('click', () => this.recharger());
             bloc.appendChild(bouton);
         }

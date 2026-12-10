@@ -9,19 +9,11 @@
         @vite('resources/js/document-preview.js')
     @endassets
 
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Courriers') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Tous les courriers') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Tous les courriers')" :fil="['Courriers' => null]" />
 
-    <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                <flux:icon.envelope class="size-5" />
-            </div>
             <div>
-                <flux:heading level="1">{{ __('Tous les courriers') }}</flux:heading>
                 <flux:subheading>{{ __('Consultez, gérez et suivez tous les courriers de votre organisation.') }}</flux:subheading>
             </div>
         </div>
@@ -65,16 +57,15 @@
         </div>
         <div x-show="!visible" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([
-            ['cle' => 'total', 'label' => __('Total courriers'), 'icon' => 'inbox', 'couleur' => 'blue'],
-            ['cle' => 'enTraitement', 'label' => __('En traitement'), 'icon' => 'arrow-path', 'couleur' => 'warning'],
-            ['cle' => 'termines', 'label' => __('Terminés'), 'icon' => 'check-circle', 'couleur' => 'success'],
-            ['cle' => 'enErreur', 'label' => __('En erreur'), 'icon' => 'exclamation-triangle', 'couleur' => 'danger'],
+            ['cle' => 'total', 'label' => __('Total courriers'), 'icon' => 'inbox', 'couleur' => 'bleu'],
+            ['cle' => 'enTraitement', 'label' => __('En traitement'), 'icon' => 'arrow-path', 'couleur' => 'ambre'],
+            ['cle' => 'termines', 'label' => __('Terminés'), 'icon' => 'check-circle', 'couleur' => 'vert'],
+            ['cle' => 'enErreur', 'label' => __('En erreur'), 'icon' => 'exclamation-triangle', 'couleur' => 'rouge'],
         ] as $carte)
             @if (isset($this->statistiques[$carte['cle']]))
                 @php $stat = $this->statistiques[$carte['cle']]; @endphp
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900" style="border-inline-start: 4px solid var(--color-brand-{{ $carte['couleur'] }})">
-                    <p class="truncate text-[11px] font-medium uppercase tracking-wider text-zinc-600">{{ $carte['label'] }}</p><div class="mt-1 text-3xl font-semibold leading-tight" style="color:var(--color-brand-{{ $carte['couleur'] }})">{{ $stat['total'] }}</div>
-                    <flux:text class="mt-2 flex items-center gap-1 text-xs">
+                <x-dashboard.chiffre :couleur="$carte['couleur']" :icone="$carte['icon']" :libelle="$carte['label']" :valeur="$stat['total']">
+                    <flux:text class="flex w-full min-w-0 items-center gap-1 text-xs">
                         @if ($stat['variation'] === null)
                             <span class="truncate text-zinc-400">{{ __('Pas de donnée le mois précédent') }}</span>
                         @elseif ($stat['variation'] > 0)
@@ -87,7 +78,7 @@
                             <span class="truncate text-zinc-400">{{ __('Stable vs mois précédent') }}</span>
                         @endif
                     </flux:text>
-                </div>
+                </x-dashboard.chiffre>
             @endif
         @endforeach
         </div>
@@ -129,7 +120,7 @@
         </flux:callout>
     @endif
 
-    <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div class="flex items-center gap-3">
             <div class="flex-1">
                 <flux:input wire:model.live.debounce.400ms="numero" icon="magnifying-glass" :placeholder="__('Rechercher un courrier, un expéditeur, une référence…')" />
@@ -336,14 +327,14 @@
         </flux:modal>
     @endif
 
-    <div>
-        <flux:heading level="2" class="text-base">{{ __('Liste des courriers') }} ({{ $this->resultats->total() }})</flux:heading>
+    <div class="overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <flux:heading level="2" class="px-5 py-4">{{ __('Liste des courriers') }} ({{ $this->resultats->total() }})</flux:heading>
 
-        <div class="mt-3">
+        <div class="border-t border-zinc-100 dark:border-white/5">
             @if ($this->resultats->isEmpty())
-                <flux:text class="text-zinc-500">{{ __('Aucun courrier ne correspond à ces critères.') }}</flux:text>
+                <flux:text class="px-5 py-6 text-zinc-500">{{ __('Aucun courrier ne correspond à ces critères.') }}</flux:text>
             @else
-                <div x-data="squeletteMinimum()" class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div x-data="squeletteMinimum()" class="@container overflow-x-auto">
                     <div wire:loading.class.remove="hidden" x-ref="sentinelle" class="hidden" aria-hidden="true"></div>
                     {{-- Met le tableau au format de référence : en-têtes en petites capitales soulignés d'un trait. --}}
                     <table class="w-full text-sm">
@@ -404,10 +395,10 @@
                                     <td class="{{ $avecExtrait ? 'w-[18%] @max-[60rem]:w-[25%]' : 'w-[22%] @max-[60rem]:w-[30%]' }} min-w-20 py-4 pr-3 @min-[60rem]:pr-5">
                                         <div class="w-0 min-w-full truncate text-zinc-800 dark:text-zinc-200" title="{{ $expediteurLigne }}">{{ $expediteurLigne }}</div>
                                     </td>
-                                    <td class="{{ $avecExtrait ? 'w-[10%]' : 'w-[12%]' }} min-w-16 py-4 pr-3 @min-[60rem]:pr-5 @max-[60rem]:hidden">
+                                    <td class="{{ $avecExtrait ? 'w-[20%]' : 'w-[30%]' }} min-w-16 py-4 pr-3 @min-[60rem]:pr-5 @max-[60rem]:hidden">
                                         <div class="w-0 min-w-full truncate text-zinc-600 dark:text-zinc-400" title="{{ $destinataireLigne }}">{{ $destinataireLigne }}</div>
                                     </td>
-                                    <td class="{{ $avecExtrait ? 'w-[42%] @max-[60rem]:w-[45%]' : 'w-[66%] @max-[60rem]:w-[70%]' }} min-w-22 @min-[60rem]:min-w-32 py-4 pr-3 @min-[60rem]:pr-5">
+                                    <td class="{{ $avecExtrait ? 'w-[32%] @max-[60rem]:w-[45%]' : 'w-[48%] @max-[60rem]:w-[70%]' }} min-w-22 @min-[60rem]:min-w-32 py-4 pr-3 @min-[60rem]:pr-5">
                                         <div class="flex w-0 min-w-full items-center gap-1.5">
                                             <span class="min-w-0 truncate" title="{{ $courrier->objet }}">{{ $courrier->objet }}</span>
                                         @if ($courrier->confidentialite > 1)
@@ -465,7 +456,7 @@
             <div
                 wire:key="panneau-apercu-{{ $courrier->id }}"
                 x-data="squeletteMinimum()"
-                class="self-start rounded-2xl border border-brand-border bg-white shadow-sm max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-none max-lg:border-0 max-lg:transition max-lg:duration-200 dark:border-zinc-700 dark:bg-zinc-900"
+                class="self-start rounded-2xl border border-brand-border bg-white max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-none max-lg:border-0 max-lg:transition max-lg:duration-200 dark:border-zinc-800 dark:bg-zinc-900"
                 :class="apercuMobile ? 'max-lg:visible max-lg:translate-x-0' : 'max-lg:invisible max-lg:translate-x-full'"
             >
                 {{-- Affiche toujours le panneau, sans bouton pour le fermer. --}}

@@ -111,7 +111,9 @@ class DossierClassement extends Model
         $cote = $this->armoire->nombre_colonnes > 1 ? ', '.$this->armoire->nomCompartiment($this->colonne) : '';
         $place = $this->rang ? " · n° {$this->rang}" : '';
 
-        return "{$this->armoire->nom}{$salle} · Étagère {$this->etagere}{$cote}{$place} · ".(self::SUPPORTS[$this->support] ?? 'Classeur');
+        $etagere = __('Étagère :n', ['n' => $this->etagere]);
+
+        return "{$this->armoire->nom}{$salle} · {$etagere}{$cote}{$place} · ".__(self::SUPPORTS[$this->support] ?? 'Classeur');
     }
 
     public function parent(): BelongsTo

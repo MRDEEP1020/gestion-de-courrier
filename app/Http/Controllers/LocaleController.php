@@ -13,6 +13,8 @@ class LocaleController extends Controller
     {
         if (in_array($locale, SetLocale::LOCALES_DISPONIBLES, true)) {
             $request->session()->put('locale', $locale);
+            // Retient aussi le choix sur le compte, pour les e-mails et les prochaines connexions.
+            $request->user()?->forceFill(['langue' => $locale])->saveQuietly();
         }
 
         // Ne revient qu'à une page de GEC, pour éviter une redirection vers un autre site.

@@ -2,14 +2,14 @@
 <x-layouts::app :title="__('OCR dans le navigateur (essai)')">
     <div class="w-full space-y-6 p-6" x-data="ocrEssai()">
         <div class="titre-avec-barre flex items-stretch gap-3">
-            <span class="w-1 rounded-full" style="background: linear-gradient(180deg, #D4A72C, #15296B)"></span>
+            <span class="w-1 rounded-full" style="background: linear-gradient(180deg, #465FFF, #465FFF)"></span>
             <div>
                 <flux:heading size="xl" level="1">{{ __('OCR dans le navigateur') }} <span class="text-base font-normal text-zinc-500">({{ __('essai') }})</span></flux:heading>
                 <p class="mt-1 text-sm text-zinc-600">{{ __('Le document est lu sur votre poste, avec le français et l\'anglais, sans être envoyé au serveur. Rien n\'est enregistré.') }}</p>
             </div>
         </div>
 
-        <div class="space-y-4 rounded-2xl border border-brand-border bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="space-y-4 rounded-2xl border border-brand-border bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex flex-wrap items-center gap-3">
                 <input type="file" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,application/pdf,image/*" x-on:change="choisir($event)" class="block min-w-0 flex-1 text-sm">
                 <flux:button variant="primary" icon="document-magnifying-glass" x-on:click="lancer()" x-bind:disabled="!fichier || enCours">

@@ -199,7 +199,8 @@ class CourrierDossierAccesTest extends TestCase
 
         $this->accorderVoirTout($utilisateur);
 
-        // hasPrivilege() est mémoïsé par instance (voir notes internes) — relire une instance fraîche après avoir
+        // hasPrivilege() est mémoïsé par instance (voir memory
+        // systeme_privileges) — relire une instance fraîche après avoir
         // changé les privilèges, ->refresh() ne suffit pas.
         $utilisateurFrais = User::find($utilisateur->id);
         $this->assertTrue($utilisateurFrais->can('classer', $courrier));

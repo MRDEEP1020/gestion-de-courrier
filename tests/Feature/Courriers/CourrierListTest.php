@@ -49,7 +49,7 @@ class CourrierListTest extends TestCase
     // HTML, et tout le reste du JS (jusqu'au prochain guillemet droit trouvé
     // par accident) fuit comme texte de page. Règle : AUCUN guillemet droit "
     // dans un commentaire ou une chaîne à l'intérieur d'un x-data="..." —
-    // guillemets français «» uniquement (voir notes internes). Ce
+    // guillemets français «» uniquement (voir memory livewire_flux_gotchas). Ce
     // test extrait le bloc x-data du panneau d'aperçu et vérifie qu'il n'en
     // contient aucun.
     public function test_lattribut_xdata_du_panneau_apercu_ne_contient_aucun_guillemet_droit(): void

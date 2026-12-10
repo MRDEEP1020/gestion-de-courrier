@@ -179,8 +179,9 @@ trait ChoixServiceCascade
             return null;
         }
 
-        if ($service->responsable_id === null) {
-            $this->addError('uniteSelectionneeId', __('« :nom » n\'a pas de :titre désigné : personne ne pourrait accepter ce courrier.', [
+        // Sans chef, l'entité reçoit quand même si un de ses membres peut accepter et signer.
+        if (! $service->peutRecevoirUnTransfert()) {
+            $this->addError('uniteSelectionneeId', __('« :nom » n\'a pas de :titre désigné ni de membre autorisé à accepter : personne ne pourrait accepter ce courrier.', [
                 'nom' => $unite->name,
                 'titre' => mb_strtolower($unite->titreDuChef()),
             ]));

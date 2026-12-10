@@ -6,18 +6,14 @@
 </head>
 {{-- Utilise le fond de surface de la marque pour la page. --}}
 
-<body class="min-h-screen bg-brand-surface dark:bg-zinc-800" data-gec-connecte>
+<body class="min-h-screen bg-brand-surface" data-gec-connecte>
     <x-chargement-page />
-    {{-- Utilise le bleu marine de la marque pour la barre latérale, en mode sombre seulement pour elle. --}}
+    {{-- Barre latérale du modèle TailAdmin : blanche, 250 px, repliable en icônes sur ordinateur. --}}
     {{-- Garde la barre latérale en place et ouverte quand la page se rafraîchit. --}}
     @persist('app-sidebar')
-    {{-- Élargit la barre latérale à 18 rem, car la largeur par défaut tronquait les libellés. --}}
-    {{-- Positionne le calque décoratif de la marque derrière la barre latérale. --}}
-    <flux:sidebar sticky collapsible="mobile"
-        class="dark relative isolate w-72 border-e border-white/10 bg-linear-to-b from-brand-sidebar-bg-from to-brand-sidebar-bg-to">
-        <x-sidebar-artwork />
-
-        <flux:sidebar.header>
+    <flux:sidebar sticky collapsible
+        class="w-62.5 border-e border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-900 data-flux-sidebar-collapsed-desktop:w-22 data-flux-sidebar-collapsed-desktop:items-center data-flux-sidebar-collapsed-desktop:px-3">
+        <flux:sidebar.header class="py-2">
             <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
             <flux:sidebar.collapse class="lg:hidden" />
         </flux:sidebar.header>
@@ -44,7 +40,6 @@
                 'admin_profils' => $u->can('gerer', App\Models\Privilege::class),
                 'admin_organisation' => $u->can('viewAny', App\Models\OrganizationUnit::class),
                 'admin_regles' => $u->can('viewAny', App\Models\RegleClassement::class),
-                'admin_automatisation' => $u->hasPrivilege('administration.automatisation'),
                 'admin_sla' => $u->hasPrivilege('administration.sla'),
                 'admin_dossier_surveille' => $u->hasPrivilege('administration.dossier_surveille'),
                 'admin_audit' => $u->hasPrivilege('administration.audit'),
@@ -60,15 +55,20 @@
 
             // Affiche le compteur une seule fois au premier rendu, puis le resynchronise à chaque navigation depuis la cloche.
 $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications()->count() : 0;
+// Compte les courriers reçus qui attendent l'acceptation ou la signature de la décharge, pour le badge du menu.
+$compteurDecharges = ($menu['courriers_decharges'] && $u->hasPrivilege('courriers.signer_decharge'))
+    ? \Livewire\Livewire::new(\App\Livewire\Backend\Decharges::class)->nombreADecharger()
+    : 0;
         @endphp
         <flux:sidebar.nav>
+            {{-- Titre de section du modèle, masqué quand la barre est repliée. --}}
+            <p class="mb-2 px-3 text-xs uppercase text-zinc-400 in-data-flux-sidebar-collapsed-desktop:hidden">{{ __('Menu') }}</p>
+
             @if ($menu['tableau_de_bord'])
-                <flux:sidebar.group :heading="__('Général')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')"
-                        :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Tableau de bord') }}
-                    </flux:sidebar.item>
-                </flux:sidebar.group>
+                <flux:sidebar.item icon="squares-2x2" :href="route('dashboard')"
+                    :current="request()->routeIs('dashboard')" wire:navigate>
+                    {{ __('Tableau de bord') }}
+                </flux:sidebar.item>
             @endif
 
             {{-- Replie les autres groupes quand on en ouvre un. --}}
@@ -111,7 +111,8 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                         @endif
                         @if ($menu['courriers_decharges'])
                             <flux:sidebar.item icon="document-check" :href="route('decharges.index')"
-                                :current="request()->routeIs('decharges.index')" wire:navigate>
+                                :current="request()->routeIs('decharges.index')" wire:navigate
+                                :badge="$compteurDecharges > 0 ? (string) $compteurDecharges : null" badge-color="red">
                                 {{ __('Décharges') }}
                             </flux:sidebar.item>
                         @endif
@@ -145,6 +146,42 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
 
                 {{-- Retire « Recherche avancée », doublon de « Tous les courriers ». --}}
 
+                {{-- Ajoute « Statistiques et rapports », distinct du tableau de bord. --}}
+                @if ($menu['stats_dashboard'])
+                    <flux:sidebar.item icon="chart-bar" :href="route('statistiques.index')"
+                        :current="request()->routeIs('statistiques.index')" wire:navigate>
+                        {{ __('Statistiques') }}
+                    </flux:sidebar.item>
+                @endif
+
+                {{-- Ajoute un sous-menu « Rapports » par type de données. --}}
+                @if ($menu['stats_rapports'])
+                    <flux:sidebar.group :heading="__('Rapports')" expandable
+                        :expanded="request()->routeIs('rapports.index')" icon="document-chart-bar" class="grid">
+                        @foreach (['courriers' => 'envelope', 'transferts' => 'arrow-right-circle', 'affectations' => 'user-plus', 'decharges' => 'archive-box-arrow-down', 'dossiers' => 'folder'] as $famille => $icone)
+                            @continue (! auth()->user()->hasPrivilege(\App\Livewire\Backend\Rapports::privilege($famille)))
+                            <flux:sidebar.item :icon="$icone" :href="route('rapports.index', $famille)"
+                                :current="request()->routeIs('rapports.index') && (request()->route('famille') ?? 'courriers') === $famille"
+                                wire:navigate>
+                                {{ __(\App\Livewire\Backend\Rapports::FAMILLES[$famille]) }}
+                            </flux:sidebar.item>
+                        @endforeach
+                    </flux:sidebar.group>
+                @endif
+
+                {{-- Ajoute « Notifications » comme groupe à part entière, en plus de la cloche. --}}
+                @if ($menu['notifications'])
+                    <flux:sidebar.item icon="bell" :href="route('notifications.index')"
+                        :current="request()->routeIs('notifications.index')" wire:navigate
+                        :badge="(string) $compteurNotificationsNonLues" badge-color="red"
+                        badge:id="sidebar-notifications-badge"
+                        badge:class="badge-notif-pop {{ $compteurNotificationsNonLues > 0 ? '' : 'hidden' }}">
+                        {{ __('Notifications') }}
+                    </flux:sidebar.item>
+                @endif
+
+                <p class="mt-6 mb-2 px-3 text-xs uppercase text-zinc-400 in-data-flux-sidebar-collapsed-desktop:hidden">{{ __('Autres') }}</p>
+
                 {{-- Affiche le groupe dès qu'une de ses entrées l'est. --}}
                 @if ($groupe('admin_'))
                     {{-- Retire « Privilèges », absorbé par la page des utilisateurs. --}}
@@ -176,9 +213,6 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                                 :current="request()->routeIs('admin.regles')" wire:navigate>
                                 {{ __('Référentiels') }}
                             </flux:sidebar.item>
-                        @endif
-                        @if ($menu['admin_automatisation'])
-                            <x-sidebar-item-a-venir icon="bolt">{{ __('Automatisation') }}</x-sidebar-item-a-venir>
                         @endif
                         {{-- Remplace « SLA et alertes » par « Paramètres système », une vraie page. --}}
                         @if ($menu['admin_sla'])
@@ -212,52 +246,10 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                     </flux:sidebar.group>
                 @endif
 
-                {{-- Ajoute « Statistiques et rapports », distinct du tableau de bord. --}}
-                @if ($menu['stats_dashboard'])
-                    <flux:sidebar.group :heading="__('Statistiques')" icon="chart-bar" class="grid">
-                        {{-- Pointe vers la page des statistiques. --}}
-                        @if ($menu['stats_dashboard'])
-                            <flux:sidebar.item icon="chart-bar" :href="route('statistiques.index')"
-                                :current="request()->routeIs('statistiques.index')" wire:navigate>
-                                {{ __('Statistiques') }}
-                            </flux:sidebar.item>
-                        @endif
-                    </flux:sidebar.group>
-                @endif
-
-                {{-- Ajoute un sous-menu « Rapports » par type de données. --}}
-                @if ($menu['stats_rapports'])
-                    <flux:sidebar.group :heading="__('Rapports')" expandable
-                        :expanded="request()->routeIs('rapports.index')" icon="document-chart-bar" class="grid">
-                        @foreach (['courriers' => 'envelope', 'transferts' => 'arrow-right-circle', 'affectations' => 'user-plus', 'decharges' => 'archive-box-arrow-down', 'dossiers' => 'folder'] as $famille => $icone)
-                            @continue (! auth()->user()->hasPrivilege(\App\Livewire\Backend\Rapports::privilege($famille)))
-                            <flux:sidebar.item :icon="$icone" :href="route('rapports.index', $famille)"
-                                :current="request()->routeIs('rapports.index') && (request()->route('famille') ?? 'courriers') === $famille"
-                                wire:navigate>
-                                {{ __(\App\Livewire\Backend\Rapports::FAMILLES[$famille]) }}
-                            </flux:sidebar.item>
-                        @endforeach
-                    </flux:sidebar.group>
-                @endif
-
-                {{-- Ajoute « Notifications » comme groupe à part entière, en plus de la cloche. --}}
-                @if ($menu['notifications'])
-                    <flux:sidebar.group :heading="__('Notifications')" icon="bell" class="grid">
-                        <flux:sidebar.item icon="bell" :href="route('notifications.index')"
-                            :current="request()->routeIs('notifications.index')" wire:navigate
-                            :badge="(string) $compteurNotificationsNonLues" badge-color="red"
-                            badge:id="sidebar-notifications-badge"
-                            badge:class="badge-notif-pop {{ $compteurNotificationsNonLues > 0 ? '' : 'hidden' }}">
-                            {{ __('Notifications') }}
-                        </flux:sidebar.item>
-                    </flux:sidebar.group>
-                @endif
-                <flux:sidebar.group>
-                    <flux:sidebar.item icon="cog" :href="route('profile.edit')"
-                        :current="request()->routeIs('profile.edit')" wire:navigate>
-                        {{ __('Paramètres') }}
-                    </flux:sidebar.item>
-                </flux:sidebar.group>
+                <flux:sidebar.item icon="cog" :href="route('profile.edit')"
+                    :current="request()->routeIs('profile.edit')" wire:navigate>
+                    {{ __('Paramètres') }}
+                </flux:sidebar.item>
 
             </ui-disclosure-group>
 
@@ -272,16 +264,6 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
                 </flux:sidebar.item>
             </form>
         </flux:sidebar.nav>
-
-        <flux:spacer />
-
-        {{-- Affiche le slogan de la marque en bas de la barre latérale, sous « Déconnexion ». --}}
-        <div aria-hidden="true" class="pointer-events-none px-1 pb-1">
-            <p class="text-xs leading-snug font-light italic" style="color: var(--color-brand-blue)">
-                Protéger aujourd'hui,<br>bâtir demain.
-            </p>
-            <div class="mt-2 h-px w-10" style="background-color: var(--color-brand-blue); opacity: 0.6"></div>
-        </div>
     </flux:sidebar>
     @endpersist
 
@@ -327,8 +309,12 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
     </script>
 
     <!-- Menu utilisateur mobile -->
-    <flux:header sticky class="lg:hidden">
+    <flux:header sticky class="border-b border-zinc-200 bg-white lg:hidden dark:border-zinc-800 dark:bg-zinc-900">
         <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
+
+        <flux:spacer />
+
+        <x-app-logo href="{{ route('dashboard') }}" wire:navigate />
 
         <flux:spacer />
 
@@ -343,9 +329,11 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
 
     {{-- Affiche la barre de navigation de bureau, avec la recherche rapide et le raccourci Ctrl ou Cmd + K. --}}
     <flux:header sticky
-        class="hidden items-center gap-3 border-b border-zinc-200 bg-white px-6 py-3 lg:flex dark:border-zinc-700 dark:bg-zinc-900">
+        class="entete-gec hidden items-center gap-4 border-b border-zinc-200 bg-white px-6 py-4 lg:flex dark:border-zinc-800 dark:bg-zinc-900">
+        <flux:sidebar.toggle icon="bars-3-bottom-left" />
+
         @can('rechercher', App\Models\Courrier::class)
-            <form action="{{ route('courriers.rechercher') }}" method="GET" class="max-w-md flex-1"
+            <form action="{{ route('courriers.rechercher') }}" method="GET" class="max-w-107.5 flex-1"
                 x-data="{}" x-on:keydown.window.cmd.k.prevent="$refs.champRecherche.focus()"
                 x-on:keydown.window.ctrl.k.prevent="$refs.champRecherche.focus()">
                 <flux:input x-ref="champRecherche" type="search" name="q" icon="magnifying-glass" kbd="Ctrl+K"
@@ -355,30 +343,23 @@ $compteurNotificationsNonLues = $menu['notifications'] ? $u->unreadNotifications
 
         <flux:spacer />
 
-        <div class="hidden items-center gap-2 text-zinc-500 xl:flex dark:text-zinc-400">
-            <flux:icon.calendar class="size-4" />
-            <flux:text class="text-sm">{{ now()->translatedFormat('l j F Y') }} · {{ now()->format('H:i') }}
-            </flux:text>
-        </div>
+        {{-- Mode clair ou sombre, enregistré sur le compte pour suivre l'utilisateur d'un poste à l'autre. --}}
+        <flux:button variant="ghost" square class="entete-bouton" :aria-label="__('Mode clair ou sombre')" x-data
+            x-on:click="$flux.dark = ! $flux.dark; fetch('{{ route('apparence.enregistrer') }}', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ apparence: $flux.dark ? 'dark' : 'light' }) })">
+            <flux:icon.moon class="size-5 dark:hidden" />
+            <flux:icon.sun class="hidden size-5 dark:block" />
+        </flux:button>
 
         {{-- Applique les mêmes privilèges que les menus de la barre latérale, la cloche restant hors du bloc persistant. --}}
         @if (auth()->user()->hasPrivilege('general.notifications'))
             <livewire:backend.notification-bell />
         @endif
 
-        @if (auth()->user()->hasPrivilege('general.aide'))
-            <flux:button variant="ghost" icon="question-mark-circle" size="sm" square :aria-label="__('Aide')" />
-        @endif
-
         <flux:dropdown position="bottom" align="end">
             <button type="button"
                 class="group flex items-center gap-2 rounded-lg p-1 hover:bg-zinc-800/5 dark:hover:bg-white/15">
-                <flux:avatar size="sm" circle :initials="auth()->user()->initials()" :src="auth()->user()->photoUrl()" />
-                <div class="hidden text-start sm:block">
-                    <div class="text-sm font-medium text-zinc-800 dark:text-white">{{ auth()->user()->name }}</div>
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                        {{ auth()->user()->profil?->nom ?? __('Utilisateur') }}</div>
-                </div>
+                <flux:avatar circle :initials="auth()->user()->initials()" :src="auth()->user()->photoUrl()" />
+                <span class="hidden text-sm font-medium text-zinc-700 sm:block dark:text-zinc-300">{{ auth()->user()->name }}</span>
                 <flux:icon.chevron-down class="size-4 text-zinc-400" />
             </button>
 

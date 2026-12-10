@@ -1,24 +1,22 @@
 {{-- Affiche la page Sécurité et audit : consultations, intégrité des fichiers, conservation des archives et système. --}}
 @php
-    $carte = 'rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900';
-    $enTeteTableau = 'border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400';
+    $carte = 'rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900';
+    $enTeteTableau = 'text-left';
     $peutGerer = auth()->user()->can('gererConservation', App\Models\Courrier::class);
 @endphp
 
 <section class="w-full space-y-6">
+    <x-page-titre :titre="__('Sécurité & Audit')" :fil="['Administration' => null]" />
+
     <div class="flex items-center gap-3">
-        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-            <flux:icon.shield-check class="size-5" />
-        </div>
         <div>
-            <flux:heading level="1">{{ __('Sécurité & Audit') }}</flux:heading>
             <flux:subheading>{{ __('Qui consulte quoi, intégrité des fichiers, conservation des archives et état du système.') }}</flux:subheading>
         </div>
     </div>
 
-    <div class="flex flex-wrap gap-2">
+    <div class="onglets-modele ">
         @foreach (['consultations' => __('Journal des consultations'), 'connexions' => __('Tentatives de connexion'), 'integrite' => __('Intégrité des fichiers'), 'conservation' => __('Conservation des archives'), 'stockage' => __('Stockage'), 'systeme' => __('Système')] as $cle => $libelle)
-            <flux:button size="sm" :variant="$onglet === $cle ? 'primary' : 'ghost'" wire:click="changerOnglet('{{ $cle }}')">{{ $libelle }}</flux:button>
+            <flux:button size="sm" :variant="$onglet === $cle ? 'primary' : 'ghost'" :aria-pressed="$onglet === $cle ? 'true' : 'false'" wire:click="changerOnglet('{{ $cle }}')">{{ $libelle }}</flux:button>
         @endforeach
     </div>
 
@@ -143,7 +141,7 @@
         @php $integrite = $this->integrite; @endphp
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             @foreach ([[__('Fichiers intègres'), $integrite['ok']], [__('Fichiers altérés'), $integrite['alteree']], [__('Fichiers introuvables'), $integrite['manquant']], [__('Fichiers détruits (échéance)'), $integrite['detruit']]] as [$libelle, $valeur])
-                <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                     <flux:text class="text-sm text-zinc-500">{{ $libelle }}</flux:text>
                     <div class="mt-1 text-2xl font-semibold text-brand-text-primary">{{ $valeur }}</div>
                 </div>
@@ -191,7 +189,7 @@
                                     </td>
                                     <td class="max-w-80 truncate py-4 pr-3 text-zinc-500" title="{{ $alerte['empreinte']->chemin }}">{{ $alerte['empreinte']->chemin }}</td>
                                     <td class="py-4 pr-3">
-                                        <span class="inline-flex items-center gap-1 rounded-md bg-brand-danger-light px-2 py-0.5 text-xs font-semibold text-brand-danger-dark">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-brand-danger-light px-2 py-0.5 text-xs font-semibold text-brand-danger-dark">
                                             <flux:icon.exclamation-triangle variant="micro" class="size-3.5" />
                                             {{ $alerte['empreinte']->statut === App\Models\EmpreinteFichier::STATUT_MANQUANT ? __('Introuvable') : __('Altéré') }}
                                         </span>
@@ -401,7 +399,7 @@
                         <flux:text class="break-all text-sm">{{ $copiePc['dossier'] }}</flux:text>
                         @if ($copiePc['le'])
                             <flux:text class="text-sm">
-                                {{ __('Mise à jour le :quand - :n courrier(s) copiés ou à jour.', ['quand' => $copiePc['le']->format('d/m/Y à H:i'), 'n' => $copiePc['etat']['ecrits'] + $copiePc['etat']['deplaces'] + $copiePc['etat']['inchanges']]) }}
+                                {{ __('Mise à jour le :quand - :n courrier(s) copiés ou à jour.', ['quand' => $copiePc['le']->format(__('d/m/Y à H:i')), 'n' => $copiePc['etat']['ecrits'] + $copiePc['etat']['deplaces'] + $copiePc['etat']['inchanges']]) }}
                             </flux:text>
                             <flux:text class="text-sm">
                                 {{ trans_choice(':n copie personnelle (mot de passe de sauvegarde de chaque personne)|:n copies personnelles (mot de passe de sauvegarde de chaque personne)', $copiePc['etat']['personnes'] ?? 0, ['n' => $copiePc['etat']['personnes'] ?? 0]) }}
@@ -518,7 +516,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <flux:heading level="2">{{ __('Évolution') }}</flux:heading>
-                        <flux:text class="text-sm text-zinc-500">{{ __('Un calcul chaque nuit ; dernier le :quand.', ['quand' => $dernier->calcule_le->format('d/m/Y à H:i')]) }}</flux:text>
+                        <flux:text class="text-sm text-zinc-500">{{ __('Un calcul chaque nuit ; dernier le :quand.', ['quand' => $dernier->calcule_le->format(__('d/m/Y à H:i'))]) }}</flux:text>
                     </div>
                     <flux:button variant="outline" icon="arrow-path" wire:click="calculerStockage">{{ __('Recalculer maintenant') }}</flux:button>
                 </div>

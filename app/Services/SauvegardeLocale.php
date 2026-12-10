@@ -486,7 +486,7 @@ class SauvegardeLocale
         }
 
         $lignes[] = '';
-        $lignes[] = __('Copie faite le :quand', ['quand' => now()->format('d/m/Y à H:i')]);
+        $lignes[] = __('Copie faite le :quand', ['quand' => now()->format(__('d/m/Y à H:i'))]);
 
         return implode("\r\n", $lignes)."\r\n";
     }

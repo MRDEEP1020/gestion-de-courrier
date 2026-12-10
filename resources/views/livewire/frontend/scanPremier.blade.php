@@ -1,26 +1,17 @@
 <div>
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Courriers') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Numérisation & OCR') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Numérisation & OCR')" :fil="['Courriers' => null]" />
 
     {{-- Affiche l'en-tête de page comme celui de la page des utilisateurs : icône ronde et titre. --}}
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                {{-- Utilise la même icône que la barre latérale. --}}
-                <flux:icon.camera class="size-5" />
-            </div>
             <div>
-                <flux:heading level="1">{{ __('Numérisation & OCR') }}</flux:heading>
                 <flux:subheading>{{ __('Scannez d\'abord le document - le système extrait ce qu\'il peut (numéro de tampon, date) pendant que vous continuez ; vous confirmerez l\'enregistrement juste après.') }}</flux:subheading>
             </div>
         </div>
     </div>
 
     {{-- ===== Carte « Numériser un document » ===== --}}
-    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <flux:heading level="2">{{ __('Numériser un document') }}</flux:heading>
 
         {{-- Masque aussi la carte pendant le chargement, car l'initialisation est asynchrone. --}}
@@ -40,7 +31,7 @@
     {{-- ===== Carte « Importer automatiquement depuis un dossier » ===== --}}
     {{-- Importe seulement, la configuration du dossier se faisant dans l'administration. --}}
     <div
-        class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
+        class="mt-6 rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
         x-data="surveillanceDossier()"
         x-effect="window.dispatchEvent(new CustomEvent('scan-watcher-etat', { detail: { etat } }))"
         data-mode="execution"
@@ -149,7 +140,7 @@
         </div>
     </div>
 
-    <div class="mt-4 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-4 rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <flux:input wire:model.live.debounce.300ms="rechercheImports" icon="magnifying-glass" :placeholder="__('Rechercher par nom de fichier…')" />
     </div>
 
@@ -160,7 +151,7 @@
             <flux:text class="text-zinc-500">{{ __('Aucun document importé depuis un dossier surveillé pour l\'instant.') }}</flux:text>
         @else
             {{-- Met le tableau au même format que « Tous les courriers ». --}}
-            <div class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="@container overflow-x-auto rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <table class="w-full text-sm">
                     <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                         <tr>
@@ -192,7 +183,7 @@
                                         'en_cours' => 'bg-brand-info-light text-brand-info-dark',
                                         'echec_qualite', 'echec' => 'bg-brand-danger-light text-brand-danger-dark',
                                         default => 'bg-brand-disabled-bg text-brand-disabled-text',
-                                    } }} inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold capitalize">
+                                    } }} inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold capitalize">
                                         {{ str_replace('_', ' ', $import->ocr_statut) }}
                                     </span>
                                 </td>

@@ -1,5 +1,5 @@
-<div class="flex items-start max-md:flex-col">
-    <div class="me-10 w-full pb-4 md:w-[220px]">
+<div class="flex items-start gap-4 max-md:flex-col md:gap-6">
+    <div class="w-full rounded-2xl border border-brand-border bg-white p-3 md:w-[240px] dark:border-zinc-800 dark:bg-zinc-900">
         {{-- Reprend les libellés et icônes du menu du compte. --}}
         <flux:navlist aria-label="{{ __('Paramètres') }}">
             <flux:navlist.item :href="route('profile.edit')" icon="user-circle" wire:navigate>{{ __('Mon profil') }}</flux:navlist.item>
@@ -8,9 +8,8 @@
         </flux:navlist>
     </div>
 
-    <flux:separator class="md:hidden" />
-
-    <div class="flex-1 self-stretch max-md:pt-6">
+    
+    <div class="min-w-0 flex-1 self-stretch rounded-2xl border border-brand-border bg-white p-5 max-md:w-full md:p-6 dark:border-zinc-800 dark:bg-zinc-900">
         <flux:heading>{{ $heading ?? '' }}</flux:heading>
         <flux:subheading>{{ $subheading ?? '' }}</flux:subheading>
 

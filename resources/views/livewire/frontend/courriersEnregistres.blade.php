@@ -1,32 +1,29 @@
-<section class="w-full max-w-5xl">
+<section class="w-full">
+    <x-page-titre :titre="__('Courriers enregistrés')" :fil="['Courriers' => null]" />
+
     <div class="flex items-center gap-3">
-        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-            <flux:icon.archive-box class="size-5" />
-        </div>
         <div>
-            <flux:heading level="1">{{ __('Courriers enregistrés') }}</flux:heading>
             <flux:subheading>{{ __('Les courriers entrants déjà enregistrés dans le système, par étape du transfert vers leur service.') }}</flux:subheading>
         </div>
     </div>
 
-    <div class="mt-6 flex flex-wrap gap-2">
-        <flux:button size="sm" :variant="$onglet === 'en_attente_de_transfert' ? 'primary' : 'ghost'" wire:click="changerOnglet('en_attente_de_transfert')">
+    <div class="onglets-modele mt-6 ">
+        <flux:button size="sm" :variant="$onglet === 'en_attente_de_transfert' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'en_attente_de_transfert' ? 'true' : 'false'" wire:click="changerOnglet('en_attente_de_transfert')">
             {{ __('En attente de transfert') }}
         </flux:button>
-        <flux:button size="sm" :variant="$onglet === 'en_cours_de_transfert' ? 'primary' : 'ghost'" wire:click="changerOnglet('en_cours_de_transfert')">
+        <flux:button size="sm" :variant="$onglet === 'en_cours_de_transfert' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'en_cours_de_transfert' ? 'true' : 'false'" wire:click="changerOnglet('en_cours_de_transfert')">
             {{ __('En attente d\'acceptation') }}
         </flux:button>
-        <flux:button size="sm" :variant="$onglet === 'enregistre' ? 'primary' : 'ghost'" wire:click="changerOnglet('enregistre')">
-            {{ __('Acceptés - à affecter') }}
+        <flux:button size="sm" :variant="$onglet === 'enregistre' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'enregistre' ? 'true' : 'false'" wire:click="changerOnglet('enregistre')">
+            {{ __('Acceptés') }}
         </flux:button>
         {{-- Permet de suivre en lecture seule les courriers transférés à toutes leurs étapes. --}}
-        <flux:button size="sm" icon="eye" :variant="$onglet === 'suivi' ? 'primary' : 'ghost'" wire:click="changerOnglet('suivi')">
+        <flux:button size="sm" icon="eye" :variant="$onglet === 'suivi' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'suivi' ? 'true' : 'false'" wire:click="changerOnglet('suivi')">
             {{ __('Suivi') }}
         </flux:button>
     </div>
 
-    <flux:separator class="mt-6" />
-
+    
     @if ($this->courriers->isEmpty())
         <flux:text class="mt-6 text-zinc-500">
             @if ($onglet === 'en_attente_de_transfert')
@@ -40,10 +37,10 @@
             @endif
         </flux:text>
     @else
-        <flux:heading level="2" class="mt-4 text-base">{{ __('Liste des courriers') }} ({{ $this->courriers->total() }})</flux:heading>
+        <flux:heading level="2" class="mt-4 rounded-t-2xl border border-b-0 border-brand-border bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">{{ __('Liste des courriers') }} ({{ $this->courriers->total() }})</flux:heading>
 
         {{-- Met le tableau au même format que « Tous les courriers ». --}}
-        <div class="@container mt-3 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="@container overflow-x-auto rounded-b-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
             <table class="w-full text-sm">
                 <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                     <tr>

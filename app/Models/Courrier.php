@@ -437,7 +437,7 @@ class Courrier extends Model
     public const LIBELLES_STATUT = [
         'en_attente_de_transfert' => 'En attente de transfert',
         'en_cours_de_transfert' => 'En attente d\'acceptation',
-        'enregistre' => 'Accepté - à affecter',
+        'enregistre' => 'Accepté',
         'affecte' => 'Affecté',
         'en_traitement' => 'En traitement',
         'en_validation' => 'En validation',

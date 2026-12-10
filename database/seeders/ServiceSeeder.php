@@ -20,7 +20,6 @@ class ServiceSeeder extends Seeder
         'SJ' => 'Service Juridique',
         'DCOM' => 'Direction de la Communication',
         'RH' => 'Ressources Humaines',
-        'RAG' => 'RAG (intitulé à confirmer avec le client)',
         'TRANS' => 'Transport',
         'SG' => 'Secrétariat Général',
     ];

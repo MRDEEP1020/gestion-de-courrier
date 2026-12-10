@@ -7,7 +7,7 @@
     :titre="__('GEC est momentanément indisponible')"
     :message="$attente ? __('Une maintenance ou un redémarrage est en cours. Le service devrait revenir dans environ :attente. Vos courriers et vos données sont conservés.', ['attente' => $attente]) : __('Une maintenance ou un redémarrage est en cours. Vos courriers et vos données sont conservés.')"
     icone="wrench-screwdriver"
-    ton="#15296B"
+    ton="#465FFF"
     :reessayer="true"
     :conseils="[
         __('Patientez quelques minutes, puis cliquez sur « Réessayer ».'),

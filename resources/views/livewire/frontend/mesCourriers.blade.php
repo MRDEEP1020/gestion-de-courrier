@@ -1,29 +1,27 @@
-<section class="w-full max-w-5xl">
+<section class="w-full">
+    <x-page-titre :titre="__('Mes courriers')" :fil="['Courriers' => null]" />
+
     <div class="flex items-center gap-3">
-        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-            <flux:icon.paper-airplane class="size-5" />
-        </div>
         <div>
-            <flux:heading level="1">{{ __('Mes courriers') }}</flux:heading>
             <flux:subheading>{{ __('Les courriers entrants que vous avez enregistrés : à transférer, en attente d\'acceptation par le service, puis acceptés (original papier remis contre la signature de la décharge).') }}</flux:subheading>
         </div>
     </div>
 
     {{-- Répartit les courriers en trois étapes : à transférer, en attente d'acceptation, et acceptés. --}}
-    <div class="mt-6 flex flex-wrap gap-2">
-        <flux:button size="sm" :variant="$onglet === 'en_attente_de_transfert' ? 'primary' : 'ghost'" wire:click="changerOnglet('en_attente_de_transfert')">
+    <div class="onglets-modele mt-6 ">
+        <flux:button size="sm" :variant="$onglet === 'en_attente_de_transfert' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'en_attente_de_transfert' ? 'true' : 'false'" wire:click="changerOnglet('en_attente_de_transfert')">
             {{ __('À transférer') }}
         </flux:button>
-        <flux:button size="sm" :variant="$onglet === 'en_cours_de_transfert' ? 'primary' : 'ghost'" wire:click="changerOnglet('en_cours_de_transfert')">
+        <flux:button size="sm" :variant="$onglet === 'en_cours_de_transfert' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'en_cours_de_transfert' ? 'true' : 'false'" wire:click="changerOnglet('en_cours_de_transfert')">
             {{ __('En attente d\'acceptation') }}
         </flux:button>
-        <flux:button size="sm" :variant="$onglet === 'acceptes' ? 'primary' : 'ghost'" wire:click="changerOnglet('acceptes')">
+        <flux:button size="sm" :variant="$onglet === 'acceptes' ? 'primary' : 'ghost'" :aria-pressed="$onglet === 'acceptes' ? 'true' : 'false'" wire:click="changerOnglet('acceptes')">
             {{ __('Acceptés') }}
         </flux:button>
     </div>
 
     {{-- Garde la recherche et les filtres toujours visibles, l'agent n'ayant plus « Tous les courriers ». --}}
-    <div class="mt-4 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
+    <div class="mt-4 rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
         x-data="{ filtres: {{ $this->filtresActifs() ? 'true' : 'false' }} }">
         <div class="flex items-center gap-3">
             <div class="flex-1">
@@ -144,12 +142,12 @@
             </flux:modal>
         @endif
 
-        <flux:heading level="2" class="mt-4 text-base">{{ __('Liste des courriers') }} ({{ $this->courriers->total() }})</flux:heading>
+        <flux:heading level="2" class="mt-4 rounded-t-2xl border border-b-0 border-brand-border bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">{{ __('Liste des courriers') }} ({{ $this->courriers->total() }})</flux:heading>
 
         {{-- Met le tableau au même format que « Tous les courriers ». --}}
         @php $sansCase = $onglet === 'en_cours_de_transfert'; @endphp
         <flux:checkbox.group wire:model.live="selection">
-            <div class="@container mt-3 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="@container overflow-x-auto rounded-b-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <table class="w-full text-sm">
                     <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                         <tr>
@@ -198,7 +196,7 @@
                                         <span class="min-w-0 truncate" title="{{ $courrier->objet }}">{{ $courrier->objet }}</span>
                                         {{-- Signale un courrier refusé par un service, à réorienter avec son motif. --}}
                                         @if ($onglet === 'en_attente_de_transfert' && $transfert?->estRefuse())
-                                            <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-brand-warning-light px-1.5 py-0.5 text-xs font-semibold text-brand-warning-dark" title="{{ __('Refusé par :service : :motif', ['service' => $transfert->service?->nom, 'motif' => $transfert->motif_refus]) }}">
+                                            <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-brand-warning-light px-1.5 py-0.5 text-xs font-semibold text-brand-warning-dark" title="{{ __('Refusé par :service : :motif', ['service' => $transfert->service?->nom, 'motif' => $transfert->motif_refus]) }}">
                                                 {{ __('Refusé par :service', ['service' => $transfert->service?->nom]) }}
                                             </span>
                                         @endif

@@ -3,7 +3,7 @@
     :titre="__('Page introuvable')"
     :message="__('L\'adresse demandée n\'existe pas ou n\'existe plus. Rien n\'a été modifié.')"
     icone="magnifying-glass"
-    ton="#15296B"
+    ton="#465FFF"
     :sidebar="true"
     :causes="[
         __('L\'adresse a été mal saisie, ou le lien reçu est incomplet (copié en partie).'),

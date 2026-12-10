@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Notifications\ReinitialisationMotDePasseNotification;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -43,7 +44,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
  */
 #[Fillable(['name', 'email', 'password', 'profil_id', 'service_id', 'telephone', 'poste', 'photo_path', 'actif', 'niveau_confidentialite', 'preferences_notifications'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'mot_de_passe_sauvegarde'])]
-class User extends Authenticatable implements PasskeyUser
+class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasPushSubscriptions, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
@@ -73,6 +74,12 @@ class User extends Authenticatable implements PasskeyUser
             'mot_de_passe_sauvegarde_le' => 'datetime',
             'mot_de_passe_change_le' => 'datetime',
         ];
+    }
+
+    // Envoie les e-mails et notifications dans la langue choisie par la personne ; sans choix, la langue de l'application.
+    public function preferredLocale(): ?string
+    {
+        return $this->langue;
     }
 
     // Envoie l'e-mail de réinitialisation en file d'attente, avec un lien construit sur l'adresse de l'application.

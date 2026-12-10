@@ -35,6 +35,7 @@ class UtilisateurPhotoController extends Controller
             // Permet la mise en cache, car le chemin change à chaque nouvelle photo.
             return Storage::disk('s3')->response($user->photo_path, null, [
                 'Cache-Control' => 'private, max-age=86400',
+                'Vary' => 'Sec-Fetch-Dest',
                 'Content-Type' => $type,
             ]);
         } catch (FilesystemException $e) {

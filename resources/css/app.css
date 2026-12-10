@@ -9,134 +9,100 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    /* Arial Nova dans l'application (demande du 2026-12-08), installée sur le poste ; Arial sinon, si proche que la mise
-       en page ne bouge pas. Police Microsoft sous licence : jamais copiée ni servie par GEC. Les références, le chronomètre,
-       le texte OCR, <pre> et <code> la prennent aussi, sans police à chasse fixe. Les e-mails suivent (resources/views/vendor/mail) ;
-       les PDF gardent Kumbh Sans, libre et fournie avec GEC (resources/views/pdf/partials/police). Seule exception voulue :
-       l'aperçu manuscrit de la signature (font-serif). */
+    /* Habillage repris du modèle TailAdmin (licence MIT), 2026-11-30. */
     --font-sans: 'Arial Nova', Arial, 'Helvetica Neue', Helvetica, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Une seule police partout : références, chronomètre, texte OCR, <pre> et <code> compris. */
     --font-mono: 'Arial Nova', Arial, 'Helvetica Neue', Helvetica, ui-sans-serif, system-ui, sans-serif;
 
-    /* Relève l'échelle de taille du texte pour toutes les pages, plutôt que fichier par fichier. */
-    --text-xs: 0.8125rem;       /* 13px, était 12px */
-    --text-xs--line-height: calc(1.0625 / 0.8125);
-    --text-sm: 0.9375rem;       /* 15px, était 14px */
-    --text-sm--line-height: calc(1.3125 / 0.9375);
-    --text-base: 1.0625rem;     /* 17px, était 16px */
-    --text-base--line-height: calc(1.5625 / 1.0625);
-    --text-lg: 1.1875rem;       /* 19px, était 18px */
-    --text-lg--line-height: calc(1.8125 / 1.1875);
-    --text-xl: 1.3125rem;       /* 21px, était 20px */
-    --text-xl--line-height: calc(1.8125 / 1.3125);
-    --text-2xl: 1.625rem;       /* 26px, était 24px */
-    --text-2xl--line-height: calc(2.125 / 1.625);
-    --text-3xl: 2rem;           /* 32px, était 30px */
-    --text-3xl--line-height: calc(2.375 / 2);
+    --shadow-xs: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+    --shadow-sm: 0 1px 3px 0 rgb(16 24 40 / 0.1), 0 1px 2px 0 rgb(16 24 40 / 0.06);
 
-    /* Adoucit le style avec des coins arrondis et des ombres diffuses, sans changer les couleurs. */
-    --radius-md: 0.5rem;    /* 8px, était 6px — petits boutons/champs Flux (tailles sm/xs) */
-    --radius-lg: 0.875rem;  /* 14px, était 8px — boutons Flux (taille base) + cartes courantes */
-    --radius-xl: 1.125rem;  /* 18px, était 12px */
-    --radius-2xl: 1.5rem;   /* 24px, était 16px — grandes cartes/panneaux */
+    /* Gris du modèle, posés sur l'échelle « zinc » que Flux et les vues utilisent. */
+    --color-zinc-50: #f9fafb;
+    --color-zinc-100: #f3f4f6;
+    --color-zinc-200: #e5e7eb;
+    --color-zinc-300: #d1d5db;
+    --color-zinc-400: #99a1af;
+    --color-zinc-500: #6a7282;
+    --color-zinc-600: #4a5565;
+    --color-zinc-700: #364153;
+    --color-zinc-800: #1e2939;
+    --color-zinc-900: #101828;
+    --color-zinc-950: #030712;
 
-    /* Utilise une ombre diffuse et légère plutôt que celle de Tailwind. */
-    --shadow-sm: 0 6px 20px -8px rgb(21 41 107 / 0.12); /* 2026-10-09 — RGB du nouveau --color-brand-navy (#15296B) */
+    /* Bleu principal du modèle. */
+    --color-brand-50: #ecf3ff;
+    --color-brand-100: #dde9ff;
+    --color-brand-200: #c2d6ff;
+    --color-brand-300: #9cb9ff;
+    --color-brand-400: #7592ff;
+    --color-brand-500: #465fff;
+    --color-brand-600: #3641f5;
+    --color-brand-700: #2a31d8;
+    --color-brand-800: #252dae;
+    --color-brand-900: #262e89;
+    --color-brand-950: #161950;
 
-    /* Revient à l'échelle de graisses de Tailwind par défaut. */
+    /* Les noms historiques « navy » et « blue » sont gardés, les vues les utilisant ; ils suivent le bleu du modèle. */
+    --color-brand-navy: var(--color-brand-700);
+    --color-brand-navy-secondary: var(--color-brand-600);
+    --color-brand-navy-dark: var(--color-brand-900);
+    --color-brand-blue: var(--color-brand-500);
+    --color-brand-blue-medium: var(--color-brand-600);
+    --color-brand-blue-pale: var(--color-brand-50);
+    --color-brand-blue-soft: #f5f8ff;
+    --color-brand-blue-border: var(--color-brand-200);
 
-    /* Aligne les gris de la palette sur le système de couleurs de GEC. */
-    --color-zinc-50: #F8FAFC;    /* Table header */
-    --color-zinc-100: #f5f5f5;
-    --color-zinc-200: #E2E8F0;   /* Borders (cartes, tableaux) */
-    --color-zinc-300: #CBD5E1;   /* Borders (inputs) — Flux : border-b-zinc-300/80 */
-    /* Aligne les gris foncés sur le « noir secondaire ». */
-    --color-zinc-400: #404040;   /* Muted text / placeholders — Flux : placeholder-zinc-400 */
-    --color-zinc-500: #404040;   /* Secondary text */
-    --color-zinc-600: #525252;
-    --color-zinc-700: #404040;
-    --color-zinc-800: #262626;
-    --color-zinc-900: #171717;
-    --color-zinc-950: #0a0a0a;
+    --color-brand-accent: var(--color-brand-500);
+    --color-brand-accent-medium: var(--color-brand-600);
+    --color-brand-accent-pale: var(--color-brand-50);
+    --color-brand-accent-soft: #f5f8ff;
+    --color-brand-accent-border: var(--color-brand-200);
 
-    /* Définit le système de couleurs de GEC, aux valeurs exactes, selon la règle 40, 30, 20, 10. */
+    /* Fond de page gris clair, distinct des cartes blanches. */
+    --color-brand-surface: #f9fafb;
+    --color-brand-surface-soft: #f3f4f6;
 
-    /* 1. Bleu marine : structure, inspiré du site de NSIA Assurances. */
-    --color-brand-navy: #15296B;
-    --color-brand-navy-secondary: #1C3480;
-    --color-brand-navy-dark: #0D1B4A;
+    /* Texte et bordures. */
+    --color-brand-text-primary: #1e2939;
+    --color-brand-text-secondary: #4a5565;
+    --color-brand-text-muted: #6a7282;
+    --color-brand-border: #e5e7eb;
+    --color-brand-border-input: #d1d5db;
+    --color-brand-table-header: #f9fafb;
+    --color-brand-table-header-text: #6a7282;
 
-    /* 2 et 3. Or : action, navigation, séparation et emphase. */
-    --color-brand-blue: #D4A72C;
-    --color-brand-blue-medium: #B8911F;  /* hover, états actifs */
-    --color-brand-blue-pale: #FBF3DC;    /* conteneurs d'icône, fonds doux */
-    --color-brand-blue-soft: #FDFAF2;    /* sections subtiles, zones vides */
-    --color-brand-blue-border: #EDD9A3;  /* bordure bouton secondaire */
+    /* Couleurs de statut : teinte saturée, variante claire pour les badges et variante foncée pour le texte. */
+    --color-brand-success: #12b76a;
+    --color-brand-success-dark: #027a48;
+    --color-brand-success-light: #ecfdf3;
+    --color-brand-warning: #f79009;
+    --color-brand-warning-dark: #b54708;
+    --color-brand-warning-light: #fffaeb;
+    --color-brand-danger: #f04438;
+    --color-brand-danger-dark: #b42318;
+    --color-brand-danger-light: #fef3f2;
+    --color-brand-danger-border: #fecdca;
+    --color-brand-danger-hover-bg: #fef3f2;
+    --color-brand-info: #0ba5ec;
+    --color-brand-info-dark: #026aa2;
+    --color-brand-info-light: #f0f9ff;
+    --color-brand-disabled-bg: #f3f4f6;
+    --color-brand-disabled-text: #6a7282;
 
-    /* Réserve l'or à la barre latérale, le contenu principal prenant le bleu. */
-    --color-brand-accent: #2563EB;
-    --color-brand-accent-medium: #1D4ED8;
-    --color-brand-accent-pale: #EFF6FF;
-    --color-brand-accent-soft: #F7FAFF;
-    --color-brand-accent-border: #BFDBFE;
-
-    /* 4. Blanc : espace de travail, avec un fond de page distinct des cartes blanches. */
-    /* Utilise un fond crème chaud plutôt que le gris-bleu. */
-    --color-brand-surface: #FAF7F0;      /* fond de page général */
-    --color-brand-surface-soft: #F3EDE0; /* en-tête de tableau, aperçu OCR */
-
-    /* 5. Neutres : texte et bordures */
-    /* Définit deux niveaux de noir pour le texte, un principal et un secondaire. */
-    --color-brand-text-primary: #000000;
-    --color-brand-text-secondary: #404040;
-    --color-brand-text-muted: #404040;
-    --color-brand-border: #EAE1CE;
-    --color-brand-border-input: #CBD5E1;
-    --color-brand-table-header: #F8FAFC;
-    /* Aligne ce gris sur le noir secondaire. */
-    --color-brand-table-header-text: #404040;
-
-    /* 6. Couleurs de statut : teinte saturée, variante claire pour les badges et variante foncée pour le texte. */
-    --color-brand-success: #16A34A;
-    --color-brand-success-dark: #15803D;
-    --color-brand-success-light: #DCFCE7;
-    --color-brand-warning: #F59E0B;
-    --color-brand-warning-dark: #B45309;
-    --color-brand-warning-light: #FEF3C7;
-    --color-brand-danger: #DC2626;
-    --color-brand-danger-dark: #B91C1C;
-    --color-brand-danger-light: #FEE2E2;
-    --color-brand-danger-border: #FECACA;
-    --color-brand-danger-hover-bg: #FEF2F2;
-    --color-brand-info: #2563EB;
-    --color-brand-info-dark: #1D4ED8;
-    --color-brand-info-light: #DBEAFE;
-    --color-brand-disabled-bg: #F1F5F9;
-    /* Corrige comme pour l'en-tête de tableau un gris clair qui n'est plus admis. */
-    --color-brand-disabled-text: #404040;
-
-    /* Ajoute les couleurs des courriers urgents et confidentiels, absentes du système fourni. */
+    /* Courriers urgents et confidentiels. */
     --color-brand-urgent: var(--color-brand-danger);
     --color-brand-secure: var(--color-brand-navy);
 
-    /* Colore en or le séparateur de la barre latérale. */
-    --color-brand-sidebar-text-secondary: #CBD5E1;
-    --color-brand-sidebar-divider: var(--color-brand-blue-medium);
-    /* Donne à la barre latérale son propre dégradé de fond, plus sombre. */
-    --color-brand-sidebar-bg-from: #0A1B50;
-    --color-brand-sidebar-bg-to: #061438;
+    /* Panneau de la page de connexion. */
+    --color-brand-sidebar-text-secondary: #d1d5db;
+    --color-brand-sidebar-divider: var(--color-brand-500);
+    --color-brand-sidebar-bg-from: var(--color-brand-950);
+    --color-brand-sidebar-bg-to: #0c0e30;
 
     --color-accent: var(--color-brand-accent);
     --color-accent-content: var(--color-brand-accent);
     --color-accent-foreground: var(--color-white);
-}
-
-@layer theme {
-    .dark {
-        /* Réserve l'or à la barre latérale, le contenu principal utilisant le bleu. */
-        --color-accent: var(--color-brand-blue);
-        --color-accent-content: var(--color-brand-blue);
-        --color-accent-foreground: var(--color-white);
-    }
 }
 
 @layer base {
@@ -181,49 +147,108 @@ html::-webkit-scrollbar {
 input:focus[data-flux-control],
 textarea:focus[data-flux-control],
 select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
+    @apply outline-hidden;
 }
 
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
 
-/* Colore l'élément actif de la barre latérale en pastille bleue pleine. */
-[data-flux-sidebar-item][data-current] {
-    background-color: var(--color-accent) !important;
-    color: var(--color-accent-foreground) !important;
-    border-color: transparent !important;
+/* Entrées du menu : 40 px de haut, coins de 8 px, icône de 20 px. */
+[data-flux-sidebar] :is([data-flux-sidebar-item], [data-flux-sidebar-group] > button, [data-flux-sidebar-group-dropdown] > button) {
+    min-height: 2.5rem;
+    border-radius: 0.5rem;
+    color: var(--color-zinc-700);
+    font-weight: 500;
 }
 
-/* Survole la barre latérale en bleu marine secondaire exact. */
-[data-flux-sidebar-item]:hover:not([data-current]) {
-    background-color: var(--color-brand-navy-secondary) !important;
+[data-flux-sidebar] :is([data-flux-sidebar-item], [data-flux-sidebar-group] > button, [data-flux-sidebar-group-dropdown] > button) svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--color-zinc-500);
 }
 
-[data-flux-sidebar-group] > button:hover {
-    background-color: var(--color-brand-navy-secondary) !important;
+[data-flux-sidebar] :is([data-flux-sidebar-item]:not([data-current]), [data-flux-sidebar-group] > button, [data-flux-sidebar-group-dropdown] > button):hover {
+    background-color: var(--color-zinc-100);
+    color: var(--color-zinc-700);
 }
 
-/* Fond les puces dorées dans la barre latérale, comme le pied de page du site de NSIA. */
-[data-flux-sidebar-group] > button span::after,
-[data-flux-sidebar-group] > div:first-child > div::after {
-    content: ' —';
-    color: var(--color-brand-sidebar-divider);
-    font-weight: 700;
+/* Entrée active, et groupe qui la contient : fond bleu pâle, texte et icône bleus. */
+[data-flux-sidebar] :is([data-flux-sidebar-item][data-current], ui-disclosure[data-flux-sidebar-group]:has([data-current]) > button) {
+    background-color: var(--color-brand-50);
+    border-color: transparent;
+    color: var(--color-brand-500);
 }
 
-/* Teinte en or les icônes des groupes dépliables. */
-[data-flux-sidebar-group] > button svg {
-    color: var(--color-brand-blue-medium);
+[data-flux-sidebar] :is([data-flux-sidebar-item][data-current], ui-disclosure[data-flux-sidebar-group]:has([data-current]) > button) svg {
+    color: var(--color-brand-500);
 }
 
-/* Colore la ligne verticale qui relie les liens d'un groupe déplié. */
-[data-flux-sidebar-group] > div.relative > div:first-child {
-    background-color: var(--color-brand-sidebar-divider) !important;
-    opacity: 0.5;
+/* Sous-menu déplié : en retrait, sans trait vertical, avec une icône plus petite devant chaque entrée. */
+[data-flux-sidebar] ui-disclosure[data-flux-sidebar-group] > div {
+    padding-inline-start: 1.25rem;
 }
 
-/* Met les titres en bleu marine foncé plutôt qu'en gris. */
+[data-flux-sidebar] ui-disclosure[data-flux-sidebar-group] > div > div:first-child:empty {
+    display: none;
+}
+
+[data-flux-sidebar] ui-disclosure[data-flux-sidebar-group] [data-flux-sidebar-item] svg {
+    width: 1.05rem;
+    height: 1.05rem;
+}
+
+/* Icônes des sous-menus en bleu sur fond clair seulement ; le mode sombre garde son gris. */
+html:not(.dark) [data-flux-sidebar] ui-disclosure[data-flux-sidebar-group] [data-flux-sidebar-item] svg {
+    color: var(--color-brand-500);
+}
+
+[data-flux-sidebar] ui-disclosure[data-flux-sidebar-group] > button svg:is([class*="size-3"]) {
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+.dark [data-flux-sidebar] :is([data-flux-sidebar-item], [data-flux-sidebar-group] > button, [data-flux-sidebar-group-dropdown] > button) {
+    color: var(--color-zinc-300);
+}
+
+.dark [data-flux-sidebar] :is([data-flux-sidebar-item], [data-flux-sidebar-group] > button, [data-flux-sidebar-group-dropdown] > button) svg {
+    color: var(--color-zinc-400);
+}
+
+.dark [data-flux-sidebar] :is([data-flux-sidebar-item]:not([data-current]), [data-flux-sidebar-group] > button, [data-flux-sidebar-group-dropdown] > button):hover {
+    background-color: rgb(255 255 255 / 0.05);
+}
+
+.dark [data-flux-sidebar] :is([data-flux-sidebar-item][data-current], ui-disclosure[data-flux-sidebar-group]:has([data-current]) > button) {
+    background-color: rgb(70 95 255 / 0.12);
+    color: var(--color-brand-400);
+}
+
+.dark [data-flux-sidebar] :is([data-flux-sidebar-item][data-current], ui-disclosure[data-flux-sidebar-group]:has([data-current]) > button) svg {
+    color: var(--color-brand-400);
+}
+
+/* Boutons ronds et bordés de la barre du haut (le bouton du menu reste carré). */
+.entete-gec .entete-bouton {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-zinc-200);
+    border-radius: 9999px;
+}
+
+.entete-gec [data-flux-sidebar-toggle] {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-zinc-200);
+    border-radius: 0.625rem;
+}
+
+.dark .entete-gec :is(.entete-bouton, [data-flux-sidebar-toggle]) {
+    border-color: var(--color-zinc-800);
+}
+
+/* Couleur des titres. */
 [data-flux-heading] {
     color: var(--color-brand-text-primary);
 }
@@ -300,7 +325,7 @@ body:has(> [x-persist="app-sidebar"]) {
 }
 
 html.dark .chargement-page {
-    background-color: rgba(24, 24, 27, 0.85);
+    background-color: rgba(16, 24, 40, 0.85);
 }
 
 .chargement-centre {
@@ -420,13 +445,59 @@ form[data-loading] button[type="submit"]:not([data-flux-button]) {
     animation: squelette-pulse 1.3s ease-in-out infinite;
 }
 
-.squelette-actif svg:not(dialog *, [popover] *, [wire\:ignore] *),
+/* Cache les icônes (flèches des listes, calendrier, boutons) et le texte indicatif : seules restent les barres grises. */
+.squelette-actif svg:not(dialog *, [popover] *, [wire\:ignore] *) {
+    opacity: 0 !important;
+}
+
 .squelette-actif img:not(dialog *, [popover] *, [wire\:ignore] *) {
     opacity: 0.18;
 }
 
+.squelette-actif input:not(:focus)::placeholder,
+.squelette-actif textarea:not(:focus)::placeholder {
+    color: transparent !important;
+}
+
+.squelette-actif input::-webkit-calendar-picker-indicator {
+    opacity: 0 !important;
+}
+
+/* Un bouton qui contient un élément perd sa couleur d'accent : même gris que le reste, sans bloc bleu ni bord. */
+.squelette-actif button:not(dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *),
+.squelette-actif [data-flux-button]:not(dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *) {
+    background-color: var(--color-brand-border) !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
 html.dark .squelette-actif *:not(:has(*)):not(svg, svg *, img, canvas, iframe, video, br, hr, option, input:focus, textarea:focus, input[type="checkbox"], input[type="radio"], dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *) {
     background-image: linear-gradient(var(--color-zinc-700), var(--color-zinc-700)) !important;
+}
+
+html.dark .squelette-actif button:not(dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *),
+html.dark .squelette-actif [data-flux-button]:not(dialog *, [popover] *, [wire\:ignore] *, [data-sans-squelette] *) {
+    background-color: var(--color-zinc-700) !important;
+}
+
+/* Les cartes de chiffres perdent leurs couleurs pendant le chargement : fond neutre, bord et icône du même gris. */
+.squelette-actif .carte-chiffre {
+    background-image: none !important;
+    border-color: var(--color-brand-border) !important;
+}
+
+.squelette-actif .carte-chiffre-icone {
+    background-color: var(--color-brand-border) !important;
+    animation: squelette-pulse 1.3s ease-in-out infinite;
+}
+
+html.dark .squelette-actif .carte-chiffre {
+    border-color: var(--color-zinc-800) !important;
+}
+
+html.dark .squelette-actif .carte-chiffre-icone {
+    background-color: var(--color-zinc-700) !important;
 }
 
 @keyframes squelette-pulse {
@@ -451,7 +522,7 @@ html.dark .squelette-actif *:not(:has(*)):not(svg, svg *, img, canvas, iframe, v
 }
 
 html.dark .squelette-page {
-    background-color: var(--color-zinc-800);
+    background-color: var(--color-brand-surface);
 }
 
 /* Empreinte d'une page déjà vue : les feuilles sont marquées d'avance (.sq-f) par app.js, pour éviter le sélecteur
@@ -602,75 +673,67 @@ html.dark .empreinte-page .sq-f {
 /* ===== Mode sombre de l'application ===== */
 html.dark {
     /* Éclaircit les gris de texte secondaires. */
-    --color-zinc-400: #a1a1aa;
-    --color-zinc-500: #a1a1aa;
+    --color-zinc-500: #99a1af;
 
     /* Éclaircit les textes. */
-    --color-brand-text-primary: #fafafa;
-    --color-brand-text-secondary: #d4d4d8;
-    --color-brand-text-muted: #a1a1aa;
-    --color-brand-disabled-text: #a1a1aa;
-    --color-brand-table-header-text: #d4d4d8;
+    --color-brand-text-primary: #f9fafb;
+    --color-brand-text-secondary: #d1d5db;
+    --color-brand-text-muted: #99a1af;
+    --color-brand-disabled-text: #99a1af;
+    --color-brand-table-header-text: #99a1af;
 
     /* Assombrit les fonds et bordures. */
-    --color-brand-surface: #262626;
-    --color-brand-surface-soft: #1f1f1f;
-    --color-brand-table-header: #1f1f1f;
-    --color-brand-disabled-bg: #2a2a2a;
-    --color-brand-border: #3f3f46;
-    --color-brand-border-input: #52525b;
+    --color-brand-surface: #0b1120;
+    --color-brand-surface-soft: #162032;
+    --color-brand-table-header: #162032;
+    --color-brand-disabled-bg: #1e2939;
+    --color-brand-border: #1e2939;
+    --color-brand-border-input: #364153;
 
     /* Rend translucides les fonds pâles. */
-    --color-brand-accent-pale: rgb(37 99 235 / 0.18);
-    --color-brand-accent-soft: rgb(37 99 235 / 0.10);
-    --color-brand-accent-border: rgb(96 165 250 / 0.35);
-    --color-brand-blue-pale: rgb(212 167 44 / 0.16);
-    --color-brand-blue-soft: rgb(212 167 44 / 0.08);
-    --color-brand-blue-border: rgb(212 167 44 / 0.35);
-    --color-brand-success-light: rgb(22 163 74 / 0.18);
-    --color-brand-warning-light: rgb(245 158 11 / 0.18);
-    --color-brand-danger-light: rgb(220 38 38 / 0.18);
-    --color-brand-danger-border: rgb(248 113 113 / 0.35);
-    --color-brand-danger-hover-bg: rgb(220 38 38 / 0.12);
-    --color-brand-info-light: rgb(37 99 235 / 0.18);
+    --color-brand-accent-pale: rgb(70 95 255 / 0.16);
+    --color-brand-accent-soft: rgb(70 95 255 / 0.08);
+    --color-brand-accent-border: rgb(117 146 255 / 0.35);
+    --color-brand-blue-pale: rgb(70 95 255 / 0.16);
+    --color-brand-blue-soft: rgb(70 95 255 / 0.08);
+    --color-brand-blue-border: rgb(117 146 255 / 0.35);
+    --color-brand-success-light: rgb(18 183 106 / 0.15);
+    --color-brand-warning-light: rgb(247 144 9 / 0.15);
+    --color-brand-danger-light: rgb(240 68 56 / 0.15);
+    --color-brand-danger-border: rgb(249 112 102 / 0.35);
+    --color-brand-danger-hover-bg: rgb(240 68 56 / 0.12);
+    --color-brand-info-light: rgb(11 165 236 / 0.15);
 
     /* Éclaircit les textes foncés posés sur ces fonds pâles. */
-    --color-brand-success-dark: #4ade80;
-    --color-brand-warning-dark: #fbbf24;
-    --color-brand-danger-dark: #f87171;
-    --color-brand-info-dark: #93c5fd;
+    --color-brand-success-dark: #32d583;
+    --color-brand-warning-dark: #fdb022;
+    --color-brand-danger-dark: #f97066;
+    --color-brand-info-dark: #36bffa;
 
-    /* Garde l'accent bleu dans le contenu, la barre latérale gardant le sien. */
     --color-accent: var(--color-brand-accent);
-    --color-accent-content: #60a5fa;
+    --color-accent-content: var(--color-brand-400);
     --color-accent-foreground: var(--color-white);
-}
-
-/* Garde la barre latérale sombre en permanence, avec les mêmes gris lisibles. */
-.dark:not(html) {
-    --color-zinc-400: #a1a1aa;
-    --color-zinc-500: #a1a1aa;
 }
 
 /* Corrige en mode sombre les textes gris foncés et les fonds blancs posés sans variante sombre. */
 html.dark :is(.text-zinc-600, .text-zinc-700):not([class*="dark:text-"]) {
-    color: #d4d4d8;
+    color: #d1d5db;
 }
 
 html.dark :is(.text-zinc-800, .text-zinc-900, .text-black):not([class*="dark:text-"]) {
-    color: #fafafa;
+    color: #f9fafb;
 }
 
 html.dark .bg-white:not([class*="dark:bg-"]) {
-    background-color: #171717;
+    background-color: #101828;
 }
 
 html.dark .bg-zinc-50:not([class*="dark:bg-"]) {
-    background-color: #1f1f1f;
+    background-color: #162032;
 }
 
 html.dark .bg-zinc-100:not([class*="dark:bg-"]) {
-    background-color: #2a2a2a;
+    background-color: #1e2939;
 }
 
 /* ===== Mise en page adaptative à toutes les largeurs ===== */
@@ -706,12 +769,233 @@ ui-toast-group {
     font-weight: 600;
 }
 
-/* Ajoute une barre dorée à gauche des titres de page, sans changer la mise en page. */
-main h1[data-flux-heading] {
-    box-shadow: inset 4px 0 0 #D4A72C;
-    padding-inline-start: 0.75rem;
+/* ===== Composants du modèle TailAdmin ===== */
+
+/* Titres de page : 20 px, demi-gras. */
+[data-flux-main] h1[data-flux-heading] {
+    font-size: 1.25rem;
+    line-height: 1.875rem;
+    font-weight: 600;
 }
-.titre-avec-barre h1[data-flux-heading] {
-    box-shadow: none;
-    padding-inline-start: 0;
+
+/* Tableaux : en-tête sans fond, libellés gris en petites minuscules, lignes séparées par un filet clair. */
+table thead,
+table thead tr {
+    background-color: transparent;
+    border-color: var(--color-zinc-100);
+}
+
+table thead {
+    border-bottom: 1px solid var(--color-zinc-100);
+}
+
+table thead th,
+table thead th button {
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--color-zinc-500);
+}
+
+table tbody > :not(:last-child) {
+    border-color: var(--color-zinc-100);
+}
+
+table tbody tr:hover {
+    background-color: rgb(249 250 251 / 0.5);
+}
+
+table :is(th, td):first-child:not([class*="pl-"]):not([class*="px-"]) {
+    padding-inline-start: 1.25rem;
+}
+
+.dark table thead,
+.dark table thead tr,
+.dark table tbody > :not(:last-child) {
+    border-color: rgb(255 255 255 / 0.05);
+}
+
+.dark table thead th,
+.dark table thead th button {
+    color: var(--color-zinc-400);
+}
+
+.dark table tbody tr:hover {
+    background-color: rgb(255 255 255 / 0.02);
+}
+
+/* Fenêtres : grands coins arrondis. */
+dialog[data-flux-modal],
+[data-flux-modal] > dialog:not([data-flux-flyout]) {
+    border-radius: 1.5rem;
+}
+
+/* Menus déroulants. */
+:is(ui-menu, [data-flux-menu])[popover] {
+    border-radius: 1rem;
+    padding: 0.5rem;
+    box-shadow: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
+}
+
+/* Champs de saisie : 44 px de haut et halo bleu à la saisie. */
+[data-flux-main] input[data-flux-control]:not([type="checkbox"], [type="radio"], [type="file"]):not([class*="h-8"]):not([class*="h-6"]),
+[data-flux-main] select[data-flux-control]:not([class*="h-8"]):not([class*="h-6"]) {
+    height: 2.75rem;
+}
+
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    border-color: var(--color-brand-300);
+    box-shadow: 0 0 0 3px rgb(70 95 255 / 0.2);
+}
+
+/* Entrées seules (Statistiques, Notifications…) sur toute la largeur, comme les groupes. */
+[data-flux-sidebar] ui-disclosure-group {
+    display: flex;
+    flex-direction: column;
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item],
+[data-flux-sidebar] form:has([data-flux-sidebar-item]) {
+    width: 100%;
+}
+
+/* Barre repliée : icônes centrées sous le logo. */
+[data-flux-sidebar][data-flux-sidebar-collapsed-desktop] :is([data-flux-sidebar-nav], ui-disclosure-group, form) {
+    align-items: center;
+}
+
+[data-flux-sidebar][data-flux-sidebar-collapsed-desktop] :is([data-flux-sidebar-item], [data-flux-sidebar-group-dropdown] > button) {
+    width: 2.75rem;
+    justify-content: center;
+}
+
+/* Barre repliée : la section de la page ouverte reste marquée. */
+[data-flux-sidebar] [data-flux-sidebar-group-dropdown]:has([data-current]) > button {
+    background-color: var(--color-brand-50);
+}
+
+[data-flux-sidebar] [data-flux-sidebar-group-dropdown]:has([data-current]) > button svg {
+    color: var(--color-brand-500);
+}
+
+.dark [data-flux-sidebar] [data-flux-sidebar-group-dropdown]:has([data-current]) > button {
+    background-color: rgb(70 95 255 / 0.12);
+}
+
+/* Sous-menu volant de la barre repliée : une entrée par ligne. */
+[data-flux-sidebar] [data-flux-sidebar-group-dropdown] :is([data-flux-menu], [data-flux-menu-group]) {
+    min-width: 15rem;
+}
+
+[data-flux-sidebar] [data-flux-sidebar-group-dropdown] [data-flux-menu-group] {
+    display: flex;
+    flex-direction: column;
+}
+
+[data-flux-sidebar][data-flux-sidebar-collapsed-desktop] [data-flux-sidebar-group-dropdown] [data-flux-menu] [data-flux-sidebar-item] {
+    width: 100% !important;
+    justify-content: flex-start;
+}
+
+/* Bouton « Déconnexion » : l'infobulle de Flux qui l'entoure prend aussi toute la largeur. */
+[data-flux-sidebar]:not([data-flux-sidebar-collapsed-desktop]) form ui-tooltip {
+    display: flex;
+    width: 100%;
+}
+
+/* Barre repliée : le logo reste visible au survol. Flux le masque pour laisser place à son bouton de dépliage,
+   que GEC met dans la barre du haut : sans cette règle, le haut de la barre reste vide. */
+[data-flux-sidebar][data-flux-sidebar-collapsed-desktop] [data-flux-sidebar-brand] {
+    position: static;
+    opacity: 1;
+}
+
+/* Nom de l'application à côté du logo, en grand comme dans le modèle. */
+[data-flux-sidebar] [data-flux-sidebar-brand] > div:last-child {
+    font-size: 1.375rem;
+    font-weight: 700;
+}
+
+/* Boutons : coins de 10 px comme dans le modèle. */
+[data-flux-button] {
+    border-radius: 0.625rem;
+}
+
+/* Titres de carte : 18 px, demi-gras. */
+[data-flux-main] :is(h2, h3)[data-flux-heading] {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+}
+
+/* Onglets en pastilles du modèle : fond gris, onglet actif blanc. */
+.onglets-modele {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.125rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.125rem;
+    border-radius: 0.625rem;
+    background-color: var(--color-zinc-100);
+}
+
+.onglets-modele [data-flux-button] {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--color-zinc-500) !important;
+}
+
+.onglets-modele [data-flux-button][aria-pressed="true"] {
+    background: #fff !important;
+    box-shadow: var(--shadow-xs) !important;
+    color: var(--color-zinc-900) !important;
+}
+
+.dark .onglets-modele {
+    background-color: var(--color-zinc-900);
+}
+
+.dark .onglets-modele [data-flux-button][aria-pressed="true"] {
+    background: var(--color-zinc-800) !important;
+    color: #fff !important;
+}
+
+/* Couleurs des séries des graphiques, dans un ordre fixe validé pour le daltonisme. */
+:root {
+    --graphe-1: #465fff;
+    --graphe-2: #eb6834;
+    --graphe-3: #1baf7a;
+    --graphe-4: #eda100;
+    --graphe-5: #e87ba4;
+    --graphe-6: #008300;
+    --graphe-7: #4a3aa7;
+    --graphe-8: #e34948;
+}
+
+html.dark {
+    --graphe-1: #465fff;
+    --graphe-2: #eb6834;
+    --graphe-3: #1baf7a;
+    --graphe-4: #c98500;
+    --graphe-5: #d55181;
+    --graphe-6: #008300;
+    --graphe-7: #9085e9;
+    --graphe-8: #e66767;
+}
+
+/* En-têtes de tableaux colorés, partout dans l'application : fond bleu clair et texte bleu foncé. */
+table > thead > tr > th {
+    background-color: var(--color-brand-100) !important;
+    color: var(--color-brand-800) !important;
+}
+
+html.dark table > thead > tr > th {
+    background-color: color-mix(in srgb, var(--color-brand-500) 24%, var(--color-zinc-900)) !important;
+    color: var(--color-brand-100) !important;
 }

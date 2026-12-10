@@ -1,10 +1,8 @@
-<section class="w-full max-w-5xl">
+<section class="w-full">
+    <x-page-titre :titre="__('Règles de classement automatique')" :fil="['Administration' => null]" />
+
     <div class="flex items-center gap-3">
-        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-            <flux:icon.folder class="size-5" />
-        </div>
         <div>
-            <flux:heading level="1">{{ __('Règles de classement automatique') }}</flux:heading>
             <flux:subheading>{{ __('Module 3 - si l\'un des mots-clés apparaît dans les champs surveillés, le système propose un type, un service et des tags. L\'agent valide ou ignore.') }}</flux:subheading>
         </div>
     </div>
@@ -13,7 +11,7 @@
     @php($peutGererRegles = auth()->user()->can('create', App\Models\RegleClassement::class))
     <div class="mt-6 grid gap-8 {{ $peutGererRegles ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : '' }}">
         @if ($peutGererRegles)
-        <form wire:submit="enregistrer" class="space-y-5 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+        <form wire:submit="enregistrer" class="space-y-5 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <flux:heading level="2">{{ $regleId ? __('Modifier la règle') : __('Nouvelle règle') }}</flux:heading>
 
             <flux:input wire:model="nom" :label="__('Nom de la règle')" placeholder="{{ __('Réclamations') }}" required label:class="champ-obligatoire" />
@@ -78,7 +76,7 @@
                 <flux:text class="mt-3 text-zinc-500">{{ __('Aucune règle pour l\'instant - le classement automatique ne proposera rien tant qu\'il n\'y en a pas.') }}</flux:text>
             @else
                 {{-- Met le tableau au même format que « Tous les courriers ». --}}
-                <div class="@container mt-3 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="@container mt-3 overflow-x-auto rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                     <table class="w-full text-sm">
                         <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                             <tr>

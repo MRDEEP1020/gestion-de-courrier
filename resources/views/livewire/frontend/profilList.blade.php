@@ -1,18 +1,10 @@
 {{-- Affiche la page des profils, présentée comme celle des utilisateurs. --}}
 <div>
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Administration') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Profils') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Profils')" :fil="['Administration' => null]" />
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                <flux:icon.identification class="size-5" />
-            </div>
             <div>
-                <flux:heading level="1">{{ __('Profils') }}</flux:heading>
                 <flux:subheading>{{ __('Gérez les profils et les permissions héritées par tous leurs utilisateurs.') }}</flux:subheading>
             </div>
         </div>
@@ -24,12 +16,12 @@
         @endcan
     </div>
 
-    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 rounded-t-2xl border border-b-0 border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <flux:input wire:model.live.debounce.400ms="recherche" icon="magnifying-glass" :placeholder="__('Rechercher un profil…')" />
     </div>
 
     {{-- Met le tableau au même format que « Tous les courriers ». --}}
-    <div class="@container mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="@container overflow-x-auto rounded-b-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table class="w-full text-sm">
             <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                 <tr>
@@ -53,7 +45,7 @@
                         </td>
                         <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5 text-zinc-500">{{ trans_choice(':n utilisateur|:n utilisateurs', $profil->users_count, ['n' => $profil->users_count]) }}</td>
                         <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
-                            <span class="inline-flex items-center rounded-md bg-brand-accent-pale px-2 py-0.5 text-xs font-semibold text-brand-accent">
+                            <span class="inline-flex items-center rounded-full bg-brand-accent-pale px-2 py-0.5 text-xs font-semibold text-brand-accent">
                                 {{ $profil->privileges->count() }} / {{ $this->permissionsCatalogue->count() }}
                             </span>
                         </td>
@@ -121,7 +113,7 @@
                             <button type="button" wire:click="$set('modulePermissionSelectionne', '{{ $module['cle'] }}')" class="flex w-full items-center justify-between gap-2 rounded-lg p-2.5 text-left text-sm {{ $modulePermissionSelectionne === $module['cle'] ? 'bg-brand-accent-pale text-brand-accent' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/60' }}">
                                 <span class="flex items-center gap-2">
                                     <flux:icon :icon="$module['icon']" class="size-4" />
-                                    {{ $module['label'] }}
+                                    {{ __($module['label']) }}
                                 </span>
                                 <span class="text-xs text-zinc-400">{{ $module['total'] }}</span>
                             </button>
@@ -137,7 +129,7 @@
                                     <input type="checkbox" class="mt-1" wire:click="basculerPermission({{ $permission->id }})" @checked($idsAssignes->contains($permission->id)) />
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center gap-2">
-                                            <span class="font-medium">{{ $permission->nom }}</span>
+                                            <span class="font-medium">{{ __($permission->nom) }}</span>
                                             <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs {{ match ($permission->type) {
                                                 'lecture' => 'bg-brand-accent/10 text-brand-accent',
                                                 'administratif' => 'bg-brand-danger/10 text-brand-danger',
@@ -147,7 +139,7 @@
                                             </span>
                                         </span>
                                         @if ($permission->description)
-                                            <span class="mt-0.5 block text-xs text-zinc-500">{{ $permission->description }}</span>
+                                            <span class="mt-0.5 block text-xs text-zinc-500">{{ __($permission->description) }}</span>
                                         @endif
                                     </span>
                                 </label>
@@ -159,7 +151,7 @@
 
                     {{-- Récapitulatif --}}
                     <div class="space-y-4">
-                        <div class="flex items-center gap-3 rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                        <div class="flex items-center gap-3 rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                             <div class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-accent-pale text-brand-accent">
                                 <flux:icon.identification class="size-4" />
                             </div>
@@ -169,7 +161,7 @@
                             </div>
                         </div>
 
-                        <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                        <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                             <flux:heading level="4" class="mb-2">{{ __('Résumé des permissions') }}</flux:heading>
                             <dl class="space-y-1.5 text-sm">
                                 <div class="flex justify-between"><dt class="text-zinc-500">{{ __('Modules actifs') }}</dt><dd class="font-medium">{{ $this->resumePermissions['modulesActifs'] }}/{{ $this->resumePermissions['modulesTotal'] }}</dd></div>

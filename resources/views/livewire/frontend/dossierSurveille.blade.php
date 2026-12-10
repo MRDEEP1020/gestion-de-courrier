@@ -1,17 +1,9 @@
 {{-- Configure le dossier surveillé dans l'administration. --}}
 <section class="w-full">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Administration') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Dossier surveillé') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Dossier surveillé')" :fil="['Administration' => null]" />
 
     <div class="mt-3 flex items-center gap-3">
-        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-            <flux:icon.folder-open class="size-5" />
-        </div>
         <div>
-            <flux:heading level="1">{{ __('Dossier surveillé') }}</flux:heading>
             <flux:subheading>{{ __('Import automatique des documents scannés : chaque fichier déposé dans le dossier de scan est envoyé sans clic ni rechargement.') }}</flux:subheading>
         </div>
     </div>
@@ -28,7 +20,7 @@
     @endassets
 
     <div
-        class="mt-6 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
+        class="mt-6 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"
         x-data="surveillanceDossier()"
         data-mode="config"
         data-msg-erreur-acces="{{ __('Impossible d\'accéder à ce dossier.') }}"
@@ -162,7 +154,7 @@
     </div>
 
     {{-- Montre les derniers imports de tous les postes, l'historique complet étant sur Numérisation. --}}
-    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <div class="flex items-center justify-between gap-3">
             <flux:heading level="2">{{ __('Derniers documents importés') }}</flux:heading>
             @can('numeriser', App\Models\Courrier::class)

@@ -10,6 +10,8 @@ use App\Models\TransfertService;
 use App\Services\NotificationPreferenceService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -24,6 +26,12 @@ class ParametreSysteme extends Component
 
     // Texte et non entier, car Livewire retire un entier vidé du formulaire.
     public string $numeroReferenceChiffresSequence = '6';
+
+    // Prochain numéro d'ordre de l'année en cours (texte, comme les autres champs numériques) et sa valeur à l'ouverture de la page :
+    // le compteur n'est modifié que si l'administrateur a changé ce champ, jamais par un simple enregistrement d'un autre réglage.
+    public string $numeroReferenceProchain = '1';
+
+    public int $numeroReferenceProchainInitial = 1;
 
     public string $slaJoursDefaut = '10';
 
@@ -83,6 +91,8 @@ class ParametreSysteme extends Component
 
         $this->numeroReferencePrefixe = $parametres->numero_reference_prefixe;
         $this->numeroReferenceChiffresSequence = (string) $parametres->numero_reference_chiffres_sequence;
+        $this->numeroReferenceProchainInitial = $this->prochainNumeroReel();
+        $this->numeroReferenceProchain = (string) $this->numeroReferenceProchainInitial;
         $this->slaJoursDefaut = (string) $parametres->sla_jours_defaut;
         $this->slaSeuilRisqueJours = (string) $parametres->sla_seuil_risque_jours;
         $this->slaRelanceJours = (string) $parametres->sla_relance_jours;
@@ -111,13 +121,19 @@ class ParametreSysteme extends Component
         abort_unless(Auth::user()->hasPrivilege('administration.sla'), 403);
     }
 
+    // Prochain numéro d'ordre réellement disponible cette année.
+    private function prochainNumeroReel(): int
+    {
+        return ((int) NumeroSequence::where('annee', (int) now()->year)->value('dernier_numero')) + 1;
+    }
+
     // Montre le prochain numéro de référence sans toucher à la séquence réelle.
     #[Computed]
     public function apercuProchainNumero(): string
     {
         $annee = (int) now()->year;
-        $dernier = NumeroSequence::where('annee', $annee)->value('dernier_numero') ?? 0;
-        $prochain = $dernier + 1;
+        $saisi = (int) $this->numeroReferenceProchain;
+        $prochain = $saisi >= 1 ? $saisi : $this->prochainNumeroReel();
 
         $prefixe = trim($this->numeroReferencePrefixe) ?: 'GEC';
         // Utilise 6 chiffres tant que la saisie est vide ou incomplète.
@@ -176,6 +192,7 @@ class ParametreSysteme extends Component
         $data = $this->validate($reglesDecharge + $reglesNotifications + [
             'numeroReferencePrefixe' => ['required', 'string', 'max:10', 'regex:/^[A-Za-z0-9]+$/'],
             'numeroReferenceChiffresSequence' => ['required', 'integer', 'min:3', 'max:10'],
+            'numeroReferenceProchain' => ['required', 'integer', 'min:1', 'max:999999999'],
             'dechargeNumeroPrefixe' => ['required', 'string', 'max:10', 'regex:/^[A-Za-z0-9]+$/'],
             'dechargeNumeroChiffres' => ['required', 'integer', 'min:3', 'max:10'],
             'slaJoursDefaut' => ['required', 'integer', 'min:1', 'max:365'],
@@ -194,6 +211,7 @@ class ParametreSysteme extends Component
             'motDePasseExpirationJours' => __('validité du mot de passe'),
             'numeroReferencePrefixe' => __('préfixe'),
             'numeroReferenceChiffresSequence' => __('nombre de chiffres'),
+            'numeroReferenceProchain' => __('prochain numéro'),
             'slaJoursDefaut' => __('délai par défaut'),
             'slaSeuilRisqueJours' => __('seuil de risque'),
             'slaRelanceJours' => __('délai de relance'),
@@ -217,6 +235,8 @@ class ParametreSysteme extends Component
             ->filter(fn ($valeur) => $valeur !== null && $valeur !== '')
             ->map(fn ($valeur) => (int) $valeur)
             ->all();
+
+        $this->appliquerProchainNumero((int) $data['numeroReferenceProchain']);
 
         Parametre::actuel()->update([
             'numero_reference_prefixe' => strtoupper($data['numeroReferencePrefixe']),
@@ -248,9 +268,34 @@ class ParametreSysteme extends Component
 
         $this->numeroReferencePrefixe = strtoupper($data['numeroReferencePrefixe']);
         $this->dechargeNumeroPrefixe = strtoupper($data['dechargeNumeroPrefixe']);
+        $this->numeroReferenceProchainInitial = $this->prochainNumeroReel();
+        $this->numeroReferenceProchain = (string) $this->numeroReferenceProchainInitial;
         unset($this->apercuProchainNumero, $this->apercuNumeroDecharge);
 
         Flux::toast(variant: 'success', text: __('Paramètres enregistrés.'));
+    }
+
+    // Fixe le numéro d'ordre du prochain courrier, seulement si l'administrateur a changé le champ et sans jamais reculer :
+    // un numéro déjà attribué ne doit pas être redonné.
+    private function appliquerProchainNumero(int $souhaite): void
+    {
+        if ($souhaite === $this->numeroReferenceProchainInitial) {
+            return;
+        }
+
+        $annee = (int) now()->year;
+
+        DB::transaction(function () use ($souhaite, $annee) {
+            $ligne = NumeroSequence::query()->lockForUpdate()->firstOrCreate(['annee' => $annee], ['dernier_numero' => 0]);
+
+            if ($souhaite <= (int) $ligne->dernier_numero) {
+                throw ValidationException::withMessages([
+                    'numeroReferenceProchain' => __('Le prochain numéro doit être supérieur au dernier numéro déjà attribué (:dernier).', ['dernier' => $ligne->dernier_numero]),
+                ]);
+            }
+
+            $ligne->update(['dernier_numero' => $souhaite - 1]);
+        });
     }
 
     // Remet les textes d'origine dans le formulaire, sans les enregistrer.

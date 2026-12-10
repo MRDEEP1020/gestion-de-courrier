@@ -109,6 +109,12 @@ class CourrierPolicy
             return true;
         }
 
+        // Laisse aussi voir l'enveloppe à qui peut accepter le transfert en attente (membre de l'entité, notamment sans chef),
+        // sinon le lien de la notification mènerait à un refus.
+        if ($this->accepterDansLEntite($user, $courrier)) {
+            return true;
+        }
+
         // Laisse la personne qui a signé la décharge suivre le courrier, en lecture seule.
         if ($this->aSigneLaDecharge($user, $courrier)) {
             return true;
@@ -709,12 +715,6 @@ class CourrierPolicy
     public function voirContenu(User $user, Courrier $courrier): bool
     {
         return $this->view($user, $courrier) && $this->contenuAccessible($user, $courrier);
-    }
-
-    // Ouvre la recherche et la liste à tout profil reconnu, et sépare l'impression du bordereau de la consultation.
-    public function imprimerBordereau(User $user, Courrier $courrier): bool
-    {
-        return $user->hasPrivilege('courriers.imprimer_bordereau') && $this->view($user, $courrier);
     }
 
     // Permet la suppression logique d'un courrier non archivé, avec un motif tracé.

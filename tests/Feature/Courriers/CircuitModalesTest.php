@@ -178,21 +178,15 @@ class CircuitModalesTest extends TestCase
         $this->assertFalse($responsable->can('traiterMoiMeme', $courrier));
     }
 
-    // « remove the telecharge and imprimer button from there » — le
-    // bordereau s'imprime depuis l'onglet « Général ».
-    public function test_le_bordereau_simprime_depuis_longlet_general(): void
+    // Le bordereau a été retiré : plus de bouton d'impression sur la fiche.
+    public function test_la_fiche_ne_propose_plus_dimprimer_un_bordereau(): void
     {
         [$agent, , , $courrier] = $this->courrierAccepte();
         $this->actingAs($agent);
 
-        $html = Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
-            ->assertSee(__('Imprimer le bordereau'))
-            ->html();
-
-        $debutGeneral = strpos($html, 'x-show="onglet === \'general\'"');
-        $lienBordereau = strpos($html, e(route('courriers.bordereau', $courrier->id)));
-        $this->assertNotFalse($lienBordereau);
-        $this->assertGreaterThan($debutGeneral, $lienBordereau, 'lien du bordereau dans l\'onglet Général, plus dans l\'en-tête');
+        Livewire::test(ShowCourrier::class, ['courrierId' => $courrier->id])
+            ->assertDontSee('Imprimer le bordereau');
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('courriers.bordereau'));
     }
 
     // bug réel (capture : « Choisissez un collaborateur du

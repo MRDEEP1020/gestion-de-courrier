@@ -401,6 +401,57 @@ class Rapports extends Component
         return $this->jeu()['requete']->count();
     }
 
+    /** Chiffres du rapport avec les filtres choisis : les mêmes que ceux du pied du PDF. */
+    #[Computed]
+    public function chiffres(): array
+    {
+        $jeu = $this->jeu();
+
+        return ($jeu['totaux'])($jeu['requete']);
+    }
+
+    /** Colonnes du rapport comparées en graphique, par rapport : [titre de la colonne => forme]. */
+    private function colonnesComparees(): array
+    {
+        return match (true) {
+            $this->famille() === 'transferts' => [__('Service destinataire') => 'barres', __('Statut') => 'anneau'],
+            $this->famille() === 'affectations' => [__('Collaborateur') => 'barres', __('Priorité') => 'anneau'],
+            $this->famille() === 'dossiers' => [__('Service') => 'barres', __('Responsable') => 'anneau'],
+            in_array($this->cle(), ['emprunts', 'emprunts_ouverts'], true) => [__('Emprunteur') => 'barres', __('Émise par') => 'anneau'],
+            $this->famille() === 'decharges' => [__('Service') => 'barres', __('Acceptée par') => 'anneau'],
+            default => [__('Service') => 'barres', __('Statut') => 'anneau'],
+        };
+    }
+
+    /**
+     * Répartitions des lignes du rapport, calculées sur les mêmes lignes (et les mêmes droits) que l'export.
+     *
+     * @return array<int, array{titre: string, forme: string, donnees: array<string, int>}>
+     */
+    #[Computed]
+    public function graphiques(): array
+    {
+        $jeu = $this->jeu();
+        $lignes = (clone $jeu['requete'])->limit(self::LIMITE_PDF)->get()->map($jeu['ligne']);
+        $liste = [];
+
+        foreach ($this->colonnesComparees() as $colonne => $forme) {
+            $index = array_search($colonne, $jeu['colonnes'], true);
+            if ($index === false || $lignes->isEmpty()) {
+                continue;
+            }
+
+            $repartition = $lignes->countBy(fn (array $l) => (string) ($l[$index] ?: __('Non renseigné')))->sortDesc();
+            if ($forme === 'barres' && $repartition->count() > 8) {
+                $repartition = $repartition->take(7)->put(__('Autres'), $repartition->slice(7)->sum());
+            }
+
+            $liste[] = ['titre' => __(':colonne : répartition', ['colonne' => $colonne]), 'forme' => $forme, 'donnees' => $repartition->all()];
+        }
+
+        return $liste;
+    }
+
     #[Computed]
     public function services()
     {
@@ -458,7 +509,7 @@ class Rapports extends Component
                 in_array($this->sens, ['entrant', 'sortant'], true) && $courriers ? __('Sens').' : '.$this->sens : null,
                 $this->type !== '' && $courriers ? __('Type').' : '.$this->type : null,
                 $this->priorite !== '' ? __('Priorité').' : '.__(ucfirst($this->priorite)) : null,
-                $this->statut !== '' ? __('Statut').' : '.(Courrier::LIBELLES_STATUT[$this->statut] ?? str_replace('_', ' ', $this->statut)) : null,
+                $this->statut !== '' ? __('Statut').' : '.__(Courrier::LIBELLES_STATUT[$this->statut] ?? str_replace('_', ' ', $this->statut)) : null,
                 $this->confidentialite !== '' && $courriers ? __('Confidentialité').' : '.$this->confidentialite : null,
                 ctype_digit($this->personne) ? __('Par').' : '.($this->utilisateurs->firstWhere('id', (int) $this->personne)?->name) : null,
                 $this->categorie === 'decharges' && in_array($this->remis, ['oui', 'non'], true) ? __('Original').' : '.($this->remis === 'oui' ? __('remis') : __('à remettre')) : null,

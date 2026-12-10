@@ -1,17 +1,9 @@
 <div>
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Administration') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Utilisateurs & Accès') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Utilisateurs & Accès')" :fil="['Administration' => null]" />
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-                <flux:icon.users class="size-5" />
-            </div>
             <div>
-                <flux:heading level="1">{{ __('Utilisateurs & Accès') }}</flux:heading>
                 <flux:subheading>{{ __('Gérez les utilisateurs, leurs accès et leurs permissions dans le système.') }}</flux:subheading>
             </div>
         </div>
@@ -25,13 +17,13 @@
     </div>
 
     {{-- Regroupe la recherche et les filtres dans la même carte blanche que la liste des courriers. --}}
-    <div class="mt-6 rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 rounded-t-2xl border border-b-0 border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <flux:input wire:model.live.debounce.400ms="recherche" icon="magnifying-glass" :placeholder="__('Rechercher un utilisateur (nom, email)…')" />
 
         <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {{-- Filtre par département de l'organigramme, sous-arbre compris. --}}
             <flux:select wire:model.live="departementFiltreId" :label="__('Département')">
-                <flux:select.option value="">{{ ('Tout les  departement') }}</flux:select.option>
+                <flux:select.option value="">{{ __('Tous les départements') }}</flux:select.option>
                 @foreach ($this->departementsFiltrables as $departement)
                     <flux:select.option value="{{ $departement->id }}">{{ $departement->name }}</flux:select.option>
                 @endforeach
@@ -65,7 +57,7 @@
 
     {{-- Affiche le tableau dans le même style de carte que le reste de l'application. --}}
     {{-- Met le tableau au même format que « Tous les courriers ». --}}
-    <div class="@container mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="@container overflow-x-auto rounded-b-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table class="w-full text-sm">
             <thead class="border-b border-brand-border bg-brand-surface-soft text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-400 dark:text-zinc-400">
                 <tr>
@@ -121,7 +113,7 @@
                         </td>
                         <td class="whitespace-nowrap py-4 pr-3 @min-[60rem]:pr-5">
                             @if ($utilisateur->profil)
-                                <span class="inline-flex items-center rounded-md bg-brand-accent-pale px-2 py-0.5 text-xs font-semibold text-brand-accent">{{ $utilisateur->profil->nom }}</span>
+                                <span class="inline-flex items-center rounded-full bg-brand-accent-pale px-2 py-0.5 text-xs font-semibold text-brand-accent">{{ $utilisateur->profil->nom }}</span>
                             @else
                                 <span class="text-zinc-400">-</span>
                             @endif
@@ -203,7 +195,7 @@
 
                     <flux:heading level="3">{{ __('Département et profil') }}</flux:heading>
                     {{-- Choisit le service par une cascade site, département, service, au lieu d'un sélecteur plat. --}}
-                    <div class="grid gap-4 sm:grid-cols-4">
+                    <div class="grid gap-4 sm:grid-cols-2">
                         <flux:select wire:model.live="ajoutSiteSelectionneId" :label="__('Site')">
                             <flux:select.option value="">{{ __('Aucun (racine)') }}</flux:select.option>
                             @foreach ($this->sitesDisponibles as $site)
@@ -269,7 +261,7 @@
                     </div>
 
                     {{-- Résume en direct les champs en cours de saisie. --}}
-                    <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
+                    <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-800">
                         <flux:heading level="4" class="mb-3">{{ __('Récapitulatif') }}</flux:heading>
                         <dl class="space-y-2.5 text-sm">
                             <div class="flex justify-between gap-2"><dt class="text-zinc-500">{{ __('Nom') }}</dt><dd class="truncate font-medium">{{ trim("{$ajoutNom} {$ajoutPrenom}") ?: '-' }}</dd></div>
@@ -373,7 +365,7 @@
                             <div class="space-y-4">
                                 <flux:heading level="3">{{ __('Département et profil') }}</flux:heading>
                                 {{-- Utilise la même cascade que la fenêtre d'ajout, l'entité étant obligatoire. --}}
-                                <div class="grid gap-4 sm:grid-cols-4">
+                                <div class="grid gap-4 sm:grid-cols-2">
                                     <flux:select wire:model.live="editionSiteSelectionneId" :label="__('Site')" placeholder="{{ __('Aucun (racine)') }}">
                                         <flux:select.option value="">{{ __('Aucun (racine)') }}</flux:select.option>
                                         @foreach ($this->sitesDisponibles as $site)
@@ -464,7 +456,7 @@
                         <div x-show="onglet === 'destinataires'" x-cloak>
                             <flux:text class="mb-3 text-zinc-500">{{ __('Personnes que cet utilisateur peut choisir dans sa modale "Transférer à".') }}</flux:text>
                             <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheDestinatairesDisponibles" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionDestinatairesDisponibles">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -483,7 +475,7 @@
                                     <flux:button size="sm" icon="arrow-right" :variant="$selectionDestinatairesDisponibles ? 'primary' : 'ghost'" :disabled="! $selectionDestinatairesDisponibles" wire:click="ajouterSelectionDestinataires" />
                                     <flux:button size="sm" icon="arrow-left" :variant="$selectionDestinatairesAssignes ? 'primary' : 'ghost'" :disabled="! $selectionDestinatairesAssignes" wire:click="retirerSelectionDestinataires" />
                                 </div>
-                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheDestinatairesAssignes" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionDestinatairesAssignes">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -504,7 +496,7 @@
                             <flux:separator class="my-6" />
                             <flux:text class="mb-3 text-zinc-500">{{ __('Services que cet utilisateur peut choisir comme destinataire (pli confidentiel adressé au responsable du service).') }}</flux:text>
                             <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheServicesDisponibles" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionServicesDisponibles">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -523,7 +515,7 @@
                                     <flux:button size="sm" icon="arrow-right" :variant="$selectionServicesDisponibles ? 'primary' : 'ghost'" :disabled="! $selectionServicesDisponibles" wire:click="ajouterSelectionServices" />
                                     <flux:button size="sm" icon="arrow-left" :variant="$selectionServicesAssignes ? 'primary' : 'ghost'" :disabled="! $selectionServicesAssignes" wire:click="retirerSelectionServices" />
                                 </div>
-                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="rechercheServicesAssignes" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionServicesAssignes">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -546,7 +538,7 @@
                         <div x-show="onglet === 'perimetre'" x-cloak>
                             <flux:text class="mb-3 text-zinc-500">{{ __('Entités de l\'organigramme dont cet utilisateur peut voir tous les courriers, en plus de son périmètre habituel. Aucune entité assignée = aucune restriction supplémentaire.') }}</flux:text>
                             <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="recherchePerimetreDisponibles" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionPerimetreDisponibles">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -565,7 +557,7 @@
                                     <flux:button size="sm" icon="arrow-right" :variant="$selectionPerimetreDisponibles ? 'primary' : 'ghost'" :disabled="! $selectionPerimetreDisponibles" wire:click="ajouterSelectionPerimetre" />
                                     <flux:button size="sm" icon="arrow-left" :variant="$selectionPerimetreAssignes ? 'primary' : 'ghost'" :disabled="! $selectionPerimetreAssignes" wire:click="retirerSelectionPerimetre" />
                                 </div>
-                                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                                     <flux:input size="sm" wire:model.live.debounce.300ms="recherchePerimetreAssignes" icon="magnifying-glass" :placeholder="__('Rechercher…')" />
                                     <flux:checkbox.group wire:model.live="selectionPerimetreAssignes">
                                         <ul class="mt-2 max-h-48 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
@@ -587,7 +579,7 @@
 
                     {{-- Affiche l'aperçu du compte, visible sur tous les onglets, avec l'état enregistré. --}}
                     <div class="space-y-4">
-                        <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
+                        <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-800">
                             <div class="flex items-center gap-3">
                                 <flux:avatar circle :initials="$utilisateur->initials()" :src="$utilisateur->photoUrl()" />
                                 <div class="min-w-0">
@@ -669,7 +661,7 @@
                             <button type="button" wire:click="$set('modulePermissionSelectionne', '{{ $module['cle'] }}')" class="flex w-full items-center justify-between gap-2 rounded-lg p-2.5 text-left text-sm {{ $modulePermissionSelectionne === $module['cle'] ? 'bg-brand-accent-pale text-brand-accent' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/60' }}">
                                 <span class="flex items-center gap-2">
                                     <flux:icon :icon="$module['icon']" class="size-4" />
-                                    {{ $module['label'] }}
+                                    {{ __($module['label']) }}
                                 </span>
                                 <span class="text-xs text-zinc-400">{{ $module['total'] }}</span>
                             </button>
@@ -686,7 +678,7 @@
                                     <input type="checkbox" class="mt-1" wire:click="basculerPermission({{ $permission->id }})" @checked($coche) />
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center gap-2">
-                                            <span class="font-medium">{{ $permission->nom }}</span>
+                                            <span class="font-medium">{{ __($permission->nom) }}</span>
                                             <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs {{ match ($permission->type) {
                                                 'lecture' => 'bg-brand-accent/10 text-brand-accent',
                                                 'administratif' => 'bg-brand-danger/10 text-brand-danger',
@@ -696,7 +688,7 @@
                                             </span>
                                         </span>
                                         @if ($permission->description)
-                                            <span class="mt-0.5 block text-xs text-zinc-500">{{ $permission->description }}</span>
+                                            <span class="mt-0.5 block text-xs text-zinc-500">{{ __($permission->description) }}</span>
                                         @endif
                                     </span>
                                 </label>
@@ -708,7 +700,7 @@
 
                     {{-- Récapitulatif --}}
                     <div class="space-y-4">
-                        <div class="flex items-center gap-3 rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                        <div class="flex items-center gap-3 rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                             <flux:avatar size="sm" circle :initials="$utilisateur->initials()" :src="$utilisateur->photoUrl()" />
                             <div class="min-w-0">
                                 <div class="truncate text-sm font-medium">{{ $utilisateur->name }}</div>
@@ -716,7 +708,7 @@
                             </div>
                         </div>
 
-                        <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-700">
+                        <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-3 dark:border-zinc-800">
                             <flux:heading level="4" class="mb-2">{{ __('Résumé des permissions') }}</flux:heading>
                             <dl class="space-y-1.5 text-sm">
                                 <div class="flex justify-between"><dt class="text-zinc-500">{{ __('Modules actifs') }}</dt><dd class="font-medium">{{ $this->resumePermissions['modulesActifs'] }}/{{ $this->resumePermissions['modulesTotal'] }}</dd></div>

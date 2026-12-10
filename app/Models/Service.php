@@ -78,6 +78,33 @@ class Service extends Model
         return collect([$this->responsable, $this->representantActif()])->filter()->unique('id')->values();
     }
 
+    // Donne les membres actifs de l'entité (son service ou un rattachement) qui peuvent accepter et signer à sa place :
+    // ils reçoivent le courrier quand l'entité n'a pas de chef.
+    public function signataires(): Collection
+    {
+        return User::query()
+            ->where('actif', true)
+            ->where(fn ($q) => $q->where('service_id', $this->id)
+                ->orWhereHas('organizationUnits', fn ($u) => $u->where('organization_units.service_id', $this->id)))
+            ->get()
+            ->filter(fn (User $u) => $u->hasPrivilege('courriers.signer_decharge'))
+            ->values();
+    }
+
+    // Une entité peut recevoir un transfert si quelqu'un peut l'accepter : son chef, ou à défaut un membre autorisé à signer.
+    public function peutRecevoirUnTransfert(): bool
+    {
+        return $this->responsable_id !== null || $this->signataires()->isNotEmpty();
+    }
+
+    // Donne les personnes à prévenir d'un transfert : le chef et son représentant, ou à défaut les membres autorisés à signer.
+    public function destinatairesDeTransfert(): Collection
+    {
+        $chefs = $this->chefsEffectifs();
+
+        return $chefs->isNotEmpty() ? $chefs : $this->signataires();
+    }
+
     // Prête au représentant en cours le privilège du chef qu'il remplace, pour cette entité seulement.
     public function privilegeDuChefPour(User $user, string $cle): bool
     {

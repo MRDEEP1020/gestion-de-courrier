@@ -161,7 +161,7 @@ class CourrierNotification extends Notification implements ShouldQueue
     {
         $gabarit = self::LIBELLES[$this->action] ?? ':ref a été mis à jour';
 
-        return strtr($gabarit, [':ref' => $this->courrier->numero_reference, ':etape' => (string) $this->commentaire]);
+        return __($gabarit, ['ref' => $this->courrier->numero_reference, 'etape' => (string) $this->commentaire]);
     }
 
     public function toDatabase(object $notifiable): array

@@ -3,7 +3,7 @@
     :titre="__('Connexion requise')"
     :message="__('Vous devez être connecté pour ouvrir cette page.')"
     icone="user-circle"
-    ton="#15296B"
+    ton="#465FFF"
     :causes="[
         __('Votre session a expiré après un temps d\'inactivité.'),
         __('Vous vous êtes déconnecté depuis un autre onglet ou un autre poste.'),

@@ -1229,31 +1229,6 @@ class RegistrationFormTest extends TestCase
         Storage::disk('s3_backup')->assertMissing('brouillons/uuid-test.pdf');
     }
 
-    public function test_le_champ_piece_jointe_precise_que_le_scan_est_deja_le_document_principal(): void
-    {
-        // Vérifie que le scan devient le fichier principal, le champ de pièce jointe servant à autre chose.
-        $agent = $this->utilisateurAvecProfil('Agent');
-        $brouillon = $this->brouillon($agent);
-
-        $this->actingAs($agent);
-
-        Livewire::test(RegistrationForm::class, ['brouillonId' => $brouillon->id])
-            ->assertSee('Fichiers supplémentaires')
-            ->assertSee('sera automatiquement rattaché comme document principal')
-            ->assertDontSee('Un courrier physique sans copie numérique sera numérisé au Module 2.');
-    }
-
-    public function test_le_champ_piece_jointe_garde_son_texte_par_defaut_sans_brouillon(): void
-    {
-        $agent = $this->utilisateurAvecProfil('Agent');
-
-        $this->actingAs($agent);
-
-        Livewire::test(RegistrationForm::class)
-            ->assertSee('Un courrier physique sans copie numérique sera numérisé au Module 2.')
-            ->assertDontSee('Fichiers supplémentaires');
-    }
-
     public function test_les_documents_scannes_non_enregistres_sont_listes(): void
     {
         $agent = $this->utilisateurAvecProfil('Agent');
@@ -1604,24 +1579,6 @@ class RegistrationFormTest extends TestCase
             ->assertSet('documentsImportes', []);
 
         $this->assertDatabaseCount('courrier_brouillons', 0);
-    }
-
-    // Vérifie le bouton vers « Mes courriers », avec le même droit que la page.
-    public function test_le_formulaire_mene_a_mes_courriers_pour_qui_peut_les_voir(): void
-    {
-        $agent = $this->utilisateurAvecProfil('Agent');
-        $this->assertTrue($agent->hasPrivilege('courriers.voir_mes_courriers'), 'privilège par défaut de l\'agent');
-
-        $this->actingAs($agent);
-        Livewire::test(RegistrationForm::class)
-            ->assertSee(__('Mes courriers'))
-            ->assertSeeHtml(e(route('courriers.mes-courriers')));
-
-        $agent->profil->privileges()->detach(Privilege::where('cle', 'courriers.voir_mes_courriers')->value('id'));
-
-        $this->actingAs(User::find($agent->id));
-        Livewire::test(RegistrationForm::class)
-            ->assertDontSeeHtml(e(route('courriers.mes-courriers')));
     }
 
     private function anneeCourante(): int

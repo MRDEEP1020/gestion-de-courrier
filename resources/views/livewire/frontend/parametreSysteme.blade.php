@@ -1,17 +1,9 @@
 {{-- Affiche un panneau latéral de catégories et la catégorie active dans la colonne principale. --}}
 <section class="w-full" x-data="{ section: new URLSearchParams(window.location.search).get('section') || 'numero' }">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Administration') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Paramètres système') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Paramètres système')" :fil="['Administration' => null]" />
 
     <div class="mt-3 flex items-center gap-3">
-        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white">
-            <flux:icon.adjustments-horizontal class="size-5" />
-        </div>
         <div>
-            <flux:heading level="1">{{ __('Paramètres système') }}</flux:heading>
             <flux:subheading>{{ __('Réglages transversaux - plus besoin de modifier le code pour les changer.') }}</flux:subheading>
         </div>
     </div>
@@ -19,7 +11,7 @@
     <form wire:submit="enregistrer" class="mt-6 grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         {{-- ===== Panneau latéral : toutes les catégories ===== --}}
         <div class="sticky top-20 self-start space-y-3">
-            <div class="rounded-2xl border border-brand-border bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="rounded-2xl border border-brand-border bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-2 px-1">
                     <flux:text class="text-xs font-medium uppercase text-zinc-500">{{ __('Catégories') }}</flux:text>
                 </div>
@@ -57,7 +49,7 @@
         {{-- ===== Colonne principale : catégorie active ===== --}}
         <div class="space-y-4">
             {{-- ----- Modèles de documents : liste des PDF dont on modifie les textes ----- --}}
-            <div x-show="section === 'documents'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'documents'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.document-duplicate class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('Modèles de documents') }}</flux:heading>
@@ -110,7 +102,7 @@
             </div>
 
             {{-- ----- Numéro de référence ----- --}}
-            <div x-show="section === 'numero'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'numero'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.hashtag class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('Numéro de référence') }}</flux:heading>
@@ -131,6 +123,13 @@
                         min="3"
                         max="10"
                         :description="__('Nombre de zéros de remplissage devant le numéro d\'ordre.')" label:class="champ-obligatoire" />
+                    <flux:input
+                        type="number"
+                        wire:model.live="numeroReferenceProchain"
+                        :label="__('Prochain numéro d\'ordre')"
+                        min="1"
+                        :description="__('Pour reprendre après des courriers papier, par ex. 1001. Doit être supérieur au dernier numéro déjà attribué.')" label:class="champ-obligatoire" />
+                    <flux:error name="numeroReferenceProchain" />
                 </div>
 
                 {{-- Montre le prochain numéro réellement disponible cette année, recalculé à chaque frappe. --}}
@@ -144,7 +143,7 @@
             </div>
 
             {{-- ----- Délais ----- --}}
-            <div x-show="section === 'sla'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'sla'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.clock class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('SLA - délais de traitement') }}</flux:heading>
@@ -186,7 +185,7 @@
             </div>
 
             {{-- ----- Sécurité des comptes : expiration des mots de passe ----- --}}
-            <div x-show="section === 'comptes'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'comptes'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.key class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('Sécurité des comptes') }}</flux:heading>
@@ -205,7 +204,7 @@
             </div>
 
             {{-- ----- Préférences de notification par défaut ----- --}}
-            <div x-show="section === 'notifications'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'notifications'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.bell class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('Préférences de notification') }}</flux:heading>
@@ -213,7 +212,7 @@
                 <flux:text class="mb-4 text-zinc-500">{{ __('Valeurs appliquées par défaut aux utilisateurs. Chacun peut les remplacer dans ses paramètres personnels. La fréquence de relance SLA par défaut est réglée dans la section « SLA - Délais ».') }}</flux:text>
 
                 {{-- Met en colonnes « E-mail » et « Application », avec un en-tête, comme la page des notifications. --}}
-                <div class="overflow-hidden rounded-xl border border-brand-border bg-white dark:bg-transparent dark:border-zinc-700">
+                <div class="overflow-hidden rounded-2xl border border-brand-border bg-white dark:bg-transparent dark:border-zinc-800">
                     <div class="hidden grid-cols-[minmax(0,1fr)_7rem_7rem] items-center gap-4 border-b border-brand-border bg-zinc-50 px-4 py-2.5 text-sm font-medium text-zinc-900 sm:grid dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-white">
                         <span>{{ __('Activité') }}</span>
                         <span class="flex items-center justify-center gap-1.5"><flux:icon.envelope class="size-4" />{{ __('E-mail') }}</span>
@@ -242,7 +241,7 @@
             </div>
 
             {{-- ----- Délais par type de document ----- --}}
-            <div x-show="section === 'sla_type'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'sla_type'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.queue-list class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('SLA - délais par type de document') }}</flux:heading>
@@ -264,7 +263,7 @@
             </div>
 
             {{-- ----- Confidentialité et qualité du scan et de l'OCR ----- --}}
-            <div x-show="section === 'qualite'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'qualite'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.shield-check class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('Confidentialité & qualité scan/OCR') }}</flux:heading>
@@ -316,7 +315,7 @@
                 ['cle' => 'liste_mode_reception', 'type' => \App\Models\ListeReference::MODE_RECEPTION, 'items' => $this->listesModeReception, 'ajouter' => 'ajouterModeReception', 'propriete' => 'nouveauModeReception', 'titre' => __('Modes de réception'), 'aide' => __('Une valeur protégée est détectée automatiquement par l\'OCR ou utilisée comme valeur par défaut - elle ne peut pas être renommée.')],
                 ['cle' => 'liste_priorite', 'type' => \App\Models\ListeReference::PRIORITE, 'items' => $this->listesPriorite, 'ajouter' => 'ajouterPriorite', 'propriete' => 'nouvellePriorite', 'titre' => __('Priorités'), 'aide' => __('Chaque priorité pilote une couleur d\'affichage dans l\'application - les 4 priorités de base sont protégées contre le renommage.')],
             ] as $liste)
-                <div x-show="section === '{{ $liste['cle'] }}'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <div x-show="section === '{{ $liste['cle'] }}'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="mb-1 flex items-center gap-2">
                         <flux:heading level="2" class="text-base">{{ $liste['titre'] }}</flux:heading>
                     </div>
@@ -382,7 +381,7 @@
             @endforeach
 
             {{-- ----- Modèle de décharge ----- textes modifiables de la décharge de remise de l'original. --}}
-            <div x-show="section === 'decharge'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="section === 'decharge'" x-cloak class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-1 flex items-center gap-2">
                     <flux:icon.document-check class="size-4 text-brand-accent" />
                     <flux:heading level="2" class="text-base">{{ __('Modèle de décharge') }}</flux:heading>
@@ -390,7 +389,7 @@
                 <flux:text class="mb-4 text-zinc-500">{{ __('Textes imprimés sur la décharge de remise de l\'original au service. Les repères entre accolades sont remplacés à l\'impression ; un champ facultatif laissé vide retire sa partie du document.') }}</flux:text>
 
                 {{-- Règle le format du numéro de décharge comme celui du numéro de référence. --}}
-                <div class="mb-5 rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
+                <div class="mb-5 rounded-2xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-800">
                     <div class="mb-3 flex items-center gap-2">
                         <flux:icon.hashtag class="size-4 text-brand-accent" />
                         <flux:heading level="3" class="text-sm">{{ __('Numéro de la décharge') }}</flux:heading>

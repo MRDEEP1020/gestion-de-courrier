@@ -1,6 +1,6 @@
 {{-- Affiche le corps commun des pages d'erreur. --}}
 <div class="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center gap-6 px-4 py-12 text-center">
-    <div class="flex size-16 items-center justify-center rounded-full" style="background: {{ $ton }}1A; color: {{ $ton }}">
+    <div class="flex size-16 items-center justify-center rounded-2xl" style="background: {{ $ton }}1A; color: {{ $ton }}">
         <flux:icon :icon="$icone" class="size-8" />
     </div>
 
@@ -11,7 +11,7 @@
     </div>
 
     @if ($causes !== [])
-        <div class="w-full rounded-xl border border-brand-border bg-white p-4 text-left dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="w-full rounded-2xl border border-brand-border bg-white p-4 text-left dark:border-zinc-800 dark:bg-zinc-900">
             <flux:text class="mb-2 font-medium text-zinc-700 dark:text-zinc-200">{{ __('Raisons possibles :') }}</flux:text>
             <ul class="list-disc space-y-1.5 ps-5 text-sm text-brand-text-secondary">
                 @foreach ($causes as $cause)<li>{{ $cause }}</li>@endforeach
@@ -20,7 +20,7 @@
     @endif
 
     @if ($conseils !== [])
-        <div class="w-full rounded-xl border border-brand-border bg-white p-4 text-left dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="w-full rounded-2xl border border-brand-border bg-white p-4 text-left dark:border-zinc-800 dark:bg-zinc-900">
             <flux:text class="mb-2 font-medium text-zinc-700 dark:text-zinc-200">{{ __('Que faire ?') }}</flux:text>
             <ol class="list-decimal space-y-1.5 ps-5 text-sm text-brand-text-secondary">
                 @foreach ($conseils as $conseil)<li>{{ $conseil }}</li>@endforeach

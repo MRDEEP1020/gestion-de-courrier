@@ -87,7 +87,14 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::twoFactorChallengeView(fn () => view('livewire.auth.two-factor-challenge'));
         Fortify::confirmPasswordView(fn () => view('livewire.auth.confirm-password'));
         Fortify::registerView(fn () => view('livewire.auth.register'));
-        Fortify::resetPasswordView(fn () => view('livewire.auth.reset-password'));
+        // Un lien déjà utilisé ou expiré n'affiche plus le formulaire : le jeton est supprimé dès le premier changement réussi.
+        Fortify::resetPasswordView(function (\Illuminate\Http\Request $request) {
+            $utilisateur = \App\Models\User::where('email', (string) $request->query('email'))->first();
+            $lienValide = $utilisateur !== null
+                && \Illuminate\Support\Facades\Password::broker()->tokenExists($utilisateur, (string) $request->route('token'));
+
+            return view('livewire.auth.reset-password', ['lienValide' => $lienValide]);
+        });
         Fortify::requestPasswordResetLinkView(fn () => view('livewire.auth.forgot-password'));
     }
 

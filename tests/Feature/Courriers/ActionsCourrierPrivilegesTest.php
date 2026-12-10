@@ -59,25 +59,14 @@ class ActionsCourrierPrivilegesTest extends TestCase
         $this->actingAs($this->avecPrivileges(['courriers.voir_tout']));
 
         $this->get(route('apercus.manifeste', ['courrier', $courrier->id]))->assertOk()->assertJson(['pret' => false]);
-        $this->get(route('courriers.bordereau', $courrier))->assertForbidden();
         $this->get(route('courriers.show', $courrier->id))->assertOk()
-            ->assertDontSee(route('courriers.bordereau', $courrier->id));
+            ->assertDontSee('Imprimer le bordereau');
 
         foreach (['courriers.document', 'courriers.document.apercu', 'pieces-jointes.telecharger', 'brouillons.telecharger', 'brouillons.apercu'] as $route) {
             $this->assertFalse(Route::has($route), "{$route} existe encore");
         }
 
         $this->assertNull(Privilege::where('cle', 'courriers.telecharger')->first());
-    }
-
-    public function test_avec_le_privilege_le_bordereau_simprime(): void
-    {
-        Storage::fake('s3');
-        $courrier = $this->courrier();
-
-        $this->actingAs($this->avecPrivileges(['courriers.voir_tout', 'courriers.imprimer_bordereau']));
-
-        $this->get(route('courriers.bordereau', $courrier))->assertOk();
     }
 
     // L'aperçu ne contourne jamais la consultation (niveau, périmètre...).

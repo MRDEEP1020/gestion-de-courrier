@@ -1,12 +1,8 @@
 {{-- Affiche la page complète des notifications. --}}
 <section class="w-full">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" wire:navigate>{{ __('Accueil') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Notifications') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Notifications')" />
 
     <div class="mt-3 flex flex-wrap items-center justify-between gap-4">
-        <flux:heading level="1">{{ __('Notifications') }}</flux:heading>
 
         @if ($notifications->contains(fn ($n) => $n->read_at === null))
             <flux:button size="sm" variant="outline" wire:click="marquerToutesCommeLues">
@@ -27,16 +23,16 @@
             'neutre' => 'bg-brand-disabled-text',
         ];
     @endphp
-    <div class="mt-6 divide-y divide-brand-border overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm dark:divide-zinc-700 dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 divide-y divide-brand-border overflow-hidden rounded-2xl border border-brand-border bg-white dark:divide-zinc-700 dark:border-zinc-800 dark:bg-zinc-900">
         @forelse ($notifications as $notification)
             <a
                 href="{{ $notification->data['lien'] }}"
                 wire:navigate
                 wire:click="marquerCommeLue('{{ $notification->id }}')"
                 @class([
-                    'flex items-center gap-4 border-s-4 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800',
-                    'border-brand-accent bg-brand-accent-pale/40 dark:bg-brand-accent/10' => ! $notification->read_at,
-                    'border-transparent' => $notification->read_at,
+                    'flex items-center gap-4 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                    'bg-brand-accent-pale/40 dark:bg-brand-accent/10' => ! $notification->read_at,
+                    '' => $notification->read_at,
                 ])
             >
                 <div class="flex size-10 shrink-0 items-center justify-center rounded-full text-white {{ $classesParCouleur[$notification->data['couleur'] ?? 'neutre'] ?? $classesParCouleur['neutre'] }}">

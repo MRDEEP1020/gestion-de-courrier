@@ -453,7 +453,7 @@ class ShowCourrier extends Component
                 'courante' => $courante,
                 // Affiche sous chaque étape sa date réelle, ou « Non applicable » quand elle n'a jamais été nécessaire.
                 'sousLibelle' => match (true) {
-                    $dateAtteinte !== null => $dateAtteinte->format('d/m H:i'),
+                    $dateAtteinte !== null => $dateAtteinte->format('d/m/Y H:i'),
                     $courante => __('En cours'),
                     $statut === 'transfert' && $atteinte => __('Non applicable'),
                     $statut === 'en_validation' && ! $atteinte => __('En attente'),

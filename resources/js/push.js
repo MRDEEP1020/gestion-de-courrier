@@ -1,7 +1,9 @@
 // Notifications push (PWA) : toujours actives. Chaque navigateur autorisé s'abonne tout seul pour la personne connectée ;
 // sinon, un bandeau en haut de la page (comme WhatsApp Web) l'invite à les activer. Carte d'état dans Paramètres › Notifications.
 
-const pushDisponible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+import { traduire } from './traduire';
+
+const pushDisponible =() => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const cleVapid = () => document.querySelector('meta[name="gec-push-cle"]')?.content || '';
 
 async function appeler(methode, url, corps) {
@@ -22,7 +24,7 @@ async function appeler(methode, url, corps) {
             422: 'Le serveur a refusé l\'abonnement de ce navigateur.',
             401: 'Vous n\'êtes plus connecté : reconnectez-vous.',
         };
-        throw new Error(messages[reponse.status] || 'Erreur du serveur (HTTP ' + reponse.status + ').');
+        throw new Error(traduire(messages[reponse.status] || 'Erreur du serveur (HTTP :code).', { code: reponse.status }));
     }
 
     return reponse.json();

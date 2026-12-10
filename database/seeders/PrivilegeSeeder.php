@@ -88,7 +88,6 @@ class PrivilegeSeeder extends Seeder
             'statistiques.rapports_affectations' => ['Rapports : affectations', 'Générer le rapport des affectations de courriers aux collaborateurs.', 'lecture', []],
             'statistiques.rapports_decharges' => ['Rapports : décharges', 'Générer les rapports des décharges (remise de l\'original, signature de la réception) et des emprunts d\'archives.', 'lecture', []],
             'statistiques.rapports_dossiers' => ['Rapports : dossiers de classement', 'Générer le rapport des dossiers de classement accessibles.', 'lecture', []],
-            'administration.automatisation' => ['Gérer l\'automatisation', 'Accéder à "Automatisation" (page à venir).', 'administratif', []],
             // Tient la description à jour, la page n'étant plus un espace réservé.
             'administration.sla' => ['Gérer les paramètres système', 'Accéder à "Paramètres système" (numéro de référence, délais SLA par type, listes de référence).', 'administratif', []],
             // Réserve la configuration du dossier surveillé à l'administrateur.
@@ -103,7 +102,6 @@ class PrivilegeSeeder extends Seeder
             // Réserve les réglages de notification à l'administrateur.
             'general.choisir_canaux_notification' => ['Choisir ses canaux de notification', 'Afficher et modifier ses interrupteurs E-mail / Application (Paramètres › Notifications). Sans ce privilège, les canaux suivent les réglages de l\'administrateur (Paramètres système) ; le rythme des rappels de courrier en retard reste réglable par tous.', 'ecriture', []],
             // Sépare les actions sur un courrier de la simple consultation, la suppression étant nouvelle.
-            'courriers.imprimer_bordereau' => ['Imprimer le bordereau', 'Générer le bordereau PDF d\'un courrier qu\'on peut consulter.', 'lecture', ['Agent', 'DG', 'Responsable de service', 'Collaborateur']],
             'courriers.supprimer' => ['Supprimer un courrier', 'Suppression logique (jamais physique, Règle n°5) avec motif obligatoire, tracée dans l\'historique ; impossible sur un courrier archivé.', 'administratif', []],
             // Ajoute un privilège par action ou lecture, donné aux profils qui pouvaient déjà la faire, dont le chronomètre de traitement.
             'courriers.fixer_delai' => ['Fixer le délai de traitement', 'Définir ou modifier (motif obligatoire) le délai du chronomètre de traitement d\'un courrier, dans sa portée d\'affectation.', 'ecriture', ['Responsable de service']],
@@ -198,5 +196,9 @@ class PrivilegeSeeder extends Seeder
         Privilege::where('cle', 'courriers.telecharger')->delete();
         // Supprime la clé des workflows, dont l'entrée de menu « à venir » a été retirée.
         Privilege::where('cle', 'administration.workflows')->delete();
+        // Même retrait pour « Automatisation », dont l'entrée de menu « à venir » a été retirée.
+        Privilege::where('cle', 'administration.automatisation')->delete();
+        // Supprime la clé d'impression du bordereau, fonctionnalité retirée.
+        Privilege::where('cle', 'courriers.imprimer_bordereau')->delete();
     }
 }

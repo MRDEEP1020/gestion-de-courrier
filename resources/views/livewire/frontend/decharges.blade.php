@@ -24,6 +24,21 @@
         </div>
     @endif
 
+    @if ($aDecharger && $this->peutSigner)
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <p class="text-sm text-zinc-600">{{ __('En attente de décharge') }}</p>
+                <p class="mt-1 text-2xl font-semibold">{{ $this->nombreADecharger }}</p>
+                <p class="mt-1 text-xs text-zinc-500">{{ __('Courriers reçus à accepter ou à signer') }}</p>
+            </div>
+            <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <p class="text-sm text-zinc-600">{{ __('Signées par moi') }}</p>
+                <p class="mt-1 text-2xl font-semibold">{{ $this->nombreSigneesParMoi }}</p>
+                <p class="mt-1 text-xs text-zinc-500">{{ __('Décharges que j\'ai signées moi-même') }}</p>
+            </div>
+        </div>
+    @endif
+
     <div class="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border p-4 dark:border-zinc-700">
             <div>

@@ -1,15 +1,10 @@
 {{-- Affiche le calendrier des échéances, calqué sur Outlook, avec un mini-calendrier et la navigation par semaine. --}}
 <section class="w-full">
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" icon="home" wire:navigate></flux:breadcrumbs.item>
-        <flux:breadcrumbs.item href="{{ route('courriers.rechercher') }}" wire:navigate>{{ __('Courriers') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Calendrier') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="__('Calendrier des échéances')" :fil="['Courriers' => route('courriers.rechercher')]" />
 
-    <flux:heading level="1" class="mt-3">{{ __('Calendrier des échéances') }}</flux:heading>
     <flux:subheading>{{ __('Courriers par échéance SLA (date_limite), semaine de travail Lun-Ven.') }}</flux:subheading>
 
-    <div class="mt-4 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div class="mt-4 grid gap-6 p-5 lg:grid-cols-[240px_minmax(0,1fr)] rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
         {{-- Navigue par mois dans le mini-calendrier, un clic sur un jour déplaçant la semaine affichée. --}}
         <div class="shrink-0">
             <div class="flex items-center justify-between">
@@ -21,7 +16,7 @@
             </div>
 
             <div class="mt-2 grid grid-cols-7 gap-y-1 text-center text-xs text-zinc-400">
-                @foreach (['L', 'M', 'M', 'J', 'V', 'S', 'D'] as $initiale)
+                @foreach (app()->getLocale() === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as $initiale)
                     <span>{{ $initiale }}</span>
                 @endforeach
             </div>

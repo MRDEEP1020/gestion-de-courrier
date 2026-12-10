@@ -45,7 +45,7 @@
         @endif
 
         @if ($etapes)
-            <div class="rounded-xl border border-brand-border bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800/60">
+            <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-800/60">
                 <div class="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ __('Ce qui va se passer') }}</div>
                 <ul class="space-y-1.5 text-sm">
                     @foreach ($etapes as $etape)

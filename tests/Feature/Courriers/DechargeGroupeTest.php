@@ -289,6 +289,10 @@ class DechargeGroupeTest extends TestCase
         $this->assertSame($this->chefDdc->id, $transfert->reception_signee_par_id);
         $this->assertNotNull($transfert->original_remis_le);
         $this->assertTrue($this->frais($this->chefDdc)->can('affecterPremiere', $courrier->refresh()));
+
+        // Un seul geste = une seule notification pour l'accueil (« Décharge signée »), pas « Transfert accepté » en plus.
+        Notification::assertSentTo($this->agent, CourrierNotification::class, fn ($n) => $n->action === 'decharge_signee');
+        Notification::assertNotSentTo($this->agent, CourrierNotification::class, fn ($n) => $n->action === 'transfert_accepte');
     }
 
     // Toute personne de l'entité accepte et signe d'un seul geste ; accepter seul reste au chef.

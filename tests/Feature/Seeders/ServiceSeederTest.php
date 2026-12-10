@@ -11,13 +11,13 @@ class ServiceSeederTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_les_14_services_reels_sont_crees(): void
+    public function test_les_13_services_reels_sont_crees(): void
     {
         (new ServiceSeeder)->run();
 
-        $this->assertSame(14, Service::count());
+        $this->assertSame(13, Service::count());
         $this->assertSame(
-            ['ACG', 'DAF', 'DC', 'DCOM', 'DI', 'DSIN', 'DT', 'RAG', 'RH', 'SANTE', 'SDG', 'SG', 'SJ', 'TRANS'],
+            ['ACG', 'DAF', 'DC', 'DCOM', 'DI', 'DSIN', 'DT', 'RH', 'SANTE', 'SDG', 'SG', 'SJ', 'TRANS'],
             Service::query()->orderBy('code')->pluck('code')->all(),
         );
     }

@@ -87,7 +87,9 @@ class CourrierHistorique extends Model
 
     public function libelle(): string
     {
-        return self::AFFICHAGE[$this->action]['libelle'] ?? str_replace('_', ' ', $this->action);
+        return isset(self::AFFICHAGE[$this->action])
+            ? __(self::AFFICHAGE[$this->action]['libelle'])
+            : str_replace('_', ' ', $this->action);
     }
 
     public function icone(): string

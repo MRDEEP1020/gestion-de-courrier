@@ -8,7 +8,7 @@
     <x-settings.layout :heading="__('Notifications')" :subheading="$this->peutChoisirCanaux ? __('Choisissez comment vous êtes averti pour chaque type d\'activité. Chaque changement est enregistré aussitôt.') : __('Choisissez à quel rythme les rappels de courrier en retard vous sont renvoyés. Les canaux (e-mail, application) sont réglés par l\'administrateur.')" :large="true">
         <div class="max-w-3xl space-y-6">
             {{-- Notifications push (PWA) : toujours actives ; chacun autorise seulement son navigateur, une fois. --}}
-            <div x-data="gecPush()" wire:ignore class="flex flex-col gap-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-data="gecPush()" wire:ignore class="flex flex-col gap-4 rounded-2xl border border-brand-border bg-white p-5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex min-w-0 items-start gap-3">
                     <div class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-accent-soft text-brand-accent dark:bg-zinc-800">
                         <flux:icon.device-phone-mobile class="size-5" />
@@ -36,7 +36,7 @@
             </div>
 
             @if ($this->peutChoisirCanaux)
-            <div class="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="hidden grid-cols-[minmax(0,1fr)_7rem_7rem] items-center gap-4 border-b border-brand-border bg-zinc-50 px-5 py-3 text-sm font-medium text-zinc-900 sm:grid dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-white">
                     <span>{{ __('Activité') }}</span>
                     <span class="flex items-center justify-center gap-1.5"><flux:icon.envelope class="size-4" />{{ __('E-mail') }}</span>
@@ -78,7 +78,7 @@
             </div>
             @endif
 
-            <div class="rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-2">
                     <flux:icon.clock class="size-4 text-brand-accent" />
                     <flux:heading level="3">{{ __('Rappels de courrier en retard') }}</flux:heading>

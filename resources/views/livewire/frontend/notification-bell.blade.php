@@ -3,7 +3,7 @@
 <flux:dropdown position="bottom" align="end">
     {{-- Rapproche le badge du bouton, qui débordait trop. --}}
     <span class="relative inline-flex">
-        <flux:button variant="ghost" icon="bell" size="sm" square :aria-label="__('Notifications')" />
+        <flux:button variant="ghost" icon="bell" square class="entete-bouton" :aria-label="__('Notifications')" />
         @if ($this->nombreNonLues > 0)
             <span class="badge-notif-pop pointer-events-none absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-danger px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white dark:ring-zinc-900">
                 {{ $this->nombreNonLues > 9 ? '9+' : $this->nombreNonLues }}
@@ -39,9 +39,8 @@
                 :href="$notification->data['lien']"
                 wire:navigate
                 @class([
-                    'border-s-4',
-                    '!border-brand-accent !bg-brand-accent-pale/40 dark:!bg-brand-accent/10' => ! $notification->read_at,
-                    'border-transparent' => $notification->read_at,
+                    '!bg-brand-accent-pale/40 dark:!bg-brand-accent/10' => ! $notification->read_at,
+                    '' => $notification->read_at,
                 ])
             >
                 <div class="flex min-w-0 items-center gap-2">

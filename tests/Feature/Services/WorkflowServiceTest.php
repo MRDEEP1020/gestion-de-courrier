@@ -208,6 +208,38 @@ class WorkflowServiceTest extends TestCase
         }
     }
 
+    // Sans chef mais avec un collaborateur autorisé à signer : le transfert passe et ce collaborateur est prévenu, puis peut accepter et signer.
+    public function test_un_service_sans_chef_mais_avec_un_collaborateur_peut_recevoir_un_transfert(): void
+    {
+        Notification::fake();
+        $this->seed(\Database\Seeders\PrivilegeSeeder::class);
+
+        $service = Service::factory()->create(['responsable_id' => null]);
+        $membre = User::factory()->create([
+            'profil_id' => Profil::where('nom', 'Collaborateur')->value('id'),
+            'service_id' => $service->id,
+        ]);
+        $this->assertTrue($service->peutRecevoirUnTransfert());
+
+        $courrier = $this->courrier(['statut' => 'en_attente_de_transfert', 'service_id' => null]);
+        $this->workflow->transfererAuService($courrier, $service, $this->agent());
+
+        $this->assertSame('en_cours_de_transfert', $courrier->refresh()->statut);
+        Notification::assertSentTo($membre, CourrierNotification::class);
+    }
+
+    // Un membre qui n'a pas le droit de signer (ou inactif) ne rend pas le service apte à recevoir.
+    public function test_un_service_sans_chef_dont_les_membres_ne_peuvent_pas_signer_reste_refuse(): void
+    {
+        $this->seed(\Database\Seeders\PrivilegeSeeder::class);
+
+        $service = Service::factory()->create(['responsable_id' => null]);
+        User::factory()->create(['profil_id' => Profil::where('nom', 'Agent')->value('id'), 'service_id' => $service->id]);
+        User::factory()->create(['profil_id' => Profil::where('nom', 'Collaborateur')->value('id'), 'service_id' => $service->id, 'actif' => false]);
+
+        $this->assertFalse($service->peutRecevoirUnTransfert());
+    }
+
     public function test_accepter_le_transfert_attribue_un_numero_de_decharge(): void
     {
         $courrier = $this->courrier(['statut' => 'en_attente_de_transfert', 'service_id' => null]);

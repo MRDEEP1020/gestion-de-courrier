@@ -1,6 +1,6 @@
-<section class="w-full max-w-2xl">
-    <flux:heading level="1">{{ __('Numériser le document') }}</flux:heading>
-    <flux:subheading>{{ $numeroReference }}</flux:subheading>
+<section class="w-full">
+    <x-page-titre :titre="__('Numériser le document')" :fil="['Courriers' => route('courriers.rechercher')]" />
+    <flux:subheading class="mt-2">{{ $numeroReference }}</flux:subheading>
 
     @if ($estConfidentiel)
         <flux:callout variant="warning" class="mt-6" icon="lock-closed">
@@ -13,7 +13,7 @@
             <flux:callout.text>{{ __('Ce courrier a déjà un document scanné et validé par l\'OCR - il ne peut pas être remplacé.') }}</flux:callout.text>
         </flux:callout>
     @else
-        <form wire:submit="numeriser" class="mt-6 space-y-6">
+        <form wire:submit="numeriser" class="mt-6 space-y-6 rounded-2xl border border-brand-border bg-white p-5 md:p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <flux:field>
                 <flux:label>{{ __('Fichier scanné (PDF, image ou capture depuis un smartphone/tablette)') }}</flux:label>
                 <input type="file" wire:model="document" accept=".pdf,.jpg,.jpeg,.png,.tiff"

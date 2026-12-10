@@ -12,7 +12,7 @@
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div class="space-y-6">
                 {{-- Laisse modifiable la seule photo, enregistrée dès le choix du fichier. --}}
-                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-5 dark:border-zinc-700">
+                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-5 dark:border-zinc-800">
                     <div class="mb-4 flex items-center gap-2">
                         <flux:icon.camera class="size-4 text-brand-accent" />
                         <flux:heading level="3">{{ __('Photo de profil') }}</flux:heading>
@@ -35,7 +35,7 @@
                 </div>
 
                 {{-- Ouvre la copie de secours de la personne sur son PC avec son mot de passe de sauvegarde. --}}
-                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-5 dark:border-zinc-700">
+                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-5 dark:border-zinc-800">
                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <flux:icon.archive-box class="size-4 text-brand-accent" />
@@ -50,7 +50,7 @@
                     <flux:text class="text-sm">{{ __('Si GEC est en panne, vous pourrez ouvrir vos courriers dans la copie de secours avec votre mot de passe de sauvegarde. Il est différent de votre mot de passe de connexion.') }}</flux:text>
 
                     @if ($this->copiePersonnelle['definie'])
-                        <flux:text class="mt-2 text-sm">{{ __('Défini le :quand.', ['quand' => $this->copiePersonnelle['le']->format('d/m/Y à H:i')]) }}</flux:text>
+                        <flux:text class="mt-2 text-sm">{{ __('Défini le :quand.', ['quand' => $this->copiePersonnelle['le']->format(__('d/m/Y à H:i'))]) }}</flux:text>
                         @if ($this->copiePersonnelle['active'])
                             <flux:text class="mt-1 break-all text-xs text-zinc-500">{{ __('Votre copie : :chemin', ['chemin' => $this->copiePersonnelle['chemin']]) }}</flux:text>
                         @endif
@@ -88,7 +88,7 @@
                 </flux:modal>
 
                 {{-- Affiche en lecture seule les coordonnées, modifiables par l'administrateur seulement. --}}
-                <div class="space-y-4 rounded-xl border border-brand-border bg-white shadow-sm p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
+                <div class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-800/40">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <flux:icon.identification class="size-4 text-brand-accent" />
@@ -120,7 +120,7 @@
                 </div>
 
                 {{-- Affiche en lecture seule ce que gère l'administrateur. --}}
-                <div class="space-y-4 rounded-xl border border-brand-border bg-white shadow-sm p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
+                <div class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-800/40">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <flux:icon.building-office-2 class="size-4 text-brand-accent" />
@@ -159,7 +159,7 @@
 
             {{-- Affiche l'aperçu du compte, comme dans la page des utilisateurs, avec l'état enregistré. --}}
             <div class="space-y-4 lg:sticky lg:top-20 lg:self-start">
-                <div class="rounded-xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-700">
+                <div class="rounded-2xl border border-brand-border bg-white dark:bg-transparent p-4 dark:border-zinc-800">
                     <div class="flex items-center gap-3">
                         <flux:avatar circle :initials="$utilisateur->initials()" :src="$utilisateur->photoUrl()" />
                         <div class="min-w-0">

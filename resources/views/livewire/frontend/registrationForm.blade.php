@@ -1,26 +1,14 @@
-<section class="w-full max-w-6xl">
+<section class="w-full">
     {{-- Regroupe en un seul composant le formulaire normal et le formulaire confidentiel. --}}
-    <flux:breadcrumbs>
-        <flux:breadcrumbs.item href="{{ route('dashboard') }}" wire:navigate>{{ __('Accueil') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ __('Courrier') }}</flux:breadcrumbs.item>
-        <flux:breadcrumbs.item>{{ $modeConfidentiel ? __('Enregistrer un courrier confidentiel') : __('Enregistrer un courrier') }}</flux:breadcrumbs.item>
-    </flux:breadcrumbs>
+    <x-page-titre :titre="$modeConfidentiel ? __('Enregistrer un courrier confidentiel') : __('Enregistrer un courrier')" :fil="['Courriers' => null]" />
 
     <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-full {{ $modeConfidentiel ? 'bg-brand-secure' : 'bg-brand-accent' }} text-white">
-                @if ($modeConfidentiel)
-                    <flux:icon.lock-closed class="size-5" />
-                @else
-                    <flux:icon.envelope class="size-5" />
-                @endif
-            </div>
             <div>
-                <flux:heading level="1">{{ $modeConfidentiel ? __('Enregistrer un courrier confidentiel') : __('Enregistrer un courrier') }}</flux:heading>
                 <flux:subheading>
                     {{ $modeConfidentiel
                         ? __('Le courrier reste fermé - vous ne relevez que le nom visible sur l\'enveloppe, sans jamais l\'ouvrir ni le scanner.')
-                        : __('Scannez ou importez le document, puis vérifiez et complétez les informations.') }}
+                        : __('Importez le document (ou continuez sans fichier), puis vérifiez et complétez les informations.') }}
                 </flux:subheading>
             </div>
         </div>
@@ -146,7 +134,7 @@
     {{-- Regroupe sur une page les quatre étapes : document, informations, validation et confirmation. --}}
 
     {{-- Affiche l'indicateur d'étapes, cliquable pour revenir en arrière mais jamais pour avancer. --}}
-    <div class="mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+    <div class="mt-6 overflow-x-auto rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div class="flex min-w-max items-center">
             @foreach ([
                 1 => ['Document', 'Scan / Import'],
@@ -217,7 +205,7 @@
             @endif
 
             {{-- ===== Étape 1 : document ===== --}}
-            <div x-show="etape === 1" x-cloak class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="etape === 1" x-cloak class="space-y-4 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-2">
                     <flux:icon.document-text class="size-4 text-brand-text-secondary" />
                     <flux:heading level="3">{{ __('Scan / Import du document') }}</flux:heading>
@@ -265,39 +253,29 @@
                     </div>
                 @endif
 
-                {{-- Masque l'import manuel pendant que la surveillance du dossier tourne. --}}
-                <div
-                    class="space-y-2"
-                    x-data="{ surveillanceActive: false }"
-                    x-on:scan-watcher-etat.window="surveillanceActive = ['chargement', 'en_surveillance'].includes($event.detail.etat)"
-                    x-show="!surveillanceActive"
-                >
-                    <flux:text class="text-sm font-medium">{{ $this->brouillon ? __('Ajouter d\'autres documents à ce courrier') : __('Importer un ou plusieurs fichiers') }}</flux:text>
-
-                    <div class="flex flex-wrap items-center gap-3">
-                        {{-- Cible une page réservée au privilège de numérisation.
-                        @if (! $this->brouillon)
-                            @can('numeriser', App\Models\Courrier::class)
-                                <flux:button type="button" variant="primary" icon="camera" :href="route('courriers.numeriser-nouveau')" wire:navigate>{{ __('Scanner') }}</flux:button>
-                            @endcan
-                        @endif --}}
-
+                {{-- Import d'un fichier : toujours visible, même quand l'import automatique du dossier est actif (sans scanner, c'est la voie normale). --}}
+                <div class="space-y-3">
+                    <div class="relative rounded-2xl border-2 border-dashed border-brand-accent-border bg-brand-accent-soft px-6 {{ $this->brouillon ? 'py-5' : 'py-10' }} text-center transition hover:bg-brand-accent-pale dark:border-zinc-700 dark:bg-zinc-800/40">
+                        <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-brand-accent-pale text-brand-accent">
+                            <flux:icon.arrow-up-tray class="size-6" />
+                        </div>
+                        <div class="mt-3 text-base font-semibold">{{ $this->brouillon ? __('Ajouter d\'autres documents à ce courrier') : __('Importer un courrier') }}</div>
+                        <div class="mt-1 text-sm text-zinc-500">{{ __('Glissez le PDF ou la photo ici, ou cliquez pour choisir des fichiers.') }}</div>
+                        <span class="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-accent px-4 py-2 text-sm font-medium text-white">
+                            <flux:icon.folder-open class="size-4" /> {{ __('Choisir un fichier') }}
+                        </span>
+                        <div class="mt-3 text-xs text-zinc-500">{{ __('Formats acceptés : PDF, JPG, PNG | Taille max : 10 Mo') }}</div>
+                        {{-- Le champ couvre toute la zone, invisible : un clic ouvre le sélecteur et le glisser-déposer marche sans script. --}}
                         <input type="file" wire:model="documentsImportes" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" aria-label="{{ __('Importer un ou plusieurs fichiers') }}"
-                            class="block w-full min-w-0 max-w-sm text-sm text-zinc-600 file:mr-4 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-4 file:py-2 file:text-sm file:font-medium hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-700 dark:hover:file:bg-zinc-600" />
-
-                        {{-- <flux:button type="button" variant="outline" wire:click="importerFichier" wire:loading.attr="disabled" wire:target="documentsImportes,importerFichier">
-                            {{ __('Importer') }}
-                        </flux:button> --}}
+                            class="absolute inset-0 size-full cursor-pointer opacity-0" />
                     </div>
 
-                    <flux:text class="text-sm text-zinc-500">
-                        {{ __('Formats acceptés : PDF, JPG, PNG | Taille max : 10 Mo') }}
-                        {{-- @unless ($this->brouillon)
-                            - {{ __('plusieurs fichiers possibles (ex. la lettre et la facture) : le premier sert au pré-remplissage, les autres sont joints au courrier.') }}
-                        @endunless --}}
-                    </flux:text>
-                    <div wire:loading wire:target="importerFichier" class="text-sm text-zinc-500">{{ __('Import en cours…') }}</div>
+                    <div wire:loading wire:target="documentsImportes,importerFichier" class="text-sm text-zinc-500">{{ __('Import en cours…') }}</div>
                     <flux:error name="documentsImportes" />
+
+                    @unless ($this->brouillon)
+                        <flux:text class="text-sm text-zinc-500">{{ __('Pas de fichier numérique ? Cliquez sur « Suivant » : le courrier s\'enregistre sans document, l\'original papier reste avec vous.') }}</flux:text>
+                    @endunless
                 </div>
 
                 @if ($this->brouillonsEnAttente->isNotEmpty())
@@ -365,7 +343,7 @@
             </div>
 
             {{-- ===== Étape 2 : informations générales et OCR ===== --}}
-            <div x-show="etape === 2" x-cloak class="space-y-6 rounded-2xl border border-brand-border bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div x-show="etape === 2" x-cloak class="space-y-6 rounded-2xl border border-brand-border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-2">
                     <flux:icon.identification class="size-4 text-brand-text-secondary" />
                     <flux:heading level="3">{{ __('Informations générales') }}</flux:heading>
@@ -583,7 +561,7 @@
                     <div><dt class="text-brand-text-secondary">{{ __('Sens') }}</dt><dd class="font-medium">{{ $form->sens === 'entrant' ? __('Entrant') : __('Sortant') }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Type de document') }}</dt><dd class="font-medium">{{ $form->type_document ?: '-' }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Date de réception') }}</dt><dd class="font-medium">{{ $form->date_mouvement ? \Illuminate\Support\Carbon::parse($form->date_mouvement)->format('d/m/Y H:i') : '-' }}</dd></div>
-                    <div><dt class="text-brand-text-secondary">{{ __('Priorité') }}</dt><dd class="font-medium capitalize">{{ $form->priorite }}</dd></div>
+                    <div><dt class="text-brand-text-secondary">{{ __('Priorité') }}</dt><dd class="font-medium capitalize">{{ __(ucfirst((string) $form->priorite)) }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Confidentialité') }}</dt><dd class="font-medium">{{ __('Niveau :n', ['n' => $form->confidentialite]) }}</dd></div>
                     <div><dt class="text-brand-text-secondary">{{ __('Objet') }}</dt><dd class="font-medium">{{ $form->objet ?: '-' }}</dd></div>
                     <div class="sm:col-span-2"><dt class="text-brand-text-secondary">{{ __('Expéditeur') }}</dt><dd class="font-medium">{{ $form->expediteur_nom ?: $form->expediteur_organisation ?: '-' }}</dd></div>
@@ -635,7 +613,7 @@
 
         {{-- Affiche l'aperçu du document, le rappel des règles et la procédure confidentielle dans la colonne latérale. --}}
         <div class="sticky top-20 self-start space-y-6" x-show="apercuOuvert">
-            <div class="rounded-2xl border border-brand-border bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="rounded-2xl border border-brand-border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="mb-3 flex items-center gap-2">
                     <flux:icon.information-circle class="size-4 text-brand-accent" />
                     <flux:heading level="3">{{ __('Aperçu du document') }}</flux:heading>
